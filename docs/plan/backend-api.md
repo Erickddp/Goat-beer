@@ -96,11 +96,14 @@ Estado de base, modo y qué integraciones están configuradas (sin mostrar secre
 
 ## Avisos de pedido
 
-| Evento | Cuándo | n8n | Correo (Resend) |
-|---|---|---|---|
-| `order.created` | Pedido manual creado | ✓ | Negocio + cliente (si dejó correo) |
-| `order.paid` | Pago confirmado (webhook, regreso o admin) | ✓ | Negocio + cliente |
-| `order.status_changed` | Admin cambia el estado | ✓ | Cliente |
+Telegram con botones y WhatsApp al comprador: ver [automatizacion-ventas.md](automatizacion-ventas.md).
+
+
+| Evento | Cuándo | Telegram (negocio) | WhatsApp (comprador) | n8n | Correo |
+|---|---|---|---|---|---|
+| `order.created` | Pedido manual creado | ✓ con botón "Ya pagó" | ✓ | ✓ | Negocio + comprador |
+| `order.paid` | Pago confirmado | ✓ con botones | ✓ | ✓ | Negocio + comprador |
+| `order.status_changed` | Cambio de estado | Se edita el mensaje | En camino, entregado, cancelado | ✓ | Comprador |
 
 n8n recibe el JSON con `order.customer.whatsappUrl`, artículos, totales y dirección, firmado en
 `X-Goat-Signature: sha256=<HMAC del cuerpo con N8N_WEBHOOK_SECRET>`. Desde ahí: WhatsApp al negocio y al cliente,

@@ -20,7 +20,12 @@ export async function GET() {
     database,
     payments: Boolean(config.mpAccessToken()),
     webhookSignature: Boolean(config.mpWebhookSecret()),
-    notifications: { n8n: Boolean(config.n8nOrdersWebhookUrl()), email: Boolean(config.resendApiKey()) },
+    notifications: {
+      telegram: Boolean(config.telegramBotToken() && config.telegramChatId()),
+      whatsapp: Boolean(config.whatsappToken() && config.whatsappPhoneNumberId()),
+      n8n: Boolean(config.n8nOrdersWebhookUrl()),
+      email: Boolean(config.resendApiKey()),
+    },
     admin: Boolean(config.adminToken()),
     cron: Boolean(config.cronSecret()),
   };

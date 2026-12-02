@@ -1,0 +1,58 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { businessActions, businessTelegramText, customerText, type MessageOrder } from "../lib/notify/messages.ts";
+import { decodeAction, encodeAction, telegramKeyboard } from "../lib/notify/telegram.ts";
+import { templateFor } from "../lib/notify/whatsapp.ts";
+
+const o: MessageOrder = {
+  number: "79D70A",
+  status: "paid",
+  firstName: "Ana",
+  fullName: "Ana <Pérez>",
+  phone: "526561234567",
+  email: null,
+  totalCents: 75000,
+  shippingCents: 5000,
+  items: [{ name: "Six pack", quantity: 2, unitPriceCents: 35000 }],
+  address: { street: "Av. Juárez 1", neighborhood: "Centro", postalCode: "32000", references: "Portón negro" },
+  notes: null,
+  paymentProvider: "mercadopago",
+  needsReview: false,
+  trackingUrl: "https://x.mx/pedido/abc",
+};
+const id = "79d70a52-74f7-439f-b236-c00dce2814e5";
+
+test("aviso al negocio: escapa HTML y trae todo para despachar", () => {
+  const t = businessTelegramText(o, "Pedido PAGADO");
+  assert.match(t, /Ana &lt;Pérez&gt;/);
+  assert.match(t, /wa\.me\/526561234567/);
+  assert.match(t, /Portón negro/);
+  assert.match(t, /Total \$750\.00/);
+  assert.doesNotMatch(t, /REVISAR/);
+  assert.match(businessTelegramText({ ...o, needsReview: true }, "x"), /REVISAR/);
+});
+
+test("botones según estado", () => {
+  assert.deepEqual(businessActions("pending", "mercadopago"), []);
+  assert.deepEqual(businessActions("pending", "manual").map((a) => a.to), ["paid"]);
+  assert.deepEqual(businessActions("paid", "mercadopago").map((a) => a.to), ["preparing", "shipped"]);
+  assert.deepEqual(businessActions("delivered", "manual"), []);
+  const kb = telegramKeyboard(id, o);
+  assert.equal(kb.inline_keyboard[0].length, 2);
+});
+
+test("callback_data cabe en 64 bytes y se decodifica; basura no", () => {
+  const data = encodeAction(id, "delivered");
+  assert.ok(Buffer.byteLength(data) <= 64);
+  assert.deepEqual(decodeAction(data), { orderId: id, to: "delivered" });
+  assert.equal(decodeAction("st:../../x:paid"), null);
+});
+
+test("mensajes al comprador personalizados", () => {
+  assert.match(customerText(o, "order.paid"), /^¡Salud, Ana!.*\$750\.00.*#79D70A/);
+  assert.match(customerText({ ...o, status: "shipped" }, "order.status_changed"), /va en camino/);
+  assert.deepEqual(templateFor("order.paid", o), {
+    name: "goat_pago_confirmado",
+    params: ["Ana", "$750.00", "79D70A", "https://x.mx/pedido/abc"],
+  });
+});

@@ -11,6 +11,14 @@ import { isPaidLike } from "@/lib/orders/status";
 import { getPayment } from "@/lib/payments/mercadopago";
 import { config } from "@/lib/config";
 import { ClearCart } from "./ClearCart";
+import { LiveRefresh } from "./LiveRefresh";
+
+const STEPS = [
+  { key: "paid", label: "Pagado" },
+  { key: "preparing", label: "Preparando" },
+  { key: "shipped", label: "En camino" },
+  { key: "delivered", label: "Entregado" },
+] as const;
 
 export const metadata: Metadata = {
   title: `Tu pedido · ${site.brand}`,
@@ -63,16 +71,33 @@ async function OrderStatus({ params, searchParams }: Pick<PageProps<"/pedido/[to
   let lead: string;
   if (paid) lead = `¡Salud, ${o.customerFirstName}! Tu pago quedó confirmado. La cabra ya está en eso.`;
   else if (manualPending) lead = "Recibimos tu pedido. Te escribimos por WhatsApp para acordar el pago y la entrega.";
-  else if (o.status === "pending") lead = "Estamos esperando la confirmación de tu pago. Esta página se actualiza al recargarla.";
+  else if (o.status === "pending") lead = "Estamos esperando la confirmación de tu pago. Esta página se actualiza sola en cuanto llegue.";
   else if (o.status === "expired") lead = "El tiempo para pagar este pedido se terminó. Puedes armarlo de nuevo en la tienda.";
   else lead = `Estado: ${o.statusLabel}.`;
 
   return (
     <>
       {(paid || manualPending) && <ClearCart />}
+      <LiveRefresh token={token} status={o.status} />
       <p className="text-sm uppercase tracking-[0.2em] text-gold">Pedido #{o.number}</p>
-      <h1 className="mt-3 font-display text-display-md font-light">{o.statusLabel}</h1>
+      <h1 className="mt-3 font-display text-display-md font-light" aria-live="polite">
+        {o.statusLabel}
+      </h1>
       <p className="mt-6 text-lg text-foam-muted">{lead}</p>
+
+      {STEPS.some((s) => s.key === o.status) && (
+        <ol className="mt-10 grid grid-cols-4 gap-2 text-xs sm:text-sm" aria-label="Avance del pedido">
+          {STEPS.map((step, i) => {
+            const reached = i <= STEPS.findIndex((s) => s.key === o.status);
+            return (
+              <li key={step.key} className="flex flex-col gap-2">
+                <span className={`h-1 rounded-full ${reached ? "bg-gold" : "bg-foam/15"}`} />
+                <span className={reached ? "text-foam" : "text-foam-muted"}>{step.label}</span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
 
       <ul className="mt-10 divide-y divide-foam/10 border-y border-foam/10">
         {o.items.map((i) => (

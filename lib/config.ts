@@ -45,6 +45,15 @@ export const config = {
   n8nOrdersWebhookUrl: () => process.env.N8N_ORDERS_WEBHOOK_URL ?? null,
   n8nWebhookSecret: () => process.env.N8N_WEBHOOK_SECRET ?? null,
 
+  telegramBotToken: () => process.env.TELEGRAM_BOT_TOKEN ?? null,
+  telegramChatId: () => process.env.TELEGRAM_CHAT_ID ?? null,
+  telegramWebhookSecret: () => process.env.TELEGRAM_WEBHOOK_SECRET ?? null,
+
+  whatsappToken: () => process.env.WHATSAPP_TOKEN ?? null,
+  whatsappPhoneNumberId: () => process.env.WHATSAPP_PHONE_NUMBER_ID ?? null,
+  whatsappApiVersion: () => process.env.WHATSAPP_API_VERSION ?? "v21.0",
+  whatsappTemplateLang: () => process.env.WHATSAPP_TEMPLATE_LANG ?? "es_MX",
+
   resendApiKey: () => process.env.RESEND_API_KEY ?? null,
   emailFrom: () => process.env.EMAIL_FROM ?? null,
   /** Correo(s) del negocio que reciben el aviso de pedido, separados por coma. */

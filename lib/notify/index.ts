@@ -1,6 +1,8 @@
 import "server-only";
 /**
  * Avisos de pedido. Canales opcionales (se usan los que tengan variables configuradas):
+ * - Telegram: aviso instantáneo al negocio con botones para cambiar el estado (lib/notify/telegram.ts).
+ * - WhatsApp Cloud API: confirmación al comprador con plantillas aprobadas (lib/notify/whatsapp.ts).
  * - n8n: POST JSON firmado (HMAC-SHA256 en `X-Goat-Signature`) a N8N_ORDERS_WEBHOOK_URL.
  *   Desde n8n se manda el WhatsApp al negocio y al cliente, se llena una hoja, etc.
  * - Correo con Resend: aviso al negocio (ORDERS_EMAIL_TO) y confirmación al cliente si dejó correo.
@@ -13,6 +15,9 @@ import { config, siteUrl } from "../config.ts";
 import { site } from "../../content/site.ts";
 import { getOrderById, markNotified, type OrderWithItems } from "../orders/repo.ts";
 import { STATUS_LABEL_ES, type OrderStatus } from "../orders/status.ts";
+import { customerText, type MessageOrder } from "./messages.ts";
+import { sendBusinessTelegram } from "./telegram.ts";
+import { sendCustomerWhatsApp } from "./whatsapp.ts";
 
 export type OrderEvent = "order.created" | "order.paid" | "order.status_changed";
 
@@ -30,6 +35,8 @@ export interface OrderNotification {
     needsReview: boolean;
     totals: { subtotal: number; shipping: number; total: number; currency: string };
     customer: { name: string; phone: string; email: string | null; whatsappUrl: string };
+    /** Mensaje listo para mandarle al comprador (p. ej. desde un nodo de WhatsApp en n8n). */
+    customerMessage: string;
     address: OrderWithItems["address"];
     zoneId: string | null;
     notes: string | null;
@@ -64,8 +71,9 @@ export function buildPayload(event: OrderEvent, o: OrderWithItems): OrderNotific
         name: o.customer_name,
         phone: o.customer_phone,
         email: o.customer_email,
-        whatsappUrl: `https://wa.me/${o.customer_phone}`,
+        whatsappUrl: `https://wa.me/${o.customer_phone}?text=${encodeURIComponent(customerText(toMessageOrder(o), event))}`,
       },
+      customerMessage: customerText(toMessageOrder(o), event),
       address: o.address,
       zoneId: o.zone_id,
       notes: o.notes,
@@ -79,6 +87,33 @@ export function buildPayload(event: OrderEvent, o: OrderWithItems): OrderNotific
     },
   };
 }
+
+export function toMessageOrder(o: OrderWithItems): MessageOrder {
+  return {
+    number: shortOrderNumber(o.id),
+    status: o.status,
+    firstName: o.customer_name.split(" ")[0] ?? o.customer_name,
+    fullName: o.customer_name,
+    phone: o.customer_phone,
+    email: o.customer_email,
+    totalCents: o.total_cents,
+    shippingCents: o.shipping_cents,
+    items: o.items.map((i) => ({ name: i.product_name, quantity: i.quantity, unitPriceCents: i.unit_price_cents })),
+    address: o.address,
+    notes: o.notes,
+    paymentProvider: o.payment_provider,
+    needsReview: o.needs_review,
+    trackingUrl: `${siteUrl()}/pedido/${o.public_token}`,
+  };
+}
+
+const HEADLINE: Record<OrderEvent, string> = {
+  "order.created": "Pedido nuevo por WhatsApp",
+  "order.paid": "Pedido PAGADO",
+  "order.status_changed": "Pedido actualizado",
+};
+
+export type Channel = "n8n" | "email" | "telegram" | "whatsapp";
 
 /** Número corto para hablar del pedido por WhatsApp/teléfono (no sirve para consultarlo). */
 export const shortOrderNumber = (id: string) => id.replace(/-/g, "").slice(0, 6).toUpperCase();
@@ -173,13 +208,24 @@ async function sendEmails(event: OrderEvent, o: OrderWithItems): Promise<boolean
  * Manda el aviso por los canales configurados. Para `order.created`/`order.paid` marca `notified_at`
  * si al menos un canal salió bien (o si no hay canales). Nunca lanza.
  */
-export async function notifyOrder(orderId: string, event: OrderEvent): Promise<boolean> {
+export async function notifyOrder(
+  orderId: string,
+  event: OrderEvent,
+  opts: { skip?: Channel[] } = {},
+): Promise<boolean> {
   try {
     const order = await getOrderById(orderId);
     if (!order) return false;
     const payload = buildPayload(event, order);
 
-    const results = await Promise.allSettled([sendN8n(payload), sendEmails(event, order)]);
+    const msg = toMessageOrder(order);
+    const skip = new Set(opts.skip ?? []);
+    const results = await Promise.allSettled([
+      skip.has("telegram") ? Promise.resolve(null) : sendBusinessTelegram(order.id, msg, HEADLINE[event]),
+      skip.has("whatsapp") ? Promise.resolve(null) : sendCustomerWhatsApp(event, msg),
+      skip.has("n8n") ? Promise.resolve(null) : sendN8n(payload),
+      skip.has("email") ? Promise.resolve(null) : sendEmails(event, order),
+    ]);
     const errors = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
     const delivered = results.some((r) => r.status === "fulfilled" && r.value === true);
     const configured = results.some((r) => r.status === "rejected" || (r.status === "fulfilled" && r.value !== null));
