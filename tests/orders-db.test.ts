@@ -1,0 +1,158 @@
+/**
+ * Integración contra un Postgres real. Se salta si no hay TEST_DATABASE_URL.
+ *   createdb goat_test && DATABASE_URL=…/goat_test npm run db:migrate
+ *   TEST_DATABASE_URL=…/goat_test npm test
+ * ¡Borra pedidos e inventario de esa base! Nunca la apuntes a producción.
+ */
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+
+const url = process.env.TEST_DATABASE_URL;
+const skip = !url && "sin TEST_DATABASE_URL";
+if (url) process.env.DATABASE_URL = url;
+
+type Repo = typeof import("../lib/orders/repo.ts");
+let repo: Repo;
+let sql: ReturnType<typeof import("../lib/db/index.ts").db>;
+
+const input = (key: string | null, qty = 1, productId = "t-six") => ({
+  lines: [{ productId, quantity: qty }],
+  locale: "es" as const,
+  customer: { name: "Prueba Automática", phone: "526560000000", email: null },
+  delivery: { zoneId: "t-zone", street: "Calle 1", neighborhood: "Centro", postalCode: "32000", references: null },
+  notes: null,
+  idempotencyKey: key,
+});
+
+const stock = async (id = "t-six") =>
+  (await sql<{ stock: number; reserved: number }[]>`select stock, reserved from inventory where product_id = ${id}`)[0];
+
+const mp = (orderId: string, status: string, amount: number, extra: Record<string, unknown> = {}) => ({
+  id: Math.floor(Math.random() * 1e9),
+  status,
+  external_reference: orderId,
+  transaction_amount: amount,
+  currency_id: "MXN",
+  payment_type_id: "credit_card",
+  ...extra,
+});
+
+before(async () => {
+  if (!url) return;
+  repo = await import("../lib/orders/repo.ts");
+  sql = (await import("../lib/db/index.ts")).db();
+  await sql`truncate order_events, payment_events, order_items, orders, rate_limits cascade`;
+  await sql`delete from inventory where product_id like 't-%'`;
+  await sql`delete from products where id like 't-%'`;
+  await sql`insert into products (id, slug, name, style, short_description, price_cents, status)
+            values ('t-six', 't-six', 'Six de prueba', 'Stout', '', 35000, 'available'),
+                   ('t-free', 't-free', 'Sin inventario', 'Stout', '', 6500, 'available')`;
+  await sql`insert into delivery_zones (id, name, shipping_cents, min_order_cents)
+            values ('t-zone', 'Zona prueba', 5000, 0)
+            on conflict (id) do update set shipping_cents = 5000, min_order_cents = 0, active = true`;
+});
+
+after(async () => {
+  if (url) await sql.end();
+});
+
+test("crear pedido aparta stock e idempotencia devuelve el mismo", { skip }, async () => {
+  await sql`insert into inventory (product_id, stock) values ('t-six', 10)`;
+  const a = await repo.createOrder(input("idem-key-0001", 2), "mercadopago");
+  assert.ok(a.ok && !a.reused);
+  if (!a.ok) return;
+  assert.equal(a.order.total_cents, 75000);
+  assert.equal(a.order.inventory_state, "reserved");
+  assert.ok(a.order.reserved_until);
+  assert.deepEqual(await stock(), { stock: 10, reserved: 2 });
+
+  const b = await repo.createOrder(input("idem-key-0001", 2), "mercadopago");
+  assert.ok(b.ok && b.reused && b.order.id === a.order.id);
+  assert.deepEqual(await stock(), { stock: 10, reserved: 2 });
+});
+
+test("compras simultáneas no sobrevenden", { skip }, async () => {
+  await sql`update inventory set stock = 5, reserved = 2 where product_id = 't-six'`; // 3 libres
+  const results = await Promise.all(Array.from({ length: 6 }, (_, i) => repo.createOrder(input(`race-${i}-xxxx`), "manual")));
+  assert.equal(results.filter((r) => r.ok).length, 3);
+  assert.deepEqual(await stock(), { stock: 5, reserved: 5 });
+  const failed = results.find((r) => !r.ok);
+  assert.ok(failed && !failed.ok && failed.errors[0].code === "out_of_stock");
+});
+
+test("pago aprobado descuenta stock; repetido no hace nada; monto distinto se marca para revisión", { skip }, async () => {
+  await sql`update inventory set stock = 10, reserved = 0 where product_id = 't-six'`;
+  await sql`update orders set status = 'cancelled', inventory_state = 'released'`;
+  const c = await repo.createOrder(input(null, 2), "mercadopago");
+  assert.ok(c.ok);
+  if (!c.ok) return;
+
+  const wrong = await repo.applyMercadoPagoPayment(mp(c.order.id, "approved", 1), "webhook");
+  assert.equal(wrong.becamePaid, false);
+  assert.equal((await repo.getOrderById(c.order.id))!.needs_review, true);
+
+  const pay = mp(c.order.id, "approved", 750);
+  const r1 = await repo.applyMercadoPagoPayment(pay, "webhook");
+  assert.equal(r1.becamePaid, true);
+  assert.deepEqual(await stock(), { stock: 8, reserved: 0 });
+
+  const r2 = await repo.applyMercadoPagoPayment(pay, "webhook");
+  assert.equal(r2.becamePaid, false);
+  assert.deepEqual(await stock(), { stock: 8, reserved: 0 });
+
+  // Un rechazo que llega tarde no pisa el aprobado.
+  await repo.applyMercadoPagoPayment(mp(c.order.id, "rejected", 750), "webhook");
+  const o = (await repo.getOrderById(c.order.id))!;
+  assert.equal(o.status, "paid");
+  assert.equal(o.payment_status, "approved");
+  assert.ok(o.paid_at);
+});
+
+test("OXXO pendiente extiende la reserva; vencer suelta el stock; pago tardío entra con revisión", { skip }, async () => {
+  await sql`update inventory set stock = 4, reserved = 0 where product_id = 't-six'`;
+  const c = await repo.createOrder(input(null, 3), "mercadopago");
+  assert.ok(c.ok);
+  if (!c.ok) return;
+  const in2days = new Date(Date.now() + 2 * 86_400_000).toISOString();
+  await repo.applyMercadoPagoPayment(mp(c.order.id, "pending", 1100, { payment_type_id: "ticket", date_of_expiration: in2days }), "webhook");
+  const ext = (await repo.getOrderById(c.order.id))!;
+  assert.ok(new Date(ext.reserved_until!).getTime() > Date.now() + 86_400_000);
+
+  await sql`update orders set reserved_until = now() - interval '1 minute' where id = ${c.order.id}`;
+  assert.ok((await repo.expireStaleOrders()) >= 1);
+  assert.equal((await repo.getOrderById(c.order.id))!.status, "expired");
+  assert.deepEqual(await stock(), { stock: 4, reserved: 0 });
+
+  // Otro cliente se lleva 2 mientras tanto; el pago tardío solo encuentra 2 de 3.
+  const other = await repo.createOrder(input(null, 2), "manual");
+  assert.ok(other.ok);
+  const late = await repo.applyMercadoPagoPayment(mp(c.order.id, "approved", 1100), "webhook");
+  assert.equal(late.becamePaid, true);
+  const o = (await repo.getOrderById(c.order.id))!;
+  assert.equal(o.status, "paid");
+  assert.equal(o.needs_review, true);
+  assert.deepEqual(await stock(), { stock: 2, reserved: 2 });
+});
+
+test("admin: pagado manual, cancelar regresa stock, transición inválida se rechaza", { skip }, async () => {
+  await sql`update inventory set stock = 10, reserved = 0 where product_id = 't-six'`;
+  const c = await repo.createOrder(input(null, 1), "manual");
+  assert.ok(c.ok);
+  if (!c.ok) return;
+  assert.equal((await repo.transitionOrder(c.order.id, "paid", "admin", "Transferencia")).ok, true);
+  assert.deepEqual(await stock(), { stock: 9, reserved: 0 });
+
+  const bad = await repo.transitionOrder(c.order.id, "pending", "admin");
+  assert.ok(!bad.ok && bad.reason === "invalid_transition");
+
+  await repo.transitionOrder(c.order.id, "cancelled", "admin", "Cliente se arrepintió");
+  assert.deepEqual(await stock(), { stock: 10, reserved: 0 });
+  const events = await repo.getOrderEvents(c.order.id);
+  assert.deepEqual(events.map((e) => e.to_status), ["pending", "paid", "cancelled"]);
+});
+
+test("productos sin inventario se venden sin tocar stock", { skip }, async () => {
+  const c = await repo.createOrder(input(null, 48, "t-free"), "manual");
+  assert.ok(c.ok);
+  assert.equal((await sql`select 1 from inventory where product_id = 't-free'`).length, 0);
+});

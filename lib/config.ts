@@ -1,0 +1,56 @@
+/**
+ * Configuración del backend leída de variables de entorno (ver .env.example).
+ * Sin "server-only" para poder usarse desde scripts y pruebas; nunca importarlo en componentes de cliente.
+ */
+
+export type CheckoutMode = "preview" | "manual" | "mercadopago";
+
+const int = (v: string | undefined, fallback: number) => {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
+};
+
+export function checkoutMode(): CheckoutMode {
+  const m = process.env.CHECKOUT_MODE;
+  return m === "manual" || m === "mercadopago" ? m : "preview";
+}
+
+/** URL pública del sitio, sin "/" final. Necesaria para las URLs de regreso y el webhook de la pasarela. */
+export function siteUrl(): string {
+  const explicit = process.env.NEXT_PUBLIC_SITE_URL;
+  if (explicit) return explicit.replace(/\/+$/, "");
+  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL ?? process.env.VERCEL_URL;
+  if (vercel) return `https://${vercel}`;
+  return `http://localhost:${process.env.PORT ?? 3000}`;
+}
+
+export const config = {
+  /** Minutos que se aparta el inventario mientras se paga en línea. */
+  reservationMinutes: () => int(process.env.RESERVATION_MINUTES, 30),
+  /** Horas que se aparta un pedido manual (pago por transferencia / contra entrega vía WhatsApp). */
+  manualReservationHours: () => int(process.env.MANUAL_RESERVATION_HOURS, 24),
+  /** Intentos de checkout por IP en la ventana. */
+  checkoutRateLimit: () => int(process.env.CHECKOUT_RATE_LIMIT, 20),
+  checkoutRateWindowSeconds: () => int(process.env.CHECKOUT_RATE_WINDOW_SECONDS, 600),
+
+  mpAccessToken: () => process.env.MP_ACCESS_TOKEN ?? null,
+  mpWebhookSecret: () => process.env.MP_WEBHOOK_SECRET ?? null,
+  mpApiUrl: () => (process.env.MP_API_URL ?? "https://api.mercadopago.com").replace(/\/+$/, ""),
+  /** Texto que aparece en el estado de cuenta de la tarjeta (máx. 22 caracteres). */
+  mpStatementDescriptor: () => (process.env.MP_STATEMENT_DESCRIPTOR ?? "DRUNK GOAT").slice(0, 22),
+
+  adminToken: () => process.env.ADMIN_TOKEN ?? null,
+  cronSecret: () => process.env.CRON_SECRET ?? null,
+
+  n8nOrdersWebhookUrl: () => process.env.N8N_ORDERS_WEBHOOK_URL ?? null,
+  n8nWebhookSecret: () => process.env.N8N_WEBHOOK_SECRET ?? null,
+
+  resendApiKey: () => process.env.RESEND_API_KEY ?? null,
+  emailFrom: () => process.env.EMAIL_FROM ?? null,
+  /** Correo(s) del negocio que reciben el aviso de pedido, separados por coma. */
+  ordersEmailTo: () =>
+    (process.env.ORDERS_EMAIL_TO ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
+};

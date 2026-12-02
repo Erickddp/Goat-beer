@@ -5,17 +5,68 @@ export interface CartLine {
   quantity: number;
 }
 
+export interface CheckoutCustomer {
+  name: string;
+  /** Teléfono de 10 dígitos (México) o con lada internacional. */
+  phone: string;
+  email?: string;
+}
+
+export interface CheckoutDelivery {
+  /** id de `delivery_zones` (p. ej. "cd-juarez"). */
+  zoneId: string;
+  street: string;
+  neighborhood: string;
+  postalCode: string;
+  references?: string;
+}
+
 export interface CheckoutRequest {
   lines: CartLine[];
   locale: "es" | "en";
+  /**
+   * Datos del pedido. Sin ellos el servidor solo valida el carrito y responde
+   * `coming_soon` (así funciona el modal actual de la preview).
+   */
+  customer?: CheckoutCustomer;
+  delivery?: CheckoutDelivery;
+  notes?: string;
+  /** Casilla explícita "soy mayor de 18" (además del age gate). */
+  ageConfirmed?: boolean;
+  /** Casilla de términos y aviso de privacidad. */
+  termsAccepted?: boolean;
+  /**
+   * Clave única por intento de compra (p. ej. crypto.randomUUID() al abrir el checkout).
+   * Si el navegador reintenta o hay doble clic, el servidor devuelve el mismo pedido.
+   */
+  idempotencyKey?: string;
 }
 
+/** Errores de campo para mostrar junto a cada input. */
+export type CheckoutFieldErrors = Partial<Record<CheckoutField, string>>;
+export type CheckoutField =
+  | "lines"
+  | "customer.name"
+  | "customer.phone"
+  | "customer.email"
+  | "delivery.zoneId"
+  | "delivery.street"
+  | "delivery.neighborhood"
+  | "delivery.postalCode"
+  | "delivery.references"
+  | "notes"
+  | "ageConfirmed"
+  | "termsAccepted";
+
 export type CheckoutResult =
-  /** Preview: los pagos en línea aún no están activos. */
+  /** Pagos en línea aún no activos (modo preview o sin datos del pedido). */
   | { status: "coming_soon"; message: string }
-  /** Futuro: Mercado Pago (Checkout Pro) o Stripe devuelven una URL de pago. */
-  | { status: "redirect"; url: string }
-  | { status: "error"; message: string };
+  /**
+   * Pedido creado. `url` lleva a la pasarela (Mercado Pago) o, en modo manual,
+   * a /pedido/[orderToken] para cerrarlo por WhatsApp.
+   */
+  | { status: "redirect"; url: string; orderToken?: string }
+  | { status: "error"; message: string; fieldErrors?: CheckoutFieldErrors };
 
 export interface CartTotals {
   itemCount: number;

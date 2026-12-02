@@ -1,42 +1,117 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { getCatalogFresh } from "@/lib/catalog/server";
-import { computeTotals, reconcileLines } from "@/lib/cart/logic";
-import type { CartLine, CheckoutRequest, CheckoutResult } from "@/lib/cart/types";
+import { reconcileLines } from "@/lib/cart/logic";
+import type { CartLine, CheckoutResult } from "@/lib/cart/types";
+import { hasDatabase } from "@/lib/db";
+import { checkoutMode, config, siteUrl } from "@/lib/config";
+import { parseCheckoutBody } from "@/lib/orders/validate";
+import { quoteErrorMessage } from "@/lib/orders/pricing";
+import { createOrder, expireStaleOrders, getOrderById, setPaymentUrl, transitionOrder } from "@/lib/orders/repo";
+import { isPaidLike } from "@/lib/orders/status";
+import { createPreference } from "@/lib/payments/mercadopago";
+import { notifyOrder } from "@/lib/notify";
+import { rateLimit } from "@/lib/security";
 
-/** Tope de líneas distintas por pedido (protección básica contra cuerpos abusivos). */
-const MAX_LINES = 20;
+const MAX_BODY_BYTES = 16_000;
 
 /**
- * POST /api/checkout
+ * POST /api/checkout — contrato en lib/cart/types.ts (CheckoutRequest → CheckoutResult).
  *
- * Hoy: valida el carrito contra el catálogo VIGENTE (base de datos si hay DATABASE_URL),
- * recalcula el subtotal en servidor y responde "coming_soon".
+ * Modo (CHECKOUT_MODE):
+ * - `preview` (por defecto): valida el carrito y responde `coming_soon`. Es lo que usa la demo.
+ * - `manual` (plan B): crea el pedido, aparta inventario y manda a /pedido/[token] para cerrarlo por WhatsApp.
+ * - `mercadopago`: crea el pedido y la preferencia de Checkout Pro; responde la URL de pago.
  *
- * TODO(pagos, Fase 3): Mercado Pago Checkout Pro (o Stripe Checkout):
- *   1. Recibir datos de entrega; verificar zona, mínimo de compra y mayoría de edad.
- *   2. En una transacción: crear el pedido `pending` con precios del servidor y apartar inventario.
- *   3. Crear la preferencia/sesión con el SDK (credenciales en variables de entorno).
- *   4. Responder { status: "redirect", url } con la URL de pago.
- *   5. Webhook en app/api/checkout/webhook/route.ts para confirmar el pago (firma + idempotencia).
+ * Sin `customer`/`delivery` en el cuerpo, en cualquier modo, solo valida el carrito (modal actual).
+ * Precios, envío, mínimo y stock se calculan SIEMPRE aquí; lo que mande el navegador es solo una petición.
  */
 export async function POST(request: Request) {
-  let body: CheckoutRequest;
+  const length = Number(request.headers.get("content-length") ?? 0);
+  if (length > MAX_BODY_BYTES) return error("Solicitud demasiado grande.", 413);
+
+  let body: unknown;
   try {
-    body = (await request.json()) as CheckoutRequest;
+    const text = await request.text();
+    if (text.length > MAX_BODY_BYTES) return error("Solicitud demasiado grande.", 413);
+    body = JSON.parse(text);
   } catch {
     return error("Solicitud inválida.", 400);
   }
 
-  const raw: unknown[] = Array.isArray(body?.lines) ? body.lines.slice(0, MAX_LINES) : [];
-  const lines: CartLine[] = raw.filter(
-    (l): l is CartLine =>
-      typeof l === "object" &&
-      l !== null &&
-      typeof (l as CartLine).productId === "string" &&
-      Number.isInteger((l as CartLine).quantity) &&
-      (l as CartLine).quantity > 0,
-  );
+  const limit = await rateLimit(request, "checkout", config.checkoutRateLimit(), config.checkoutRateWindowSeconds());
+  if (!limit.ok) return error("Demasiados intentos. Espera unos minutos y vuelve a intentar.", 429);
 
+  const parsed = parseCheckoutBody(body);
+  if (parsed.kind === "invalid") {
+    return NextResponse.json<CheckoutResult>(
+      { status: "error", message: parsed.message, fieldErrors: parsed.fieldErrors },
+      { status: 400 },
+    );
+  }
+
+  const mode = checkoutMode();
+  if (parsed.kind === "cart-only" || mode === "preview" || !hasDatabase()) {
+    return validateCartOnly(parsed.kind === "cart-only" ? parsed.lines : parsed.input.lines);
+  }
+
+  if (mode === "mercadopago" && !config.mpAccessToken()) {
+    console.error("[checkout] CHECKOUT_MODE=mercadopago sin MP_ACCESS_TOKEN");
+    return error("El pago en línea no está disponible en este momento. Pide por WhatsApp.", 503);
+  }
+
+  // Suelta reservas vencidas antes de apartar (el cron también lo hace, pero en Vercel Hobby corre una vez al día).
+  await expireStaleOrders(20).catch((err) => console.error("[checkout] expireStaleOrders:", err));
+
+  let created;
+  try {
+    created = await createOrder(parsed.input, mode === "manual" ? "manual" : "mercadopago");
+  } catch (err) {
+    console.error("[checkout] createOrder:", err);
+    return error("No pudimos crear tu pedido. Intenta de nuevo en un momento.", 503);
+  }
+  if (!created.ok) return error(quoteErrorMessage(created.errors), 409);
+
+  const { order, reused } = created;
+  const orderUrl = `${siteUrl()}/pedido/${order.public_token}`;
+
+  if (reused && order.status !== "pending") {
+    if (isPaidLike(order.status)) return redirect(orderUrl, order.public_token);
+    return error("Ese intento de compra ya venció. Vuelve a intentarlo.", 409);
+  }
+
+  if (mode === "manual") {
+    if (!reused) after(() => notifyOrder(order.id, "order.created"));
+    return redirect(orderUrl, order.public_token);
+  }
+
+  if (order.payment_url) return redirect(order.payment_url, order.public_token);
+
+  try {
+    const full = await getOrderById(order.id);
+    const pref = await createPreference({
+      orderId: order.id,
+      publicToken: order.public_token,
+      lines: (full?.items ?? []).map((i) => ({
+        productId: i.product_id,
+        name: i.product_name,
+        unitPriceCents: i.unit_price_cents,
+        quantity: i.quantity,
+      })),
+      shippingCents: order.shipping_cents,
+      customer: { name: order.customer_name, phone: order.customer_phone, email: order.customer_email },
+      expiresAt: order.reserved_until ?? new Date(Date.now() + config.reservationMinutes() * 60_000),
+    });
+    await setPaymentUrl(order.id, pref.url);
+    return redirect(pref.url, order.public_token);
+  } catch (err) {
+    console.error("[checkout] Mercado Pago:", err);
+    await transitionOrder(order.id, "cancelled", "checkout", "No se pudo crear el pago en Mercado Pago.").catch(() => {});
+    return error("No pudimos conectar con Mercado Pago. Intenta de nuevo o pide por WhatsApp.", 502);
+  }
+}
+
+/** Modo preview: valida contra el catálogo vigente y responde "muy pronto". */
+async function validateCartOnly(lines: CartLine[]) {
   let catalog;
   try {
     catalog = await getCatalogFresh();
@@ -44,24 +119,19 @@ export async function POST(request: Request) {
     console.error("[checkout] catálogo no disponible:", err);
     return error("No pudimos revisar el inventario. Intenta de nuevo en un momento.", 503);
   }
-
-  // Lo que el navegador mande es solo una petición: precios y existencias salen del servidor.
   const { lines: valid, removed, reduced } = reconcileLines(lines, catalog);
-  if (valid.length === 0) {
-    return error("No hay productos disponibles en tu carrito.", 400);
-  }
+  if (valid.length === 0) return error("No hay productos disponibles en tu carrito.", 400);
   if (removed.length > 0 || reduced.length > 0) {
     return error("Tu carrito cambió: algunos productos se agotaron o ya no están disponibles. Revísalo de nuevo.", 409);
   }
-
-  // Subtotal recalculado en servidor. `null` = hay productos sin precio confirmado (no se podría cobrar).
-  const totals = computeTotals(valid, catalog);
-  void totals; // Fase 3: se usa para crear el pedido y la preferencia de pago.
-
   return NextResponse.json<CheckoutResult>({
     status: "coming_soon",
     message: "Los pagos en línea llegan muy pronto.",
   });
+}
+
+function redirect(url: string, orderToken: string) {
+  return NextResponse.json<CheckoutResult>({ status: "redirect", url, orderToken });
 }
 
 function error(message: string, status: number) {

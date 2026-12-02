@@ -1,0 +1,67 @@
+import { NextResponse, after } from "next/server";
+import { hasDatabase } from "@/lib/db";
+import { config } from "@/lib/config";
+import { verifyMpSignature } from "@/lib/payments/mp-signature";
+import { getPayment, MercadoPagoError } from "@/lib/payments/mercadopago";
+import { applyMercadoPagoPayment } from "@/lib/orders/repo";
+import { notifyOrder } from "@/lib/notify";
+
+/**
+ * POST /api/checkout/webhook — notificaciones de Mercado Pago.
+ * Registrar en Mercado Pago (Tus integraciones → Webhooks) la URL
+ *   https://<dominio>/api/checkout/webhook   con el evento "Pagos",
+ * y copiar la "clave secreta" a MP_WEBHOOK_SECRET.
+ *
+ * 1. Verifica la firma `x-signature` (si hay clave configurada).
+ * 2. Consulta el pago real a la API: el cuerpo recibido solo dice "algo cambió".
+ * 3. Aplica el estado de forma idempotente (repetidos y fuera de orden no duplican nada).
+ * Responde 200 rápido; 5xx solo si hay que pedir a Mercado Pago que reintente.
+ */
+export async function POST(request: Request) {
+  if (!hasDatabase()) return NextResponse.json({ ok: false, reason: "sin base de datos" }, { status: 503 });
+
+  const url = new URL(request.url);
+  let body: { type?: string; action?: string; data?: { id?: string | number } } = {};
+  try {
+    body = await request.json();
+  } catch {
+    /* IPN antiguo: todo viene en la query */
+  }
+
+  const type = body.type ?? url.searchParams.get("type") ?? url.searchParams.get("topic");
+  const dataId = String(url.searchParams.get("data.id") ?? body.data?.id ?? url.searchParams.get("id") ?? "");
+  if (type !== "payment" || !dataId) return NextResponse.json({ ok: true, ignored: type ?? "sin tipo" });
+
+  const secret = config.mpWebhookSecret();
+  if (secret) {
+    const valid = verifyMpSignature({
+      xSignature: request.headers.get("x-signature"),
+      xRequestId: request.headers.get("x-request-id"),
+      dataId: url.searchParams.get("data.id") ?? dataId,
+      secret,
+    });
+    if (!valid) {
+      console.warn("[webhook] firma inválida", { dataId });
+      return NextResponse.json({ ok: false, reason: "firma inválida" }, { status: 401 });
+    }
+  } else if (process.env.NODE_ENV === "production") {
+    console.warn("[webhook] MP_WEBHOOK_SECRET no configurada: no se verifica la firma (el pago sí se consulta a la API).");
+  }
+
+  try {
+    const payment = await getPayment(dataId);
+    const result = await applyMercadoPagoPayment(payment, "webhook");
+    if (result.becamePaid && result.orderId) {
+      const id = result.orderId;
+      after(() => notifyOrder(id, "order.paid"));
+    }
+    return NextResponse.json({ ok: true, order: result.orderId, status: result.status, note: result.note });
+  } catch (err) {
+    // Pago que no existe para estas credenciales (p. ej. notificación de prueba del panel): no reintentar.
+    if (err instanceof MercadoPagoError && (err.status === 404 || err.status === 400)) {
+      return NextResponse.json({ ok: true, ignored: "pago no encontrado" });
+    }
+    console.error("[webhook]", err);
+    return NextResponse.json({ ok: false }, { status: 500 });
+  }
+}

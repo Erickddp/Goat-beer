@@ -26,6 +26,7 @@ Material de apoyo:
 - [Decisiones abiertas y riesgos](decisiones-y-riesgos.md).
 - [Reparto semanal: quién hace qué](reparto-semanal.md).
 - [Base de datos: guía de uso](base-de-datos.md).
+- [Backend de pedidos y pagos: endpoints, modos y operación](backend-api.md).
 - [Avances semanales para el cliente](../avances/).
 
 ## Alcance del primer lanzamiento
@@ -50,6 +51,7 @@ Cada lunes (o al cierre de cada semana):
 |---|---|
 | 2026-11-21 | Plan inicial creado. Preview ya cubre las 11 secciones; falta cierre de calidad y datos del cliente. |
 | 2026-11-21 | Fase 1 avanzada: build, lint y capturas OK; Lighthouse móvil home 85 / tienda 80. Falta desplegar a Vercel y enviar al cliente. |
+| 2026-12-02 | **Backend de Fase 3 terminado** (y servidor de Fase 4: avisos y estados): checkout real con 3 modos (`preview`/`manual`/`mercadopago`), webhook con firma e idempotencia, apartado de inventario sin sobreventa, `/pedido/[token]`, API de admin, cron, avisos n8n/correo, límite de peticiones. 26 pruebas (incluye Postgres real). Falta UI del paso de entrega y credenciales/decisiones del cliente. |
 
 ## Reglas que se mantienen durante todo el proyecto
 

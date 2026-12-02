@@ -1,0 +1,468 @@
+import "server-only";
+/**
+ * Pedidos en Postgres: creación con apartado de inventario, transiciones de estado,
+ * pagos de Mercado Pago y consultas. Todo cambio de estado pasa por `transitionTx`,
+ * que aplica el efecto en inventario y deja rastro en `order_events`.
+ *
+ * Imports relativos con extensión .ts para poder probarse con `node --test --conditions=react-server`.
+ */
+import { randomBytes } from "node:crypto";
+import type postgres from "postgres";
+import { db } from "../db/index.ts";
+import { config } from "../config.ts";
+import type { CartLine } from "../cart/types.ts";
+import type { ValidOrderInput } from "./validate.ts";
+import { quoteOrder, type DeliveryZone, type PricedProduct, type Quote, type QuoteError } from "./pricing.ts";
+import {
+  canTransition,
+  inventoryEffect,
+  isPaidLike,
+  nextInventoryState,
+  type InventoryState,
+  type OrderStatus,
+} from "./status.ts";
+import type { MpPayment } from "../payments/mercadopago.ts";
+
+type Tx = postgres.TransactionSql;
+type Source = "checkout" | "webhook" | "admin" | "cron" | "return";
+export type PaymentProvider = "mercadopago" | "manual";
+
+export interface OrderRow {
+  id: string;
+  public_token: string;
+  status: OrderStatus;
+  inventory_state: InventoryState;
+  subtotal_cents: number;
+  shipping_cents: number;
+  total_cents: number;
+  currency: string;
+  customer_name: string;
+  customer_phone: string;
+  customer_email: string | null;
+  address: { street: string; neighborhood: string; postalCode: string; references: string | null };
+  zone_id: string | null;
+  notes: string | null;
+  payment_provider: PaymentProvider | null;
+  payment_id: string | null;
+  payment_status: string | null;
+  payment_url: string | null;
+  reserved_until: Date | null;
+  paid_at: Date | null;
+  notified_at: Date | null;
+  needs_review: boolean;
+  locale: "es" | "en";
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface OrderItemRow {
+  product_id: string;
+  product_name: string;
+  unit_price_cents: number;
+  quantity: number;
+}
+
+export type OrderWithItems = OrderRow & { items: OrderItemRow[] };
+
+/** Token de 32 caracteres base64url (192 bits): no adivinable. */
+export const newPublicToken = () => randomBytes(24).toString("base64url");
+
+// ------------------------------------------------------------------ lectura
+
+async function itemsOf(sql: postgres.Sql | Tx, orderId: string) {
+  return sql<OrderItemRow[]>`
+    select product_id, product_name, unit_price_cents, quantity
+    from order_items where order_id = ${orderId} order by product_name`;
+}
+
+export async function getOrderByToken(token: string): Promise<OrderWithItems | null> {
+  if (!/^[\w-]{20,64}$/.test(token)) return null;
+  const sql = db();
+  const [order] = await sql<OrderRow[]>`select * from orders where public_token = ${token}`;
+  if (!order) return null;
+  return { ...order, items: await itemsOf(sql, order.id) };
+}
+
+export async function getOrderById(id: string): Promise<OrderWithItems | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const sql = db();
+  const [order] = await sql<OrderRow[]>`select * from orders where id = ${id}`;
+  if (!order) return null;
+  return { ...order, items: await itemsOf(sql, order.id) };
+}
+
+export async function listOrders(opts: { status?: OrderStatus; needsReview?: boolean; limit?: number; before?: Date }) {
+  const sql = db();
+  const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
+  return sql<(OrderRow & { item_count: number })[]>`
+    select o.*, coalesce((select sum(quantity) from order_items i where i.order_id = o.id), 0)::int as item_count
+    from orders o
+    where true
+      ${opts.status ? sql`and o.status = ${opts.status}` : sql``}
+      ${opts.needsReview ? sql`and o.needs_review` : sql``}
+      ${opts.before ? sql`and o.created_at < ${opts.before}` : sql``}
+    order by o.created_at desc
+    limit ${limit}`;
+}
+
+export async function getOrderEvents(orderId: string) {
+  return db()<{ from_status: string | null; to_status: string; source: string; note: string | null; created_at: Date }[]>`
+    select from_status, to_status, source, note, created_at
+    from order_events where order_id = ${orderId} order by created_at, id`;
+}
+
+export async function listActiveZones() {
+  return db()<{ id: string; name: string; shipping_cents: number | null; min_order_cents: number | null }[]>`
+    select id, name, shipping_cents, min_order_cents
+    from delivery_zones where active order by sort_order, name`;
+}
+
+// ------------------------------------------------------------------ cotización
+
+/** Lee catálogo y zona dentro de la transacción. Con `lock`, bloquea las filas de inventario (evita sobreventa). */
+async function loadForQuote(tx: Tx, lines: readonly CartLine[], zoneId: string, lock: boolean) {
+  const ids = [...new Set(lines.map((l) => l.productId))].sort();
+  const inv = lock
+    ? await tx<{ product_id: string; stock: number; reserved: number }[]>`
+        select product_id, stock, reserved from inventory
+        where product_id = any(${ids}) order by product_id for update`
+    : await tx<{ product_id: string; stock: number; reserved: number }[]>`
+        select product_id, stock, reserved from inventory where product_id = any(${ids})`;
+  const invById = new Map(inv.map((r) => [r.product_id, r]));
+
+  const prods = await tx<{ id: string; name: string; price_cents: number | null; status: string }[]>`
+    select id, name, price_cents, status from products where id = any(${ids})`;
+  const catalog: PricedProduct[] = prods.map((p) => {
+    const i = invById.get(p.id);
+    return {
+      id: p.id,
+      name: p.name,
+      priceCents: p.price_cents,
+      status: p.status,
+      available: i ? i.stock - i.reserved : null,
+    };
+  });
+
+  const [z] = await tx<{ id: string; name: string; shipping_cents: number | null; min_order_cents: number | null; active: boolean }[]>`
+    select id, name, shipping_cents, min_order_cents, active from delivery_zones where id = ${zoneId}`;
+  const zone: DeliveryZone | null = z
+    ? { id: z.id, name: z.name, shippingCents: z.shipping_cents, minOrderCents: z.min_order_cents, active: z.active }
+    : null;
+  return { catalog, zone, tracked: invById };
+}
+
+/** Cotiza sin apartar nada (para mostrar el total antes de pagar). */
+export async function quote(lines: readonly CartLine[], zoneId: string): Promise<Quote> {
+  return db().begin(async (tx) => {
+    const { catalog, zone } = await loadForQuote(tx, lines, zoneId, false);
+    return quoteOrder(lines, catalog, zone);
+  });
+}
+
+// ------------------------------------------------------------------ creación
+
+export type CreateOrderResult =
+  | { ok: true; order: OrderRow; reused: boolean }
+  | { ok: false; errors: QuoteError[] };
+
+/**
+ * Crea el pedido `pending` con precios del servidor y aparta inventario, en una transacción.
+ * Con la misma `idempotencyKey` devuelve el pedido existente (doble clic, reintento).
+ */
+export async function createOrder(input: ValidOrderInput, provider: PaymentProvider): Promise<CreateOrderResult> {
+  const sql = db();
+  const minutes =
+    provider === "manual" ? config.manualReservationHours() * 60 : config.reservationMinutes();
+
+  if (input.idempotencyKey) {
+    const [existing] = await sql<OrderRow[]>`select * from orders where idempotency_key = ${input.idempotencyKey}`;
+    if (existing) return { ok: true, order: existing, reused: true };
+  }
+
+  try {
+    return await sql.begin(async (tx) => {
+      const { catalog, zone, tracked } = await loadForQuote(tx, input.lines, input.delivery.zoneId, true);
+      const q = quoteOrder(input.lines, catalog, zone);
+      if (!q.ok) return { ok: false as const, errors: q.errors };
+
+      const address = {
+        street: input.delivery.street,
+        neighborhood: input.delivery.neighborhood,
+        postalCode: input.delivery.postalCode,
+        references: input.delivery.references,
+      };
+      const [order] = await tx<OrderRow[]>`
+        insert into orders ${tx({
+          public_token: newPublicToken(),
+          idempotency_key: input.idempotencyKey,
+          status: "pending",
+          inventory_state: "reserved",
+          subtotal_cents: q.subtotalCents,
+          shipping_cents: q.shippingCents,
+          total_cents: q.totalCents,
+          currency: "MXN",
+          customer_name: input.customer.name,
+          customer_phone: input.customer.phone,
+          customer_email: input.customer.email,
+          address: tx.json(address),
+          zone_id: q.zone.id,
+          notes: input.notes,
+          age_confirmed: true,
+          terms_accepted: true,
+          payment_provider: provider,
+          locale: input.locale,
+        })}
+        returning *`;
+      await tx`update orders set reserved_until = now() + make_interval(mins => ${minutes}) where id = ${order.id}`;
+
+      for (const l of q.lines) {
+        await tx`
+          insert into order_items ${tx({
+            order_id: order.id,
+            product_id: l.productId,
+            product_name: l.name,
+            unit_price_cents: l.unitPriceCents,
+            quantity: l.quantity,
+          })}`;
+        if (tracked.has(l.productId)) {
+          await tx`update inventory set reserved = reserved + ${l.quantity} where product_id = ${l.productId}`;
+        }
+      }
+      await logEvent(tx, order.id, null, "pending", "checkout", provider === "manual" ? "Pedido por WhatsApp" : null);
+      const [fresh] = await tx<OrderRow[]>`select * from orders where id = ${order.id}`;
+      return { ok: true as const, order: fresh, reused: false };
+    });
+  } catch (err) {
+    // Dos peticiones simultáneas con la misma clave: gana una, la otra devuelve el mismo pedido.
+    if (input.idempotencyKey && isUniqueViolation(err)) {
+      const [existing] = await sql<OrderRow[]>`select * from orders where idempotency_key = ${input.idempotencyKey}`;
+      if (existing) return { ok: true, order: existing, reused: true };
+    }
+    throw err;
+  }
+}
+
+export async function setPaymentUrl(orderId: string, url: string) {
+  await db()`update orders set payment_url = ${url} where id = ${orderId}`;
+}
+
+// ------------------------------------------------------------------ transiciones
+
+async function logEvent(tx: Tx, orderId: string, from: OrderStatus | null, to: OrderStatus, source: Source, note: string | null) {
+  await tx`insert into order_events (order_id, from_status, to_status, source, note)
+           values (${orderId}, ${from}, ${to}, ${source}, ${note})`;
+}
+
+export type TransitionResult =
+  | { ok: true; changed: boolean; order: OrderRow; from: OrderStatus }
+  | { ok: false; reason: "not_found" | "invalid_transition"; from?: OrderStatus };
+
+/**
+ * Cambia el estado de un pedido con el pedido ya bloqueado (`select … for update`) en `tx`.
+ * Mismo estado = sin cambios (idempotente).
+ */
+async function transitionTx(
+  tx: Tx,
+  order: OrderRow,
+  to: OrderStatus,
+  source: Source,
+  note: string | null,
+  extra: { needsReview?: boolean } = {},
+): Promise<TransitionResult> {
+  const from = order.status;
+  if (from === to) return { ok: true, changed: false, order, from };
+  if (!canTransition(from, to)) return { ok: false, reason: "invalid_transition", from };
+
+  const effect = inventoryEffect(from, to, order.inventory_state);
+  let reviewNote: string | null = null;
+
+  if (effect !== "none") {
+    const items = await itemsOf(tx, order.id);
+    const ids = items.map((i) => i.product_id).sort();
+    const inv = await tx<{ product_id: string; stock: number; reserved: number }[]>`
+      select product_id, stock, reserved from inventory where product_id = any(${ids}) order by product_id for update`;
+    const invById = new Map(inv.map((r) => [r.product_id, r]));
+
+    for (const it of items) {
+      const row = invById.get(it.product_id);
+      if (!row) continue; // producto sin control de stock
+      const q = it.quantity;
+      if (effect === "commit") {
+        await tx`update inventory set stock = stock - ${q}, reserved = greatest(reserved - ${q}, 0)
+                 where product_id = ${it.product_id}`;
+      } else if (effect === "commit-late") {
+        const free = Math.max(0, row.stock - row.reserved);
+        const take = Math.min(q, free);
+        if (take < q) reviewNote = `Pago tardío: faltaron ${q - take} de ${it.product_name} en inventario.`;
+        if (take > 0) await tx`update inventory set stock = stock - ${take} where product_id = ${it.product_id}`;
+      } else if (effect === "release") {
+        await tx`update inventory set reserved = greatest(reserved - ${q}, 0) where product_id = ${it.product_id}`;
+      } else if (effect === "restock") {
+        await tx`update inventory set stock = stock + ${q} where product_id = ${it.product_id}`;
+      }
+    }
+  }
+
+  const needsReview = Boolean(extra.needsReview || reviewNote || (from === "expired" && to === "paid"));
+  const [updated] = await tx<OrderRow[]>`
+    update orders set
+      status = ${to},
+      inventory_state = ${nextInventoryState(effect, order.inventory_state)},
+      paid_at = ${to === "paid" ? tx`now()` : tx`paid_at`},
+      reserved_until = ${effect === "commit" || effect === "release" ? null : order.reserved_until},
+      needs_review = needs_review or ${needsReview}
+    where id = ${order.id}
+    returning *`;
+  await logEvent(tx, order.id, from, to, source, [note, reviewNote].filter(Boolean).join(" · ") || null);
+  return { ok: true, changed: true, order: updated, from };
+}
+
+/** Cambio de estado desde fuera (admin, cron). */
+export async function transitionOrder(orderId: string, to: OrderStatus, source: Source, note: string | null = null) {
+  return db().begin(async (tx) => {
+    const [order] = await tx<OrderRow[]>`select * from orders where id = ${orderId} for update`;
+    if (!order) return { ok: false, reason: "not_found" } as TransitionResult;
+    return transitionTx(tx, order, to, source, note);
+  });
+}
+
+/** Vence los pedidos `pending` cuya reserva ya pasó y suelta su inventario. */
+export async function expireStaleOrders(limit = 100): Promise<number> {
+  const sql = db();
+  const stale = await sql<{ id: string }[]>`
+    select id from orders
+    where status = 'pending' and reserved_until is not null and reserved_until < now()
+    order by reserved_until limit ${limit}`;
+  let n = 0;
+  for (const { id } of stale) {
+    const r = await sql.begin(async (tx) => {
+      // skip locked: si el webhook está procesando este pedido justo ahora, se deja para la próxima pasada.
+      const [order] = await tx<OrderRow[]>`
+        select * from orders where id = ${id} and status = 'pending' and reserved_until < now()
+        for update skip locked`;
+      if (!order) return false;
+      const t = await transitionTx(tx, order, "expired", "cron", "La reserva venció sin pago.");
+      return t.ok && t.changed;
+    });
+    if (r) n++;
+  }
+  return n;
+}
+
+// ------------------------------------------------------------------ pagos (Mercado Pago)
+
+export interface ApplyPaymentResult {
+  orderId: string | null;
+  /** El pedido pasó a `paid` con este pago (hay que avisar al negocio). */
+  becamePaid: boolean;
+  status: OrderStatus | null;
+  note?: string;
+}
+
+const PAYMENT_MAX_EXTENSION_DAYS = 4;
+
+/**
+ * Aplica el estado real de un pago (consultado a la API, nunca el cuerpo del webhook).
+ * Idempotente: el mismo pago aplicado dos veces no cambia nada la segunda vez.
+ */
+export async function applyMercadoPagoPayment(payment: MpPayment, source: Source): Promise<ApplyPaymentResult> {
+  const orderId = payment.external_reference ?? null;
+  if (!orderId || !/^[0-9a-f-]{36}$/i.test(orderId)) {
+    return { orderId: null, becamePaid: false, status: null, note: "Pago sin referencia a pedido." };
+  }
+  const paymentId = String(payment.id);
+
+  return db().begin(async (tx) => {
+    const [order] = await tx<OrderRow[]>`select * from orders where id = ${orderId} for update`;
+    if (!order) return { orderId: null, becamePaid: false, status: null, note: "Pedido no encontrado." };
+
+    await tx`
+      insert into payment_events (provider, event_id, payment_id, order_id, status, payload)
+      values ('mercadopago', ${`${paymentId}:${payment.status}`}, ${paymentId}, ${order.id}, ${payment.status},
+              ${tx.json(payment as unknown as postgres.JSONValue)})
+      on conflict do nothing`;
+
+    // El pago que manda es el más reciente que llega; un aprobado nunca se pisa con uno rechazado.
+    const keepApproved = order.payment_status === "approved" && payment.status !== "approved" &&
+      payment.status !== "refunded" && payment.status !== "charged_back";
+    if (!keepApproved) {
+      await tx`update orders set payment_id = ${paymentId}, payment_status = ${payment.status} where id = ${order.id}`;
+      order.payment_id = paymentId;
+      order.payment_status = payment.status;
+    }
+
+    switch (payment.status) {
+      case "approved": {
+        const cents = Math.round(Number(payment.transaction_amount) * 100);
+        if (payment.currency_id !== order.currency || cents !== order.total_cents) {
+          await tx`update orders set needs_review = true where id = ${order.id}`;
+          await logEvent(tx, order.id, order.status, order.status, source,
+            `Pago ${paymentId} aprobado por ${cents / 100} ${payment.currency_id}; el pedido es de ${order.total_cents / 100} ${order.currency}. Revisar.`);
+          return { orderId: order.id, becamePaid: false, status: order.status, note: "monto distinto" };
+        }
+        if (isPaidLike(order.status)) return { orderId: order.id, becamePaid: false, status: order.status };
+        if (order.status === "cancelled" || order.status === "refunded") {
+          // Pagaron un pedido que ya se canceló: hay que devolver el dinero a mano.
+          await tx`update orders set needs_review = true where id = ${order.id}`;
+          await logEvent(tx, order.id, order.status, order.status, source, `Llegó el pago ${paymentId} de un pedido cancelado. Reembolsar.`);
+          return { orderId: order.id, becamePaid: false, status: order.status, note: "pagado tras cancelar" };
+        }
+        const t = await transitionTx(tx, order, "paid", source, `Mercado Pago ${paymentId} (${payment.payment_type_id ?? "?"})`);
+        return { orderId: order.id, becamePaid: t.ok && t.changed, status: t.ok ? t.order.status : order.status };
+      }
+
+      case "pending":
+      case "in_process":
+      case "authorized": {
+        // OXXO / SPEI: la ficha vence días después; se extiende el apartado hasta entonces (con tope).
+        if (order.status === "pending" && payment.date_of_expiration) {
+          const exp = new Date(payment.date_of_expiration);
+          const cap = new Date(Date.now() + PAYMENT_MAX_EXTENSION_DAYS * 86_400_000);
+          const until = exp > cap ? cap : exp;
+          if (!Number.isNaN(until.getTime()) && (!order.reserved_until || until > order.reserved_until)) {
+            await tx`update orders set reserved_until = ${until} where id = ${order.id}`;
+          }
+        }
+        return { orderId: order.id, becamePaid: false, status: order.status };
+      }
+
+      case "refunded":
+      case "charged_back": {
+        if (isPaidLike(order.status)) {
+          const t = await transitionTx(tx, order, "refunded", source, `Mercado Pago: ${payment.status}`, {
+            needsReview: payment.status === "charged_back",
+          });
+          return { orderId: order.id, becamePaid: false, status: t.ok ? t.order.status : order.status };
+        }
+        return { orderId: order.id, becamePaid: false, status: order.status };
+      }
+
+      default:
+        // rejected / cancelled: la persona puede reintentar con otra tarjeta en la misma preferencia.
+        // El pedido sigue `pending` hasta que vence la reserva.
+        return { orderId: order.id, becamePaid: false, status: order.status };
+    }
+  });
+}
+
+// ------------------------------------------------------------------ notificaciones
+
+export async function markNotified(orderId: string) {
+  await db()`update orders set notified_at = now() where id = ${orderId} and notified_at is null`;
+}
+
+/** Pedidos que debieron avisarse al negocio y no se pudo (para reintentar desde el cron). */
+export async function ordersPendingNotification(limit = 20) {
+  return db()<{ id: string }[]>`
+    select id from orders
+    where notified_at is null
+      and created_at > now() - interval '3 days'
+      and (status in ('paid', 'preparing') or (status = 'pending' and payment_provider = 'manual'))
+    order by created_at limit ${limit}`;
+}
+
+// ------------------------------------------------------------------ util
+
+function isUniqueViolation(err: unknown) {
+  return typeof err === "object" && err !== null && (err as { code?: string }).code === "23505";
+}

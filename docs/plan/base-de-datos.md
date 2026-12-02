@@ -23,7 +23,12 @@ solo cambia la variable `DATABASE_URL`.
 - `products`: catálogo. `price_cents` en centavos enteros (`null` = por confirmar). `status`: `available`, `coming-soon` o `hidden` (no se muestra).
 - `inventory`: `stock` y `reserved` por producto. **Sin fila = sin control de stock** (se vende sin límite, tope 48 por pedido).
 - `delivery_zones`: zonas con costo de envío y mínimo de compra.
-- `orders`, `order_items`: pedidos. Se empiezan a usar en la Fase 3 (checkout).
+- `orders`, `order_items`: pedidos (precio y nombre copiados al momento de comprar). `inventory_state` dice si el pedido aparta, ya descontó o soltó inventario.
+- `order_events`: historial de cada cambio de estado (quién: checkout, webhook, admin, cron).
+- `payment_events`: notificaciones de Mercado Pago recibidas (auditoría).
+- `rate_limits`: contadores del límite de peticiones (IP en hash, se limpian solos).
+
+Endpoints, modos de checkout y operación de pedidos: [backend-api.md](backend-api.md).
 
 Todas tienen RLS activado sin políticas: la API pública de Supabase no puede leerlas ni escribirlas. El sitio entra con `DATABASE_URL` desde el servidor.
 
@@ -59,6 +64,9 @@ delete from inventory where product_id = 'mezquite-stout-6';
 
 -- Ocultar un producto sin borrarlo
 update products set status = 'hidden' where id = 'proximamente';
+
+-- Pedidos que necesitan revisión (monto distinto, pago tardío sin stock, contracargo)
+select id, status, total_cents, customer_name, created_at from orders where needs_review order by created_at desc;
 
 -- Costo de envío y mínimo en Ciudad Juárez
 update delivery_zones set shipping_cents = 5000, min_order_cents = 30000 where id = 'cd-juarez';
