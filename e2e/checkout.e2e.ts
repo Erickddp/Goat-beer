@@ -76,7 +76,8 @@ function run(cmd: string, args: string[], label: string): Promise<void> {
 }
 
 function startBg(cmd: string, args: string[], label: string): ChildProcess {
-  const p = spawn(cmd, args, { cwd: ROOT, env: { ...process.env, ...ENV }, stdio: ["ignore", "pipe", "pipe"] });
+  // Grupo de procesos propio: `npx next start` deja un hijo (next-server) que hay que cerrar también.
+  const p = spawn(cmd, args, { cwd: ROOT, env: { ...process.env, ...ENV }, stdio: ["ignore", "pipe", "pipe"], detached: true });
   let out = "";
   p.stdout?.on("data", (d) => (out = (out + d).slice(-4000)));
   p.stderr?.on("data", (d) => (out = (out + d).slice(-4000)));
@@ -120,8 +121,8 @@ const lastOrder = async () =>
     >`select * from orders order by created_at desc limit 1`
   )[0];
 
-const stock = async (id = "mezquite-stout-6") =>
-  (await sql<{ stock: number; reserved: number }[]>`select stock, reserved from inventory where product_id = ${id}`)[0];
+const stock = async (id = "mezquite-stout-355") =>
+  (await sql<{ stock: number; reserved: number }[]>`select stock, reserved from inventory_items where id = ${id}`)[0];
 
 before(async () => {
   if (skip) return;
@@ -140,7 +141,8 @@ before(async () => {
   await sql`update products set price_cents = case id
               when 'mezquite-stout-1' then 6500 when 'mezquite-stout-6' then 35000 when 'mezquite-stout-12' then 66000 end,
             status = 'available' where id in ('mezquite-stout-1', 'mezquite-stout-6', 'mezquite-stout-12')`;
-  await sql`insert into inventory (product_id, stock) values ('mezquite-stout-6', 50)`;
+  // Las tres presentaciones comparten la botella (receta de la semilla): 1, 6 y 12.
+  await sql`update inventory_items set stock = 120 where id = 'mezquite-stout-355'`;
   await sql`update delivery_zones set shipping_cents = 5000, min_order_cents = 30000, free_shipping_from_cents = 60000, active = true
             where id = 'cd-juarez'`;
   await sql`update delivery_zones set details = 'Av. de prueba 123 · Lun a Sáb de 12 a 20 h', active = true
@@ -159,7 +161,13 @@ before(async () => {
 
 after(async () => {
   await browser?.close();
-  for (const p of procs) p.kill("SIGTERM");
+  for (const p of procs) {
+    try {
+      if (p.pid) process.kill(-p.pid, "SIGTERM");
+    } catch {
+      p.kill("SIGTERM");
+    }
+  }
   await sql?.end();
 });
 
@@ -220,7 +228,7 @@ test("a domicilio con tarjeta aprobada: cobra, descuenta inventario y vacía el 
   assert.equal(o.status, "paid");
   assert.equal(o.inventory_state, "committed");
   assert.equal(o.total_cents, 40000);
-  assert.deepEqual(await stock(), { stock: 49, reserved: 0 });
+  assert.deepEqual(await stock(), { stock: 114, reserved: 0 }); // un six = 6 botellas
   await waitFor(() => page.evaluate(() => !localStorage.getItem("goat-cart")?.includes("mezquite")), 5000, "carrito vacío");
   await page.context().close();
 });
@@ -362,6 +370,21 @@ test("panel: clave incorrecta, alta y pausa de cupón", { skip }, async () => {
   await card.getByRole("button", { name: "Reactivar" }).waitFor();
   const [c] = await sql<{ active: boolean; value: number }[]>`select active, value from coupons where code = 'PANEL50'`;
   assert.deepEqual({ ...c }, { active: false, value: 5000 });
+  // Inventario por pieza: bajar las botellas a 11 deja la caja de 12 agotada en la tienda.
+  const bottle = page.locator("article", { has: page.getByRole("heading", { name: "Mezquite Stout 355 ml" }) });
+  await bottle.getByLabel(/Existencias/).fill("11");
+  await bottle.getByRole("button", { name: "Guardar" }).click();
+  await bottle.getByText("Guardado.").waitFor();
+  assert.equal((await stock()).stock, 11);
+  const box = page.locator("article", { has: page.getByRole("heading", { name: "Mezquite Stout · Caja de 12" }) });
+  await box.getByText("Agotado").waitFor();
+  const r = await fetch(`${BASE}/api/checkout/quote`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ lines: [{ productId: "mezquite-stout-12", quantity: 1 }], zoneId: "cd-juarez" }),
+  });
+  assert.match(((await r.json()) as { quote: { message: string } }).quote.message, /Caja de 12/);
+
   // El cupón con el que se compró en la prueba anterior muestra su uso.
   const e2e = page.locator("article", { has: page.getByRole("heading", { name: "E2E10" }) });
   assert.match(await e2e.innerText(), /Pagados\s+1/);

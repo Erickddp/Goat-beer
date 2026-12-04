@@ -25,8 +25,10 @@ Contrato en `lib/cart/types.ts` (`CheckoutRequest` → `CheckoutResult`).
   "lines": [{ "productId": "mezquite-stout-6", "quantity": 2 }],
   "locale": "es",
   "customer": { "name": "Ana Pérez", "phone": "656 123 4567", "email": "ana@correo.mx" },
-  "delivery": { "zoneId": "cd-juarez", "street": "Av. Juárez 123", "neighborhood": "Centro",
-                "postalCode": "32000", "references": "Portón negro" },
+  "delivery": { "method": "delivery", "zoneId": "cd-juarez", "street": "Av. Juárez 123",
+                "neighborhood": "Centro", "postalCode": "32000", "references": "Portón negro" },
+  // Recoger: { "method": "pickup", "zoneId": "recoger-cerveceria" } (sin dirección)
+  "couponCode": "CABRA10",       // opcional; se valida en el servidor
   "notes": "Tocar fuerte",
   "ageConfirmed": true,          // casilla explícita, obligatoria
   "termsAccepted": true,         // casilla con enlace a términos y aviso, obligatoria
@@ -38,16 +40,38 @@ Respuestas:
 - `{ status: "redirect", url, orderToken }` → `window.location.assign(url)` (ya lo hace `lib/cart/store.ts`).
 - `{ status: "error", message, fieldErrors? }` → `fieldErrors` trae un texto por campo
   (`customer.phone`, `delivery.postalCode`, `ageConfirmed`…) para pintarlo junto a cada input.
-  HTTP 400 datos, 409 stock/precio/mínimo/zona, 429 demasiados intentos, 502/503 pasarela o base caída.
+  HTTP 400 datos, 409 stock/precio/mínimo/zona/cupón (`fieldErrors.couponCode`), 429 demasiados intentos,
+  502/503 pasarela o base caída.
 - `{ status: "coming_soon" }` → modo preview o cuerpo sin `customer`/`delivery`.
 
 Reglas: el servidor ignora cualquier precio que mande el navegador; junta líneas repetidas; máximo 20 líneas
 y 48 unidades por línea; doble clic con la misma `idempotencyKey` devuelve el mismo pedido.
 
 ### `POST /api/checkout/quote` — total antes de pagar
-`{ lines, zoneId? }` → `{ mode, zones: [{ id, name, shippingCents, minOrderCents }], quote }`.
-`quote.ok` trae `subtotalCents`, `shippingCents`, `totalCents`; si no, `quote.message` listo para mostrar
-("El pedido mínimo es de $300.00…"). No aparta inventario.
+`{ lines, zoneId?, couponCode? }` →
+`{ mode, zones: [{ id, name, kind, shippingCents, minOrderCents, freeShippingFromCents, details }], quote }`.
+`quote.ok` trae `subtotalCents`, `discountCents`, `shippingCents`, `totalCents`, `freeShippingRemainingCents`
+("te faltan $X") y `coupon` / `couponError` (un cupón que no aplica no rompe la cotización: llega el mensaje y el
+total sin descuento). Si no, `quote.message` listo para mostrar ("El pedido mínimo es de $300.00…"). No aparta inventario.
+
+### Recoger, envío gratis y cupones
+- **Zonas** (`delivery_zones.kind`): `delivery` pide dirección y cobra envío; `pickup` es un punto para recoger, sin
+  envío ni dirección (`details` = dirección y horario que ve el comprador). La forma elegida debe coincidir con la zona.
+- **Envío gratis**: `free_shipping_from_cents` por zona, contra el subtotal ya con descuento.
+- **Cupones** (`coupons`): porcentaje, monto fijo o envío gratis; compra mínima (antes del descuento), tope de usos
+  (con bloqueo de fila: dos personas a la vez no se pasan del tope), una vez por teléfono, vigencia y pausa.
+  El uso se cuenta al crear el pedido y se devuelve si vence o se cancela sin pagar. Con descuento, Mercado Pago
+  recibe un solo concepto con el total exacto (no acepta precios negativos).
+- Avisos, `/pedido` y el panel muestran "Recoge en …", la línea de descuento y "Listo para recoger".
+
+### Inventario por pieza (packs, surtidos y cervezas nuevas)
+El stock vive en `inventory_items` (la botella física), no en el producto. Cada producto tiene una receta en
+`product_components`: botella = 1 × botella, six = 6 ×, caja = 12 ×, un surtido = 2 × Stout + 2 × IPA…
+- Lo vendible de un producto lo manda su pieza más escasa; las líneas del carrito que comparten pieza se cuentan juntas.
+- Cada pedido guarda lo que apartó (`order_stock`): cambiar una receta no descuadra pedidos abiertos.
+- `stock = null` = sin control (se vende sin límite, lo apartado se sigue contando). Producto sin receta = sin control.
+- Cerveza nueva: alta de la pieza en el panel → producto(s) en la base (o `content/products.ts` + `npm run db:seed`)
+  → receta y existencias en el panel.
 
 ### `GET /api/orders/[token]` y página `/pedido/[token]`
 Estado público del pedido (número corto, estado, totales, artículos; sin teléfono ni dirección completos).
@@ -87,12 +111,17 @@ artículos, total, botones de estado (💵 Ya pagó, 🍺 Preparando, 🛵 En ca
 confirmación), nota para el historial y "Ya lo revisé" para quitar la marca de revisión.
 
 ### Tienda desde el panel (`/admin` → Tienda)
-Precio (en pesos; vacío = por confirmar), estado (a la venta, próximamente, oculto) y existencias de cada producto
-(vacío = vender sin límite), con vendidos en 30 días y apartados en este momento. Zonas: envío, mínimo y activa.
+- **Productos:** precio (vacío = por confirmar), estado (a la venta, próximamente, oculto) y receta ("qué lleva cada
+  unidad"), con vendidos en 30 días y cuántos se pueden vender ahora.
+- **Inventario:** existencias por pieza (vacío = sin límite), apartadas, salidas en 30 días y qué productos la usan;
+  alta de piezas nuevas. No pueden bajar de lo apartado por pedidos en pago.
+- **Zonas:** envío, mínimo, envío gratis desde, detalles, activa; alta de zonas y puntos de recogida (nacen apagados).
+- **Cupones:** alta (código, tipo, valor, compra mínima, usos, vence, una vez por cliente), pausar/reactivar,
+  con usos, pedidos pagados y monto descontado.
 Cada cambio queda en `admin_audit` y se ve en "Últimos cambios" con su nota. La tienda pública lo muestra en la siguiente visita.
-Reglas: las existencias no pueden bajar de lo apartado por pedidos en pago, y no se quita el control de stock con apartados.
-API: `GET /api/admin/catalog`, `PATCH /api/admin/products/[id]` (`priceCents`, `status`, `stock`, `note`),
-`PATCH /api/admin/zones/[id]`, `POST /api/admin/zones` (nace inactiva).
+API: `GET /api/admin/catalog`, `PATCH /api/admin/products/[id]` (`priceCents`, `status`, `components`, `note`),
+`POST /api/admin/items`, `PATCH /api/admin/items/[id]` (`stock`, `name`, `unit`, `note`),
+`POST /api/admin/zones`, `PATCH /api/admin/zones/[id]`, `GET|POST /api/admin/coupons`, `PATCH /api/admin/coupons/[code]`.
 
 ### Admin: `GET /api/admin/orders`, `GET|PATCH /api/admin/orders/[id]`
 Cabecera `Authorization: Bearer <ADMIN_TOKEN>`. La usa `/admin`; también sirve para n8n o una hoja.
@@ -173,6 +202,17 @@ npm test                                   # lógica pura (validación, cotizaci
 createdb goat_test && DATABASE_URL=postgres://…/goat_test npm run db:migrate
 TEST_DATABASE_URL=postgres://…/goat_test npm test   # + integración: concurrencia, idempotencia, pagos, vencimientos
 ```
+
+### De punta a punta (navegador real): `npm run e2e`
+```bash
+npm i -D playwright && npx playwright install chromium   # una vez, si no está
+createdb goat_e2e
+E2E_DATABASE_URL=postgres://…/goat_e2e npm run e2e        # ~3 min: compila en .next-e2e, levanta sitio y simulador
+```
+Borra y recrea la base indicada (se niega si el nombre no incluye "test" o "e2e"). Escenarios: tarjeta aprobada,
+rechazo con reintento, OXXO pendiente → pagado, monto distinto → revisión, recoger + cupón → listo para recoger,
+envío gratis, firma falsa → 401, panel (clave incorrecta, inventario por pieza, cupones).
+`E2E_SKIP_BUILD=1` reutiliza el build anterior.
 
 ## Lo que falta para cobrar de verdad
 1. ~~Frontend: paso de datos de entrega~~ Hecho (2026-12-04). El diseño de `/pedido` es funcional; se pule con los assets finales.

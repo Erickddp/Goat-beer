@@ -38,7 +38,7 @@ const input = (
 });
 
 const stock = async (id = "t-six") =>
-  (await sql<{ stock: number; reserved: number }[]>`select stock, reserved from inventory where product_id = ${id}`)[0];
+  (await sql<{ stock: number; reserved: number }[]>`select stock, reserved from inventory_items where id = ${id}`)[0];
 
 const mp = (orderId: string, status: string, amount: number, extra: Record<string, unknown> = {}) => ({
   id: Math.floor(Math.random() * 1e9),
@@ -55,7 +55,8 @@ before(async () => {
   repo = await import("../lib/orders/repo.ts");
   sql = (await import("../lib/db/index.ts")).db();
   await sql`truncate order_events, payment_events, order_items, orders, rate_limits cascade`;
-  await sql`delete from inventory where product_id like 't-%'`;
+  await sql`delete from product_components where product_id like 't-%'`;
+  await sql`delete from inventory_items where id like 't-%'`;
   await sql`delete from products where id like 't-%'`;
   await sql`insert into products (id, slug, name, style, short_description, price_cents, status)
             values ('t-six', 't-six', 'Six de prueba', 'Stout', '', 35000, 'available'),
@@ -70,7 +71,8 @@ after(async () => {
 });
 
 test("crear pedido aparta stock e idempotencia devuelve el mismo", { skip }, async () => {
-  await sql`insert into inventory (product_id, stock) values ('t-six', 10)`;
+  await sql`insert into inventory_items (id, name, stock) values ('t-six', 'Six de prueba', 10)`;
+  await sql`insert into product_components (product_id, item_id, quantity) values ('t-six', 't-six', 1)`;
   const a = await repo.createOrder(input("idem-key-0001", 2), "mercadopago");
   assert.ok(a.ok && !a.reused);
   if (!a.ok) return;
@@ -85,7 +87,7 @@ test("crear pedido aparta stock e idempotencia devuelve el mismo", { skip }, asy
 });
 
 test("compras simultáneas no sobrevenden", { skip }, async () => {
-  await sql`update inventory set stock = 5, reserved = 2 where product_id = 't-six'`; // 3 libres
+  await sql`update inventory_items set stock = 5, reserved = 2 where id = 't-six'`; // 3 libres
   const results = await Promise.all(Array.from({ length: 6 }, (_, i) => repo.createOrder(input(`race-${i}-xxxx`), "manual")));
   assert.equal(results.filter((r) => r.ok).length, 3);
   assert.deepEqual(await stock(), { stock: 5, reserved: 5 });
@@ -94,7 +96,7 @@ test("compras simultáneas no sobrevenden", { skip }, async () => {
 });
 
 test("pago aprobado descuenta stock; repetido no hace nada; monto distinto se marca para revisión", { skip }, async () => {
-  await sql`update inventory set stock = 10, reserved = 0 where product_id = 't-six'`;
+  await sql`update inventory_items set stock = 10, reserved = 0 where id = 't-six'`;
   await sql`update orders set status = 'cancelled', inventory_state = 'released'`;
   const c = await repo.createOrder(input(null, 2), "mercadopago");
   assert.ok(c.ok);
@@ -122,7 +124,7 @@ test("pago aprobado descuenta stock; repetido no hace nada; monto distinto se ma
 });
 
 test("OXXO pendiente extiende la reserva; vencer suelta el stock; pago tardío entra con revisión", { skip }, async () => {
-  await sql`update inventory set stock = 4, reserved = 0 where product_id = 't-six'`;
+  await sql`update inventory_items set stock = 4, reserved = 0 where id = 't-six'`;
   const c = await repo.createOrder(input(null, 3), "mercadopago");
   assert.ok(c.ok);
   if (!c.ok) return;
@@ -148,7 +150,7 @@ test("OXXO pendiente extiende la reserva; vencer suelta el stock; pago tardío e
 });
 
 test("admin: pagado manual, cancelar regresa stock, transición inválida se rechaza", { skip }, async () => {
-  await sql`update inventory set stock = 10, reserved = 0 where product_id = 't-six'`;
+  await sql`update inventory_items set stock = 10, reserved = 0 where id = 't-six'`;
   const c = await repo.createOrder(input(null, 1), "manual");
   assert.ok(c.ok);
   if (!c.ok) return;
@@ -167,7 +169,7 @@ test("admin: pagado manual, cancelar regresa stock, transición inválida se rec
 test("productos sin inventario se venden sin tocar stock", { skip }, async () => {
   const c = await repo.createOrder(input(null, 48, "t-free"), "manual");
   assert.ok(c.ok);
-  assert.equal((await sql`select 1 from inventory where product_id = 't-free'`).length, 0);
+  assert.equal((await sql`select 1 from product_components where product_id = 't-free'`).length, 0);
 });
 
 test("admin: filtro por varios estados, marca de revisión y resumen diario", { skip }, async () => {
@@ -204,8 +206,8 @@ test("admin: filtro por varios estados, marca de revisión y resumen diario", { 
 test("catálogo desde el panel: precio, stock contra apartado, quitar control y bitácora", { skip }, async () => {
   const admin = await import("../lib/catalog/admin.ts");
   await sql`delete from admin_audit`;
-  await sql`delete from inventory where product_id = 't-six'`;
-  await sql`insert into inventory (product_id, stock) values ('t-six', 10)`;
+  await sql`update inventory_items set stock = 10, reserved = 0 where id = 't-six'`;
+  await sql`update orders set status = 'cancelled', inventory_state = 'released' where status = 'pending'`;
 
   // Un pedido en pago aparta 3.
   const r = await repo.createOrder(input("cat-1", 3), "mercadopago");
@@ -213,25 +215,26 @@ test("catálogo desde el panel: precio, stock contra apartado, quitar control y 
   assert.equal((await stock()).reserved, 3);
 
   const price = await admin.updateProduct("t-six", { priceCents: 36000, note: "Nuevo precio" });
-  assert.ok(price.ok && price.changed && price.product.price_cents === 36000);
+  assert.ok(price.ok && price.changed && price.product.price_cents === 36000 && price.product.available === 7);
 
-  const low = await admin.updateProduct("t-six", { stock: 2 });
+  const low = await admin.updateItem("t-six", { stock: 2 });
   assert.deepEqual(low, { ok: false, reason: "below_reserved", reserved: 3 });
-  const untrack = await admin.updateProduct("t-six", { stock: null });
-  assert.deepEqual(untrack, { ok: false, reason: "reserved_untrack", reserved: 3 });
 
-  const ok = await admin.updateProduct("t-six", { stock: 25 });
-  assert.ok(ok.ok && ok.product.stock === 25 && ok.product.reserved === 3);
+  const ok = await admin.updateItem("t-six", { stock: 25, note: "Llegó lote" });
+  assert.ok(ok.ok && ok.item.stock === 25 && ok.item.reserved === 3 && ok.item.used_by.includes("t-six"));
 
   const same = await admin.updateProduct("t-six", { priceCents: 36000 });
   assert.ok(same.ok && !same.changed);
 
   assert.deepEqual(await admin.updateProduct("t-nope", { priceCents: 1 }), { ok: false, reason: "not_found" });
+  assert.deepEqual(await admin.updateItem("t-nope", { stock: 1 }), { ok: false, reason: "not_found" });
 
-  // Al vencer el apartado ya se puede quitar el control de stock.
+  // Quitar el control con apartado vivo se permite: lo apartado se sigue contando.
+  const freed = await admin.updateItem("t-six", { stock: null });
+  assert.ok(freed.ok && freed.item.stock === null && freed.item.reserved === 3);
   await repo.transitionOrder(r.order.id, "expired", "cron");
-  const freed = await admin.updateProduct("t-six", { stock: null });
-  assert.ok(freed.ok && freed.product.stock === null);
+  assert.equal((await stock()).reserved, 0);
+  await admin.updateItem("t-six", { stock: 10 });
 
   const log = await admin.recentAudit(10);
   assert.ok(log.some((a) => a.entity === "product" && a.changes.price_cents?.to === 36000 && a.note === "Nuevo precio"));
@@ -251,7 +254,7 @@ test("catálogo desde el panel: precio, stock contra apartado, quitar control y 
 });
 
 test("cupones y recoger: usos, una vez por cliente, tope con concurrencia, devolución y pago tardío", { skip }, async () => {
-  await sql`delete from inventory where product_id = 't-free'`;
+  await sql`delete from product_components where product_id = 't-free'`;
   await sql`update orders set coupon_code = null where coupon_code like 'T-%'`;
   await sql`delete from coupons where code like 'T-%'`;
   await sql`insert into coupons (code, kind, value, max_uses, once_per_customer)
@@ -351,4 +354,66 @@ test("panel: cupones (alta, duplicado, pausa con bitácora) y zona de recogida",
   assert.ok(q2.ok && q2.shippingCents === 0);
   await admin.updateZone("t-zone", { freeShippingFromCents: null });
   await sql`delete from delivery_zones where id = 't-new-pickup'`;
+});
+
+test("inventario por pieza: botella, six y surtido comparten existencias; cambiar la receta no descuadra", { skip }, async () => {
+  const admin = await import("../lib/catalog/admin.ts");
+  await sql`update orders set status = 'cancelled', inventory_state = 'released' where status = 'pending'`;
+  await sql`delete from product_components where product_id in ('t-uno', 't-six-b', 't-mix')`;
+  await sql`delete from inventory_items where id in ('t-botella', 't-ipa')`;
+  await sql`insert into products (id, slug, name, style, short_description, price_cents, status, units_per_pack)
+            values ('t-uno', 't-uno', 'Botella de prueba', 'Stout', '', 6500, 'available', 1),
+                   ('t-six-b', 't-six-b', 'Six de botellas', 'Stout', '', 35000, 'available', 6),
+                   ('t-mix', 't-mix', 'Surtido 2+2', 'Varios', '', 25000, 'available', 4)
+            on conflict (id) do nothing`;
+  const bot = await admin.createItem({ id: "t-botella", name: "Botella prueba", unit: "botella", stock: 10 });
+  assert.ok(bot && bot.stock === 10);
+  assert.equal(await admin.createItem({ id: "t-botella", name: "Otra", unit: "botella", stock: 1 }), null);
+  await admin.createItem({ id: "t-ipa", name: "IPA prueba", unit: "botella", stock: null });
+  assert.ok((await admin.updateProduct("t-uno", { components: [{ itemId: "t-botella", quantity: 1 }] })).ok);
+  assert.ok((await admin.updateProduct("t-six-b", { components: [{ itemId: "t-botella", quantity: 6 }] })).ok);
+  const mix = await admin.updateProduct("t-mix", {
+    components: [
+      { itemId: "t-botella", quantity: 2 },
+      { itemId: "t-ipa", quantity: 2 },
+    ],
+  });
+  assert.ok(mix.ok && mix.product.available === 5); // 10 botellas / 2; la IPA no lleva control
+  assert.deepEqual(await admin.updateProduct("t-mix", { components: [{ itemId: "t-nada", quantity: 1 }] }), {
+    ok: false,
+    reason: "unknown_item",
+    itemId: "t-nada",
+  });
+
+  // Six + 4 sueltas = 10 botellas: entra justo. Una más ya no.
+  const lines = (six: number, uno: number) => [
+    { productId: "t-six-b", quantity: six },
+    { productId: "t-uno", quantity: uno },
+  ];
+  const q = await repo.quote(lines(1, 5), "t-zone");
+  assert.ok(!q.ok && q.errors.some((e) => e.code === "out_of_stock"));
+  const a = await repo.createOrder({ ...input("mix-a", 1), lines: lines(1, 4) }, "mercadopago");
+  assert.ok(a.ok);
+  assert.deepEqual(await stock("t-botella"), { stock: 10, reserved: 10 });
+  const b = await repo.createOrder({ ...input("mix-b", 1), lines: [{ productId: "t-mix", quantity: 1 }] }, "mercadopago");
+  assert.ok(!b.ok && b.errors[0].code === "out_of_stock");
+
+  // Se cambia la receta del six con el pedido abierto: al vencer suelta exactamente lo que apartó.
+  await admin.updateProduct("t-six-b", { components: [{ itemId: "t-botella", quantity: 4 }] });
+  await repo.transitionOrder(a.ok ? a.order.id : "", "expired", "cron");
+  assert.deepEqual(await stock("t-botella"), { stock: 10, reserved: 0 });
+
+  // Surtido pagado: descuenta 2 botellas; la IPA sin control solo cuenta apartado mientras se paga.
+  const c = await repo.createOrder({ ...input("mix-c", 1), lines: [{ productId: "t-mix", quantity: 2 }] }, "mercadopago");
+  assert.ok(c.ok);
+  assert.deepEqual(await stock("t-ipa"), { stock: null, reserved: 4 });
+  await repo.transitionOrder(c.ok ? c.order.id : "", "paid", "admin");
+  assert.deepEqual(await stock("t-botella"), { stock: 6, reserved: 0 });
+  assert.deepEqual(await stock("t-ipa"), { stock: null, reserved: 0 });
+  const items = (await admin.listAdminCatalog()).items;
+  assert.equal(items.find((i) => i.id === "t-botella")?.sold_30d, 4);
+
+  // Reembolso: regresan las 4 botellas.
+  await repo.transitionOrder(c.ok ? c.order.id : "", "refunded", "admin");
+  assert.deepEqual(await stock("t-botella"), { stock: 10, reserved: 0 });
 });

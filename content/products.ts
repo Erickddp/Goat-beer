@@ -118,6 +118,28 @@ export const products: Product[] = [
   },
 ];
 
+/**
+ * Inventario por pieza física. Cada presentación dice cuántas piezas consume (`productComponents`):
+ * así la botella suelta, el six, la caja y un futuro pack surtido comparten las mismas existencias.
+ * La semilla crea las piezas sin control de stock (null); el negocio pone existencias en el panel.
+ */
+export interface InventoryItemSeed {
+  id: string;
+  name: string;
+  unit: string;
+}
+
+export const inventoryItems: InventoryItemSeed[] = [
+  { id: "mezquite-stout-355", name: "Mezquite Stout 355 ml", unit: "botella" },
+];
+
+/** Receta de cada producto: piezas por unidad vendida. Producto sin receta = sin control de stock. */
+export const productComponents: Record<string, { itemId: string; quantity: number }[]> = {
+  "mezquite-stout-1": [{ itemId: "mezquite-stout-355", quantity: 1 }],
+  "mezquite-stout-6": [{ itemId: "mezquite-stout-355", quantity: 6 }],
+  "mezquite-stout-12": [{ itemId: "mezquite-stout-355", quantity: 12 }],
+};
+
 export const getProduct = (id: string) => products.find((p) => p.id === id);
 
 export const formatPrice = (cents: number | null, currency: Currency = "MXN") =>

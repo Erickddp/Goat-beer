@@ -10,15 +10,31 @@ import { pesosToCents } from "@/lib/catalog/admin-validate";
 
 type ProductStatus = "available" | "coming-soon" | "hidden";
 
+interface Component {
+  item_id: string;
+  quantity: number;
+}
+
 interface Product {
   id: string;
   name: string;
   units_per_pack: number;
   price_cents: number | null;
   status: ProductStatus;
-  stock: number | null;
-  reserved: number | null;
+  components: Component[];
+  /** Unidades vendibles según la pieza más escasa. null = sin límite. */
+  available: number | null;
   sold_30d: number;
+}
+
+interface Item {
+  id: string;
+  name: string;
+  unit: string;
+  stock: number | null;
+  reserved: number;
+  sold_30d: number;
+  used_by: string[];
 }
 
 interface Zone {
@@ -51,6 +67,7 @@ interface Coupon {
 
 interface CatalogData {
   products: Product[];
+  items: Item[];
   zones: Zone[];
   coupons: Coupon[];
   audit: AuditRow[];
@@ -74,6 +91,8 @@ const FIELD_LABEL: Record<string, string> = {
   price_cents: "precio",
   status: "estado",
   stock: "existencias",
+  components: "receta",
+  unit: "unidad",
   shipping_cents: "envío",
   min_order_cents: "mínimo",
   free_shipping_from_cents: "envío gratis desde",
@@ -102,6 +121,7 @@ const when = (iso: string) =>
 
 function describe(field: string, v: unknown): string {
   if (v === null || v === undefined) return field === "stock" ? "sin control" : "por confirmar";
+  if (field === "components" && typeof v === "string") return v;
   if (field.endsWith("_cents") && typeof v === "number") return money(v);
   if (field === "status" && typeof v === "string") return STATUS_LABEL[v as ProductStatus] ?? v;
   if (typeof v === "boolean") return v ? "sí" : "no";
@@ -153,12 +173,34 @@ export default function CatalogPanel({ api }: { api: Api }) {
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           {data.products.map((p) => (
             <ProductEditor
-              key={`${p.id}-${p.price_cents}-${p.status}-${p.stock}`}
+              key={`${p.id}-${p.price_cents}-${p.status}-${JSON.stringify(p.components)}`}
               product={p}
+              items={data.items}
               api={api}
               onSaved={reload}
             />
           ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="cat-items">
+        <h2 id="cat-items" className="font-display text-2xl font-light">
+          Inventario
+        </h2>
+        <p className="mt-1 text-sm text-foam-muted">
+          Existencias por pieza física. La botella suelta, el six, la caja y los surtidos que la usan se ajustan solos.
+        </p>
+        <div className="mt-5 grid gap-4 md:grid-cols-2">
+          {data.items.map((it) => (
+            <ItemEditor
+              key={`${it.id}-${it.stock}-${it.reserved}`}
+              item={it}
+              products={data.products}
+              api={api}
+              onSaved={reload}
+            />
+          ))}
+          <NewItem api={api} onSaved={reload} />
         </div>
       </section>
 
@@ -207,6 +249,7 @@ export default function CatalogPanel({ api }: { api: Api }) {
               <li key={i}>
                 <span className="text-foam">
                   {data.products.find((p) => p.id === a.entity_id)?.name ??
+                    data.items.find((it) => it.id === a.entity_id)?.name ??
                     data.zones.find((z) => z.id === a.entity_id)?.name ??
                     a.entity_id}
                 </span>
@@ -233,20 +276,38 @@ export default function CatalogPanel({ api }: { api: Api }) {
 const input =
   "mt-1 block w-full rounded-md border border-foam/15 bg-ink/60 px-3 py-2 text-foam focus:border-gold focus:outline-none aria-[invalid=true]:border-ruby-bright";
 
-function ProductEditor({ product: p, api, onSaved }: { product: Product; api: Api; onSaved: () => void }) {
+const sameComponents = (a: Component[], b: Component[]) =>
+  JSON.stringify([...a].sort((x, y) => x.item_id.localeCompare(y.item_id))) ===
+  JSON.stringify([...b].sort((x, y) => x.item_id.localeCompare(y.item_id)));
+
+function ProductEditor({
+  product: p,
+  items,
+  api,
+  onSaved,
+}: {
+  product: Product;
+  items: Item[];
+  api: Api;
+  onSaved: () => void;
+}) {
   const id = useId();
   const [price, setPrice] = useState(centsToPesos(p.price_cents));
   const [status, setStatus] = useState<ProductStatus>(p.status);
-  const [stock, setStock] = useState(p.stock === null ? "" : String(p.stock));
+  /** Receta editable: cantidades como texto para poder borrar y reescribir. */
+  const [recipe, setRecipe] = useState(p.components.map((c) => ({ item_id: c.item_id, qty: String(c.quantity) })));
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const priceCents = pesosToCents(price);
-  const stockValue = stock.trim() === "" ? null : /^\d+$/.test(stock.trim()) ? Number(stock.trim()) : undefined;
-  const dirty = priceCents !== p.price_cents || status !== p.status || stockValue !== p.stock;
-  const invalid = priceCents === undefined || stockValue === undefined;
-  const available = p.stock === null ? null : p.stock - (p.reserved ?? 0);
+  const parsed = recipe.map((r) => ({ item_id: r.item_id, quantity: /^\d{1,4}$/.test(r.qty) ? Number(r.qty) : 0 }));
+  const recipeInvalid =
+    parsed.some((r) => r.quantity < 1 || !r.item_id) || new Set(parsed.map((r) => r.item_id)).size !== parsed.length;
+  const recipeDirty = !sameComponents(parsed, p.components);
+  const dirty = priceCents !== p.price_cents || status !== p.status || recipeDirty;
+  const invalid = priceCents === undefined || recipeInvalid;
+  const unused = items.filter((it) => !recipe.some((r) => r.item_id === it.id));
 
   const save = async () => {
     setBusy(true);
@@ -254,7 +315,7 @@ function ProductEditor({ product: p, api, onSaved }: { product: Product; api: Ap
     const body: Record<string, unknown> = {};
     if (priceCents !== p.price_cents) body.priceCents = priceCents;
     if (status !== p.status) body.status = status;
-    if (stockValue !== p.stock) body.stock = stockValue;
+    if (recipeDirty) body.components = parsed.map((c) => ({ itemId: c.item_id, quantity: c.quantity }));
     if (note.trim()) body.note = note.trim();
     try {
       await api(`/api/admin/products/${p.id}`, { method: "PATCH", body: JSON.stringify(body) });
@@ -272,15 +333,15 @@ function ProductEditor({ product: p, api, onSaved }: { product: Product; api: Ap
         <h3 id={`${id}-name`} className="font-display text-lg leading-tight">
           {p.name}
         </h3>
-        {available !== null && available <= LOW_STOCK && p.status === "available" && (
+        {p.available !== null && p.available <= LOW_STOCK && p.status === "available" && (
           <span className="shrink-0 rounded-pill bg-ruby/50 px-2 py-0.5 text-xs">
-            {available === 0 ? "Agotado" : `Quedan ${available}`}
+            {p.available === 0 ? "Agotado" : `Quedan ${p.available}`}
           </span>
         )}
       </div>
       <p className="mt-1 text-xs text-foam-faint">
-        {p.units_per_pack} {p.units_per_pack === 1 ? "botella" : "botellas"} · vendidos en 30 días: {p.sold_30d}
-        {p.reserved ? ` · apartados ahora: ${p.reserved}` : ""}
+        Vendidos en 30 días: {p.sold_30d} ·{" "}
+        {p.available === null ? "sin límite de stock" : `se pueden vender ${p.available}`}
       </p>
 
       <div className="mt-4 grid grid-cols-2 gap-3">
@@ -296,18 +357,6 @@ function ProductEditor({ product: p, api, onSaved }: { product: Product; api: Ap
           />
         </label>
         <label className="text-sm text-foam-muted">
-          Existencias
-          <input
-            className={input}
-            inputMode="numeric"
-            placeholder="Sin control"
-            value={stock}
-            onChange={(e) => setStock(e.target.value)}
-            aria-invalid={stockValue === undefined}
-            aria-describedby={`${id}-stock-hint`}
-          />
-        </label>
-        <label className="col-span-2 text-sm text-foam-muted">
           En la tienda
           <select className={input} value={status} onChange={(e) => setStatus(e.target.value as ProductStatus)}>
             {(Object.keys(STATUS_LABEL) as ProductStatus[]).map((s) => (
@@ -318,9 +367,54 @@ function ProductEditor({ product: p, api, onSaved }: { product: Product; api: Ap
           </select>
         </label>
       </div>
-      <p id={`${id}-stock-hint`} className="mt-2 text-xs text-foam-faint">
-        Existencias = lo que tienes físicamente sin vender. Vacío = vender sin límite.
-      </p>
+
+      <fieldset className="mt-4">
+        <legend className="text-sm text-foam-muted">Qué lleva cada unidad</legend>
+        {recipe.length === 0 && (
+          <p className="mt-1 text-xs text-foam-faint">Sin receta: se vende sin límite de stock.</p>
+        )}
+        <ul className="mt-2 space-y-2">
+          {recipe.map((r, i) => (
+            <li key={r.item_id || i} className="flex items-center gap-2">
+              <input
+                className={`${input} mt-0 w-20`}
+                inputMode="numeric"
+                aria-label="Cantidad"
+                value={r.qty}
+                onChange={(e) => setRecipe((rs) => rs.map((x, k) => (k === i ? { ...x, qty: e.target.value } : x)))}
+                aria-invalid={!/^\d{1,4}$/.test(r.qty) || r.qty === "0"}
+              />
+              <span className="text-foam-faint">×</span>
+              <span className="flex-1 truncate text-sm text-foam">
+                {items.find((it) => it.id === r.item_id)?.name ?? r.item_id}
+              </span>
+              <button
+                type="button"
+                onClick={() => setRecipe((rs) => rs.filter((_, k) => k !== i))}
+                className="min-h-9 cursor-pointer rounded px-2 text-sm text-foam-muted hover:text-ruby-bright"
+                aria-label={`Quitar ${r.item_id}`}
+              >
+                Quitar
+              </button>
+            </li>
+          ))}
+        </ul>
+        {unused.length > 0 && (
+          <select
+            className={`${input} mt-2`}
+            value=""
+            aria-label="Agregar pieza a la receta"
+            onChange={(e) => e.target.value && setRecipe((rs) => [...rs, { item_id: e.target.value, qty: "1" }])}
+          >
+            <option value="">+ Agregar pieza…</option>
+            {unused.map((it) => (
+              <option key={it.id} value={it.id}>
+                {it.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </fieldset>
 
       {dirty && (
         <label className="mt-3 block text-sm text-foam-muted">
@@ -330,7 +424,7 @@ function ProductEditor({ product: p, api, onSaved }: { product: Product; api: Ap
             maxLength={300}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Llegó lote 3"
+            placeholder="Nuevo precio de temporada"
           />
         </label>
       )}
@@ -345,13 +439,176 @@ function ProductEditor({ product: p, api, onSaved }: { product: Product; api: Ap
           {msg.text}
         </p>
       )}
+      <button type="button" onClick={save} disabled={!dirty || invalid || busy} className={saveBtn}>
+        {busy ? "Guardando…" : "Guardar"}
+      </button>
+    </article>
+  );
+}
+
+function ItemEditor({
+  item: it,
+  products,
+  api,
+  onSaved,
+}: {
+  item: Item;
+  products: Product[];
+  api: Api;
+  onSaved: () => void;
+}) {
+  const id = useId();
+  const [stock, setStock] = useState(it.stock === null ? "" : String(it.stock));
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const stockValue = stock.trim() === "" ? null : /^\d+$/.test(stock.trim()) ? Number(stock.trim()) : undefined;
+  const dirty = stockValue !== it.stock;
+  const free = it.stock === null ? null : it.stock - it.reserved;
+  const names = it.used_by.map((pid) => products.find((p) => p.id === pid)?.name ?? pid);
+
+  const save = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await api(`/api/admin/items/${it.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ stock: stockValue, ...(note.trim() && { note: note.trim() }) }),
+      });
+      setMsg({ ok: true, text: "Guardado." });
+      onSaved();
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+      setBusy(false);
+    }
+  };
+
+  return (
+    <article className="rounded-md border border-foam/10 bg-stout/60 p-4" aria-labelledby={`${id}-name`}>
+      <div className="flex items-start justify-between gap-3">
+        <h3 id={`${id}-name`} className="font-display text-lg leading-tight">
+          {it.name}
+        </h3>
+        {free !== null && free <= LOW_STOCK * 6 && (
+          <span className="shrink-0 rounded-pill bg-ruby/50 px-2 py-0.5 text-xs">
+            {free === 0 ? "Agotado" : `Quedan ${free}`}
+          </span>
+        )}
+      </div>
+      <p className="mt-1 text-xs text-foam-faint">
+        Salieron en 30 días: {it.sold_30d} {it.unit}s{it.reserved ? ` · apartadas ahora: ${it.reserved}` : ""}
+      </p>
+      <p className="mt-1 text-xs text-foam-faint">
+        {names.length ? `La usan: ${names.join(", ")}` : "Ningún producto la usa todavía."}
+      </p>
+      <label className="mt-4 block text-sm text-foam-muted">
+        Existencias ({it.unit}s)
+        <input
+          className={input}
+          inputMode="numeric"
+          placeholder="Sin control"
+          value={stock}
+          onChange={(e) => setStock(e.target.value)}
+          aria-invalid={stockValue === undefined}
+          aria-describedby={`${id}-hint`}
+        />
+      </label>
+      <p id={`${id}-hint`} className="mt-2 text-xs text-foam-faint">
+        Lo que tienes físicamente sin vender. Vacío = vender sin límite.
+      </p>
+      {dirty && (
+        <label className="mt-3 block text-sm text-foam-muted">
+          Nota (opcional)
+          <input
+            className={input}
+            maxLength={300}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Llegó lote 3"
+          />
+        </label>
+      )}
+      {msg && (
+        <p
+          role={msg.ok ? "status" : "alert"}
+          className={`mt-3 text-sm ${msg.ok ? "text-gold-soft" : "text-ruby-bright"}`}
+        >
+          {msg.text}
+        </p>
+      )}
+      <button type="button" onClick={save} disabled={!dirty || stockValue === undefined || busy} className={saveBtn}>
+        {busy ? "Guardando…" : "Guardar"}
+      </button>
+    </article>
+  );
+}
+
+/** Alta de pieza: la botella de una cerveza nueva, un vaso, una caja de regalo… */
+function NewItem({ api, onSaved }: { api: Api; onSaved: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [unit, setUnit] = useState("botella");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  if (!open) {
+    return (
       <button
         type="button"
-        onClick={save}
-        disabled={!dirty || invalid || busy}
-        className="mt-4 min-h-11 w-full cursor-pointer rounded-md bg-gold px-4 text-sm font-semibold text-ink transition-colors hover:bg-gold-soft disabled:cursor-not-allowed disabled:opacity-40"
+        onClick={() => setOpen(true)}
+        className="min-h-24 cursor-pointer rounded-md border border-dashed border-gold/30 p-4 text-sm text-gold hover:border-gold"
       >
-        {busy ? "Guardando…" : "Guardar"}
+        + Nueva pieza (cerveza nueva, vaso, caja…)
+      </button>
+    );
+  }
+
+  const create = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await api("/api/admin/items", {
+        method: "POST",
+        body: JSON.stringify({ id: slug(name), name: name.trim(), unit: unit.trim() || "botella" }),
+      });
+      setOpen(false);
+      setName("");
+      onSaved();
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+    setBusy(false);
+  };
+
+  return (
+    <article className="rounded-md border border-gold/30 bg-stout/60 p-4">
+      <h3 className="font-display text-lg">Nueva pieza</h3>
+      <div className="mt-3 grid grid-cols-[1fr_8rem] gap-3">
+        <label className="text-sm text-foam-muted">
+          Nombre
+          <input
+            className={input}
+            value={name}
+            maxLength={80}
+            placeholder="IPA Frontera 355 ml"
+            onChange={(e) => setName(e.target.value)}
+          />
+        </label>
+        <label className="text-sm text-foam-muted">
+          Unidad
+          <input className={input} value={unit} maxLength={20} onChange={(e) => setUnit(e.target.value)} />
+        </label>
+      </div>
+      <p className="mt-2 text-xs text-foam-faint">
+        Nace sin control de stock. Pon existencias y agrégala a la receta de cada producto que la use.
+      </p>
+      {msg && (
+        <p role="alert" className="mt-3 text-sm text-ruby-bright">
+          {msg}
+        </p>
+      )}
+      <button type="button" onClick={create} disabled={busy || slug(name).length < 2} className={saveBtn}>
+        {busy ? "Creando…" : "Crear pieza"}
       </button>
     </article>
   );

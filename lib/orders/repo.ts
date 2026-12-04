@@ -14,6 +14,9 @@ import type { CartLine } from "../cart/types.ts";
 import type { ValidOrderInput } from "./validate.ts";
 import {
   quoteOrder,
+  stockNeeds,
+  unitsAvailable,
+  type StockComponent,
   type CouponRejection,
   type CouponRule,
   type DeliveryZone,
@@ -219,42 +222,50 @@ async function loadCoupon(
 
 // ------------------------------------------------------------------ cotización
 
-/** Lee catálogo y zona dentro de la transacción. Con `lock`, bloquea las filas de inventario (evita sobreventa). */
+/**
+ * Lee catálogo, componentes, inventario por pieza y zona dentro de la transacción.
+ * Con `lock`, bloquea las piezas de inventario que toca el carrito (en orden, para no trabarse) y evita sobreventa.
+ */
 async function loadForQuote(tx: Tx, lines: readonly CartLine[], zoneId: string, lock: boolean) {
   const ids = [...new Set(lines.map((l) => l.productId))].sort();
-  const inv = lock
-    ? await tx<{ product_id: string; stock: number; reserved: number }[]>`
-        select product_id, stock, reserved from inventory
-        where product_id = any(${ids}) order by product_id for update`
-    : await tx<{ product_id: string; stock: number; reserved: number }[]>`
-        select product_id, stock, reserved from inventory where product_id = any(${ids})`;
-  const invById = new Map(inv.map((r) => [r.product_id, r]));
+  const compRows = await tx<{ product_id: string; item_id: string; quantity: number }[]>`
+    select product_id, item_id, quantity from product_components where product_id = any(${ids})`;
+  const components = new Map<string, StockComponent[]>();
+  for (const r of compRows) {
+    const list = components.get(r.product_id) ?? [];
+    list.push({ itemId: r.item_id, quantity: r.quantity });
+    components.set(r.product_id, list);
+  }
+  const itemIds = [...new Set(compRows.map((r) => r.item_id))].sort();
+  const items = lock
+    ? await tx<{ id: string; stock: number | null; reserved: number }[]>`
+        select id, stock, reserved from inventory_items where id = any(${itemIds}) order by id for update`
+    : await tx<{ id: string; stock: number | null; reserved: number }[]>`
+        select id, stock, reserved from inventory_items where id = any(${itemIds})`;
+  const free = new Map(items.map((r) => [r.id, r.stock === null ? null : r.stock - r.reserved]));
 
   const prods = await tx<{ id: string; name: string; price_cents: number | null; status: string }[]>`
     select id, name, price_cents, status from products where id = any(${ids})`;
-  const catalog: PricedProduct[] = prods.map((p) => {
-    const i = invById.get(p.id);
-    return {
-      id: p.id,
-      name: p.name,
-      priceCents: p.price_cents,
-      status: p.status,
-      available: i ? i.stock - i.reserved : null,
-    };
-  });
+  const catalog: PricedProduct[] = prods.map((p) => ({
+    id: p.id,
+    name: p.name,
+    priceCents: p.price_cents,
+    status: p.status,
+    available: unitsAvailable(components.get(p.id), free),
+  }));
 
   const [z] = await tx<ZoneRow[]>`
     select id, name, kind, shipping_cents, min_order_cents, free_shipping_from_cents, details, active
     from delivery_zones where id = ${zoneId}`;
-  return { catalog, zone: z ? toDeliveryZone(z) : null, zoneRow: z ?? null, tracked: invById };
+  return { catalog, zone: z ? toDeliveryZone(z) : null, zoneRow: z ?? null, stock: { components, free } };
 }
 
 /** Cotiza sin apartar nada (para mostrar el total antes de pagar). El cupón se revisa sin teléfono. */
 export async function quote(lines: readonly CartLine[], zoneId: string, couponCode: string | null = null): Promise<Quote> {
   return db().begin(async (tx) => {
-    const { catalog, zone } = await loadForQuote(tx, lines, zoneId, false);
+    const { catalog, zone, stock } = await loadForQuote(tx, lines, zoneId, false);
     const coupon = couponCode ? await loadCoupon(tx, couponCode, null, false) : null;
-    return quoteOrder(lines, catalog, zone, coupon);
+    return quoteOrder(lines, catalog, zone, coupon, stock);
   });
 }
 
@@ -280,11 +291,11 @@ export async function createOrder(input: ValidOrderInput, provider: PaymentProvi
 
   try {
     return await sql.begin(async (tx) => {
-      const { catalog, zone, tracked } = await loadForQuote(tx, input.lines, input.delivery.zoneId, true);
+      const { catalog, zone, stock } = await loadForQuote(tx, input.lines, input.delivery.zoneId, true);
       // La forma de entrega que eligió la persona debe ser la de la zona (no se puede "recoger" en una zona a domicilio).
       if (zone && zone.kind !== input.delivery.method) return { ok: false as const, errors: [{ code: "zone_unavailable" as const }] };
       const coupon = input.couponCode ? await loadCoupon(tx, input.couponCode, input.customer.phone, true) : null;
-      const q = quoteOrder(input.lines, catalog, zone, coupon);
+      const q = quoteOrder(input.lines, catalog, zone, coupon, stock);
       if (!q.ok) return { ok: false as const, errors: q.errors };
       if (q.couponError) return { ok: false as const, errors: [q.couponError] };
 
@@ -332,9 +343,11 @@ export async function createOrder(input: ValidOrderInput, provider: PaymentProvi
             unit_price_cents: l.unitPriceCents,
             quantity: l.quantity,
           })}`;
-        if (tracked.has(l.productId)) {
-          await tx`update inventory set reserved = reserved + ${l.quantity} where product_id = ${l.productId}`;
-        }
+      }
+      // Aparta por pieza y guarda la foto de lo apartado (lo que se suelta o descuenta después).
+      for (const [itemId, quantity] of stockNeeds(input.lines, stock.components)) {
+        await tx`insert into order_stock ${tx({ order_id: order.id, item_id: itemId, quantity })}`;
+        await tx`update inventory_items set reserved = reserved + ${quantity}, updated_at = now() where id = ${itemId}`;
       }
       await logEvent(tx, order.id, null, "pending", "checkout", provider === "manual" ? "Pedido por WhatsApp" : null);
       const [fresh] = await tx<OrderRow[]>`select * from orders where id = ${order.id}`;
@@ -385,30 +398,30 @@ async function transitionTx(
   let reviewNote: string | null = null;
 
   if (effect !== "none") {
-    const items = await itemsOf(tx, order.id);
-    const ids = items.map((i) => i.product_id).sort();
-    const inv = await tx<{ product_id: string; stock: number; reserved: number }[]>`
-      select product_id, stock, reserved from inventory where product_id = any(${ids}) order by product_id for update`;
-    const invById = new Map(inv.map((r) => [r.product_id, r]));
-
-    for (const it of items) {
-      const row = invById.get(it.product_id);
-      if (!row) continue; // producto sin control de stock
+    const taken = await tx<{ item_id: string; quantity: number; name: string; unit: string; stock: number | null; reserved: number }[]>`
+      select s.item_id, s.quantity, i.name, i.unit, i.stock, i.reserved
+      from order_stock s join inventory_items i on i.id = s.item_id
+      where s.order_id = ${order.id} order by s.item_id for update of i`;
+    const short: string[] = [];
+    for (const it of taken) {
       const q = it.quantity;
       if (effect === "commit") {
-        await tx`update inventory set stock = stock - ${q}, reserved = greatest(reserved - ${q}, 0)
-                 where product_id = ${it.product_id}`;
+        await tx`update inventory_items set stock = case when stock is null then null else stock - ${q} end,
+                   reserved = greatest(reserved - ${q}, 0), updated_at = now()
+                 where id = ${it.item_id}`;
       } else if (effect === "commit-late") {
-        const free = Math.max(0, row.stock - row.reserved);
-        const take = Math.min(q, free);
-        if (take < q) reviewNote = `Pago tardío: faltaron ${q - take} de ${it.product_name} en inventario.`;
-        if (take > 0) await tx`update inventory set stock = stock - ${take} where product_id = ${it.product_id}`;
+        if (it.stock === null) continue;
+        const take = Math.min(q, Math.max(0, it.stock - it.reserved));
+        if (take < q) short.push(`${q - take} de ${it.name}`);
+        if (take > 0) await tx`update inventory_items set stock = stock - ${take}, updated_at = now() where id = ${it.item_id}`;
       } else if (effect === "release") {
-        await tx`update inventory set reserved = greatest(reserved - ${q}, 0) where product_id = ${it.product_id}`;
+        await tx`update inventory_items set reserved = greatest(reserved - ${q}, 0), updated_at = now() where id = ${it.item_id}`;
       } else if (effect === "restock") {
-        await tx`update inventory set stock = stock + ${q} where product_id = ${it.product_id}`;
+        await tx`update inventory_items set stock = case when stock is null then null else stock + ${q} end, updated_at = now()
+                 where id = ${it.item_id}`;
       }
     }
+    if (short.length) reviewNote = `Pago tardío: faltaron ${short.join(", ")} en inventario.`;
   }
 
   // Cupón: el uso se devuelve si el pedido muere sin pagarse, y se vuelve a contar si llega un pago tardío.

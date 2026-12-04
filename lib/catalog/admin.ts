@@ -1,14 +1,29 @@
 import "server-only";
 /**
- * Catálogo para el panel del negocio: leer todo (incluidos ocultos) y editar precios,
- * estado, existencias y zonas. Cada cambio deja rastro en `admin_audit`.
+ * Catálogo para el panel del negocio: leer todo (incluidos ocultos) y editar precios, estado,
+ * recetas de inventario (qué piezas consume cada producto), existencias por pieza, zonas y cupones. Cada cambio deja rastro en `admin_audit`.
  * Imports relativos con extensión .ts para poder probarse con `node --test --conditions=react-server`.
  */
 import type postgres from "postgres";
 import { db } from "../db/index.ts";
-import type { AdminProductStatus, CouponInput, CouponKind, CouponPatch, ProductPatch, ZoneKind, ZonePatch } from "./admin-validate.ts";
+import type {
+  AdminProductStatus,
+  CouponInput,
+  CouponKind,
+  CouponPatch,
+  ItemInput,
+  ItemPatch,
+  ProductPatch,
+  ZoneKind,
+  ZonePatch,
+} from "./admin-validate.ts";
 
 type Tx = postgres.TransactionSql;
+
+export interface AdminComponent {
+  item_id: string;
+  quantity: number;
+}
 
 export interface AdminProduct {
   id: string;
@@ -17,11 +32,26 @@ export interface AdminProduct {
   price_cents: number | null;
   status: AdminProductStatus;
   sort_order: number;
+  /** Piezas de inventario que consume una unidad. Vacío = sin control de stock. */
+  components: AdminComponent[];
+  /** Unidades vendibles ahora según la pieza más escasa. null = sin límite. */
+  available: number | null;
+  /** Unidades vendidas (pagadas) en los últimos 30 días. */
+  sold_30d: number;
+}
+
+export interface AdminItem {
+  id: string;
+  name: string;
+  unit: string;
   /** null = sin control de stock. */
   stock: number | null;
-  reserved: number | null;
-  /** Unidades vendidas (pagadas) en los últimos 30 días, para decidir cuánto reponer. */
+  /** Apartado por pedidos en proceso de pago. */
+  reserved: number;
+  /** Piezas que salieron en pedidos pagados en los últimos 30 días, para decidir cuánto reponer. */
   sold_30d: number;
+  /** Productos que la usan. */
+  used_by: string[];
 }
 
 export interface AdminZone {
@@ -38,23 +68,49 @@ export interface AdminZone {
 
 const ZONE_COLS = "id, name, kind, shipping_cents, min_order_cents, free_shipping_from_cents, details, active, sort_order";
 
-export async function listAdminCatalog(): Promise<{ products: AdminProduct[]; zones: AdminZone[] }> {
-  const sql = db();
-  const products = await sql<AdminProduct[]>`
+const PAID = "('paid', 'preparing', 'shipped', 'delivered')";
+
+async function listProducts(sql: postgres.Sql | Tx): Promise<AdminProduct[]> {
+  return sql<AdminProduct[]>`
     select p.id, p.name, p.units_per_pack, p.price_cents, p.status, p.sort_order,
-           i.stock, i.reserved,
-           coalesce((
-             select sum(oi.quantity) from order_items oi join orders o on o.id = oi.order_id
-             where oi.product_id = p.id and o.paid_at > now() - interval '30 days'
-               and o.status in ('paid', 'preparing', 'shipped', 'delivered')
-           ), 0)::int as sold_30d
-    from products p left join inventory i on i.product_id = p.id
+      coalesce((select json_agg(json_build_object('item_id', c.item_id, 'quantity', c.quantity) order by c.item_id)
+                from product_components c where c.product_id = p.id), '[]'::json) as components,
+      (select greatest(min(floor((i.stock - i.reserved)::numeric / c.quantity)), 0)::int
+       from product_components c join inventory_items i on i.id = c.item_id
+       where c.product_id = p.id and i.stock is not null) as available,
+      coalesce((
+        select sum(oi.quantity) from order_items oi join orders o on o.id = oi.order_id
+        where oi.product_id = p.id and o.paid_at > now() - interval '30 days' and o.status in ${sql.unsafe(PAID)}
+      ), 0)::int as sold_30d
+    from products p
     order by p.sort_order, p.name`;
-  const zones = await sql<AdminZone[]>`select ${sql.unsafe(ZONE_COLS)} from delivery_zones order by sort_order, name`;
-  return { products, zones };
 }
 
-async function audit(tx: Tx, entity: "product" | "inventory" | "zone" | "coupon", id: string, changes: Record<string, { from: unknown; to: unknown }>, note: string | null) {
+async function listItems(sql: postgres.Sql | Tx): Promise<AdminItem[]> {
+  return sql<AdminItem[]>`
+    select i.id, i.name, i.unit, i.stock, i.reserved,
+      coalesce((
+        select sum(s.quantity) from order_stock s join orders o on o.id = s.order_id
+        where s.item_id = i.id and o.paid_at > now() - interval '30 days' and o.status in ${sql.unsafe(PAID)}
+      ), 0)::int as sold_30d,
+      coalesce((select array_agg(c.product_id order by c.product_id) from product_components c where c.item_id = i.id), '{}') as used_by
+    from inventory_items i
+    order by i.name`;
+}
+
+export async function listAdminCatalog(): Promise<{ products: AdminProduct[]; items: AdminItem[]; zones: AdminZone[] }> {
+  const sql = db();
+  const [products, items, zones] = await Promise.all([
+    listProducts(sql),
+    listItems(sql),
+    sql<AdminZone[]>`select ${sql.unsafe(ZONE_COLS)} from delivery_zones order by sort_order, name`,
+  ]);
+  return { products, items, zones };
+}
+
+type AuditEntity = "product" | "inventory" | "zone" | "coupon" | "component";
+
+async function audit(tx: Tx, entity: AuditEntity, id: string, changes: Record<string, { from: unknown; to: unknown }>, note: string | null) {
   if (Object.keys(changes).length === 0) return;
   await tx`insert into admin_audit (entity, entity_id, changes, note) values (${entity}, ${id}, ${tx.json(changes as never)}, ${note})`;
 }
@@ -62,13 +118,14 @@ async function audit(tx: Tx, entity: "product" | "inventory" | "zone" | "coupon"
 export type UpdateProductResult =
   | { ok: true; product: AdminProduct; changed: boolean }
   | { ok: false; reason: "not_found" }
-  | { ok: false; reason: "below_reserved"; reserved: number }
-  | { ok: false; reason: "reserved_untrack"; reserved: number };
+  | { ok: false; reason: "unknown_item"; itemId: string };
+
+const describeComponents = (c: readonly { itemId?: string; item_id?: string; quantity: number }[]) =>
+  c.map((x) => `${x.quantity} × ${x.itemId ?? x.item_id}`).sort().join(" + ") || "sin control";
 
 /**
- * Cambia precio, estado y/o existencias en una transacción.
- * - Existencias: no pueden quedar por debajo de lo apartado por pedidos en proceso de pago.
- * - `stock: null` quita el control de stock, solo si no hay nada apartado.
+ * Cambia precio, estado y/o la receta de inventario de un producto, en una transacción.
+ * Cambiar la receta no toca pedidos abiertos: cada uno guarda lo que apartó.
  */
 export async function updateProduct(id: string, patch: ProductPatch): Promise<UpdateProductResult> {
   type TxResult = Exclude<UpdateProductResult, { ok: true }> | { ok: true; changed: boolean };
@@ -76,8 +133,6 @@ export async function updateProduct(id: string, patch: ProductPatch): Promise<Up
     const [p] = await tx<{ price_cents: number | null; status: AdminProductStatus }[]>`
       select price_cents, status from products where id = ${id} for update`;
     if (!p) return { ok: false, reason: "not_found" };
-    const [inv] = await tx<{ stock: number; reserved: number }[]>`
-      select stock, reserved from inventory where product_id = ${id} for update`;
 
     const productChanges: Record<string, { from: unknown; to: unknown }> = {};
     if (patch.priceCents !== undefined && patch.priceCents !== p.price_cents) {
@@ -96,31 +151,75 @@ export async function updateProduct(id: string, patch: ProductPatch): Promise<Up
       await audit(tx, "product", id, productChanges, patch.note ?? null);
     }
 
-    const invChanges: Record<string, { from: unknown; to: unknown }> = {};
-    if (patch.stock !== undefined) {
-      if (patch.stock === null) {
-        if (inv) {
-          if (inv.reserved > 0) return { ok: false, reason: "reserved_untrack", reserved: inv.reserved };
-          await tx`delete from inventory where product_id = ${id}`;
-          invChanges.stock = { from: inv.stock, to: null };
+    let componentsChanged = false;
+    if (patch.components !== undefined) {
+      const current = await tx<AdminComponent[]>`select item_id, quantity from product_components where product_id = ${id}`;
+      const from = describeComponents(current);
+      const to = describeComponents(patch.components);
+      if (from !== to) {
+        const ids = patch.components.map((c) => c.itemId);
+        const known = await tx<{ id: string }[]>`select id from inventory_items where id = any(${ids})`;
+        const missing = ids.find((x) => !known.some((k) => k.id === x));
+        if (missing) return { ok: false, reason: "unknown_item", itemId: missing };
+        await tx`delete from product_components where product_id = ${id}`;
+        for (const c of patch.components) {
+          await tx`insert into product_components ${tx({ product_id: id, item_id: c.itemId, quantity: c.quantity })}`;
         }
-      } else if (!inv) {
-        await tx`insert into inventory (product_id, stock) values (${id}, ${patch.stock})`;
-        invChanges.stock = { from: null, to: patch.stock };
-      } else if (patch.stock !== inv.stock) {
-        if (patch.stock < inv.reserved) return { ok: false, reason: "below_reserved", reserved: inv.reserved };
-        await tx`update inventory set stock = ${patch.stock}, updated_at = now() where product_id = ${id}`;
-        invChanges.stock = { from: inv.stock, to: patch.stock };
+        await audit(tx, "component", id, { components: { from, to } }, patch.note ?? null);
+        componentsChanged = true;
       }
-      await audit(tx, "inventory", id, invChanges, patch.note ?? null);
     }
 
-    return { ok: true, changed: Object.keys(productChanges).length + Object.keys(invChanges).length > 0 };
+    return { ok: true, changed: Object.keys(productChanges).length > 0 || componentsChanged };
   });
   if (!result.ok) return result;
   // Después del commit, para leer lo que quedó guardado.
-  const product = (await listAdminCatalog()).products.find((x) => x.id === id)!;
+  const product = (await listProducts(db())).find((x) => x.id === id)!;
   return { ok: true, product, changed: result.changed };
+}
+
+export type UpdateItemResult =
+  | { ok: true; item: AdminItem; changed: boolean }
+  | { ok: false; reason: "not_found" }
+  | { ok: false; reason: "below_reserved"; reserved: number };
+
+/** Existencias de una pieza. No pueden quedar por debajo de lo apartado; `null` quita el control de stock. */
+export async function updateItem(id: string, patch: ItemPatch): Promise<UpdateItemResult> {
+  type TxResult = Exclude<UpdateItemResult, { ok: true }> | { ok: true; changed: boolean };
+  const result = await db().begin(async (tx): Promise<TxResult> => {
+    const [it] = await tx<{ name: string; unit: string; stock: number | null; reserved: number }[]>`
+      select name, unit, stock, reserved from inventory_items where id = ${id} for update`;
+    if (!it) return { ok: false, reason: "not_found" };
+    const next = {
+      name: patch.name ?? it.name,
+      unit: patch.unit ?? it.unit,
+      stock: patch.stock !== undefined ? patch.stock : it.stock,
+    };
+    if (next.stock !== null && next.stock < it.reserved) return { ok: false, reason: "below_reserved", reserved: it.reserved };
+    const changes: Record<string, { from: unknown; to: unknown }> = {};
+    for (const k of ["name", "unit", "stock"] as const) if (next[k] !== it[k]) changes[k] = { from: it[k], to: next[k] };
+    if (Object.keys(changes).length > 0) {
+      await tx`update inventory_items set name = ${next.name}, unit = ${next.unit}, stock = ${next.stock}, updated_at = now()
+               where id = ${id}`;
+      await audit(tx, "inventory", id, changes, patch.note ?? null);
+    }
+    return { ok: true, changed: Object.keys(changes).length > 0 };
+  });
+  if (!result.ok) return result;
+  const item = (await listItems(db())).find((x) => x.id === id)!;
+  return { ok: true, item, changed: result.changed };
+}
+
+export async function createItem(input: ItemInput): Promise<AdminItem | null> {
+  const created = await db().begin(async (tx) => {
+    const [row] = await tx<{ id: string }[]>`
+      insert into inventory_items (id, name, unit, stock) values (${input.id}, ${input.name}, ${input.unit}, ${input.stock})
+      on conflict (id) do nothing returning id`;
+    if (!row) return false;
+    await audit(tx, "inventory", input.id, { created: { from: null, to: input } }, null);
+    return true;
+  });
+  return created ? ((await listItems(db())).find((x) => x.id === input.id) ?? null) : null;
 }
 
 export async function updateZone(id: string, patch: ZonePatch, note: string | null = null): Promise<AdminZone | null> {

@@ -13,10 +13,28 @@ export const MAX_STOCK = 100_000;
 export interface ProductPatch {
   priceCents?: number | null;
   status?: AdminProductStatus;
+  /** Receta de inventario: qué piezas consume una unidad (vacío = sin control de stock). Reemplaza la anterior. */
+  components?: { itemId: string; quantity: number }[];
+  note?: string | null;
+}
+
+export interface ItemPatch {
+  name?: string;
+  unit?: string;
   /** Existencias físicas sin vender. `null` = quitar el control de stock (se vende sin límite). */
   stock?: number | null;
   note?: string | null;
 }
+
+export interface ItemInput {
+  id: string;
+  name: string;
+  unit: string;
+  stock: number | null;
+}
+
+const ITEM_ID = /^[a-z0-9][a-z0-9-]{1,59}$/;
+export const MAX_COMPONENTS = 24;
 
 export const ZONE_KINDS = ["delivery", "pickup"] as const;
 export type ZoneKind = (typeof ZONE_KINDS)[number];
@@ -54,15 +72,66 @@ export function parseProductPatch(body: unknown): Parsed<ProductPatch> {
     if (!PRODUCT_STATUSES.includes(b.status as AdminProductStatus)) return { ok: false, error: "Estado inválido." };
     out.status = b.status as AdminProductStatus;
   }
-  if (has(b, "stock")) {
-    if (b.stock !== null && !isCents(b.stock, MAX_STOCK)) return { ok: false, error: "Existencias inválidas." };
-    out.stock = b.stock as number | null;
+  if (has(b, "components")) {
+    if (!Array.isArray(b.components) || b.components.length > MAX_COMPONENTS) return { ok: false, error: "Receta inválida." };
+    const seen = new Set<string>();
+    const comps: { itemId: string; quantity: number }[] = [];
+    for (const c of b.components as unknown[]) {
+      const r = (c ?? {}) as Record<string, unknown>;
+      if (typeof r.itemId !== "string" || !ITEM_ID.test(r.itemId) || seen.has(r.itemId)) {
+        return { ok: false, error: "Pieza de inventario inválida o repetida." };
+      }
+      if (typeof r.quantity !== "number" || !Number.isInteger(r.quantity) || r.quantity < 1 || r.quantity > 1000) {
+        return { ok: false, error: "Cantidad por unidad inválida (1 a 1000)." };
+      }
+      seen.add(r.itemId);
+      comps.push({ itemId: r.itemId, quantity: r.quantity });
+    }
+    out.components = comps;
   }
   if (typeof b.note === "string" && b.note.trim()) out.note = b.note.trim().slice(0, 300);
-  if (out.priceCents === undefined && out.status === undefined && out.stock === undefined) {
+  if (out.priceCents === undefined && out.status === undefined && out.components === undefined) {
     return { ok: false, error: "Nada que cambiar." };
   }
   return { ok: true, value: out };
+}
+
+const parseStock = (v: unknown): number | null | undefined => (v === null ? null : isCents(v, MAX_STOCK) ? (v as number) : undefined);
+const cleanText = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+export function parseItemPatch(body: unknown): Parsed<ItemPatch> {
+  if (typeof body !== "object" || body === null) return { ok: false, error: "JSON inválido." };
+  const b = body as Record<string, unknown>;
+  const out: ItemPatch = {};
+  if (has(b, "stock")) {
+    const st = parseStock(b.stock);
+    if (st === undefined) return { ok: false, error: "Existencias inválidas." };
+    out.stock = st;
+  }
+  if (has(b, "name")) {
+    const n = cleanText(b.name, 80);
+    if (n.length < 2) return { ok: false, error: "Escribe el nombre de la pieza." };
+    out.name = n;
+  }
+  if (has(b, "unit")) {
+    const u = cleanText(b.unit, 20);
+    if (!u) return { ok: false, error: "Unidad inválida." };
+    out.unit = u;
+  }
+  if (typeof b.note === "string" && b.note.trim()) out.note = b.note.trim().slice(0, 300);
+  if (out.stock === undefined && out.name === undefined && out.unit === undefined) return { ok: false, error: "Nada que cambiar." };
+  return { ok: true, value: out };
+}
+
+export function parseItemInput(body: unknown): Parsed<ItemInput> {
+  if (typeof body !== "object" || body === null) return { ok: false, error: "JSON inválido." };
+  const b = body as Record<string, unknown>;
+  if (typeof b.id !== "string" || !ITEM_ID.test(b.id)) return { ok: false, error: "Id inválido (minúsculas, números y guiones)." };
+  const name = cleanText(b.name, 80);
+  if (name.length < 2) return { ok: false, error: "Escribe el nombre de la pieza." };
+  const stock = has(b, "stock") ? parseStock(b.stock) : null;
+  if (stock === undefined) return { ok: false, error: "Existencias inválidas." };
+  return { ok: true, value: { id: b.id, name, unit: cleanText(b.unit, 20) || "botella", stock } };
 }
 
 export function parseZonePatch(body: unknown, creating = false): Parsed<ZonePatch & { id?: string }> {

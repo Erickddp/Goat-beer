@@ -26,6 +26,9 @@ const LAYOUTS: Record<number, { x: number; s: number; z: number }[]> = {
   ],
 };
 
+/** Cualquier presentación (4, 8, 24…) usa el dibujo más cercano por debajo. */
+const layoutFor = (units: number) => LAYOUTS[units >= 12 ? 12 : units >= 3 ? 6 : 1];
+
 /** A partir de cuántas unidades se avisa "Quedan N". */
 const LOW_STOCK = 6;
 
@@ -42,7 +45,7 @@ export default function ProductCard({ product }: { product: Product }) {
   const atMax = available && !soldOut && inCart >= max;
   const lowStock = available && !soldOut && product.stock != null && product.stock <= LOW_STOCK ? product.stock : null;
   const price = formatPrice(product.priceCents, product.currency);
-  const bottles = LAYOUTS[product.unitsPerPack] ?? LAYOUTS[1];
+  const bottles = layoutFor(product.unitsPerPack);
 
   useEffect(() => {
     if (!added) return;

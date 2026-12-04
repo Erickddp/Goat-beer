@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseCouponInput, parseCouponPatch, parseProductPatch, parseZonePatch, pesosToCents } from "../lib/catalog/admin-validate.ts";
+import { parseCouponInput, parseCouponPatch, parseItemInput, parseItemPatch, parseProductPatch, parseZonePatch, pesosToCents } from "../lib/catalog/admin-validate.ts";
 
 test("pesos a centavos: formatos comunes y vacío = por confirmar", () => {
   assert.equal(pesosToCents("$65"), 6500);
@@ -12,12 +12,43 @@ test("pesos a centavos: formatos comunes y vacío = por confirmar", () => {
   assert.equal(pesosToCents("-5"), undefined);
 });
 
-test("producto: acepta precio, estado y stock válidos; null significa por confirmar / sin control", () => {
-  assert.deepEqual(parseProductPatch({ priceCents: 6500, status: "available", stock: 40 }), {
+test("producto: acepta precio, estado y receta; null = por confirmar, receta vacía = sin control", () => {
+  assert.deepEqual(parseProductPatch({ priceCents: 6500, status: "available" }), {
     ok: true,
-    value: { priceCents: 6500, status: "available", stock: 40 },
+    value: { priceCents: 6500, status: "available" },
   });
-  assert.deepEqual(parseProductPatch({ priceCents: null, stock: null }), { ok: true, value: { priceCents: null, stock: null } });
+  assert.deepEqual(parseProductPatch({ priceCents: null }), { ok: true, value: { priceCents: null } });
+  assert.deepEqual(parseProductPatch({ components: [{ itemId: "mezquite-stout-355", quantity: 6 }] }), {
+    ok: true,
+    value: { components: [{ itemId: "mezquite-stout-355", quantity: 6 }] },
+  });
+  assert.deepEqual(parseProductPatch({ components: [] }), { ok: true, value: { components: [] } });
+  for (const bad of [
+    [{ itemId: "Mayúsculas", quantity: 1 }],
+    [{ itemId: "botella", quantity: 0 }],
+    [{ itemId: "botella", quantity: 1.5 }],
+    [
+      { itemId: "botella", quantity: 1 },
+      { itemId: "botella", quantity: 2 },
+    ],
+    "botella",
+  ]) {
+    assert.equal(parseProductPatch({ components: bad }).ok, false, JSON.stringify(bad));
+  }
+});
+
+test("pieza de inventario: existencias, nombre y alta", () => {
+  assert.deepEqual(parseItemPatch({ stock: 40, note: " lote 3 " }), { ok: true, value: { stock: 40, note: "lote 3" } });
+  assert.deepEqual(parseItemPatch({ stock: null }), { ok: true, value: { stock: null } });
+  for (const bad of [{ stock: -3 }, { stock: 1.5 }, { name: "x" }, {}, null]) {
+    assert.equal(parseItemPatch(bad).ok, false, JSON.stringify(bad));
+  }
+  assert.deepEqual(parseItemInput({ id: "ipa-frontera-355", name: "IPA Frontera 355 ml" }), {
+    ok: true,
+    value: { id: "ipa-frontera-355", name: "IPA Frontera 355 ml", unit: "botella", stock: null },
+  });
+  assert.equal(parseItemInput({ id: "IPA", name: "IPA" }).ok, false);
+  assert.equal(parseItemInput({ id: "ipa", name: "IPA", stock: -1 }).ok, false);
 });
 
 test("producto: rechaza decimales, negativos, montos absurdos, estados raros y cuerpos vacíos", () => {
@@ -25,8 +56,6 @@ test("producto: rechaza decimales, negativos, montos absurdos, estados raros y c
     { priceCents: 65.5 },
     { priceCents: -1 },
     { priceCents: 6_000_000 },
-    { stock: -3 },
-    { stock: 1.5 },
     { status: "sold-out" },
     {},
     null,

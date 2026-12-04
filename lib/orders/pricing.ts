@@ -13,6 +13,46 @@ export interface PricedProduct {
   available: number | null;
 }
 
+/** Pieza de inventario que consume una unidad del producto (botella × 6 para un six). */
+export interface StockComponent {
+  itemId: string;
+  quantity: number;
+}
+/** Por producto, sus componentes. Producto sin entrada = sin control de stock. */
+export type ComponentMap = ReadonlyMap<string, readonly StockComponent[]>;
+/** Por pieza, lo libre para vender (stock − apartado). `null` = sin control. */
+export type FreeStock = ReadonlyMap<string, number | null>;
+
+/** Piezas que consume el carrito, sumadas por pieza (un six y una botella de la misma cerveza comparten). */
+export function stockNeeds(lines: readonly CartLine[], components: ComponentMap): Map<string, number> {
+  const need = new Map<string, number>();
+  for (const l of lines) {
+    for (const c of components.get(l.productId) ?? []) {
+      need.set(c.itemId, (need.get(c.itemId) ?? 0) + c.quantity * l.quantity);
+    }
+  }
+  return need;
+}
+
+/**
+ * Unidades que se pueden vender de un producto con lo libre, descontando lo que ya ocupan
+ * otras líneas del carrito. `null` = sin límite.
+ */
+export function unitsAvailable(
+  comps: readonly StockComponent[] | undefined,
+  free: FreeStock,
+  alreadyNeeded: ReadonlyMap<string, number> = new Map(),
+): number | null {
+  let units: number | null = null;
+  for (const c of comps ?? []) {
+    const f = free.get(c.itemId);
+    if (f === null || f === undefined) continue;
+    const n = Math.floor((f - (alreadyNeeded.get(c.itemId) ?? 0)) / c.quantity);
+    units = units === null ? n : Math.min(units, n);
+  }
+  return units === null ? null : Math.max(0, units);
+}
+
 export type FulfillmentKind = "delivery" | "pickup";
 
 export interface DeliveryZone {
@@ -77,6 +117,8 @@ export function quoteOrder(
   zone: DeliveryZone | null,
   /** Cupón vigente, o el motivo por el que el cupón pedido no vale. */
   coupon: CouponRule | { rejected: CouponRejection } | null = null,
+  /** Inventario por pieza. Si se da, manda sobre `PricedProduct.available`. */
+  stock?: { components: ComponentMap; free: FreeStock },
 ): Quote {
   const byId = new Map(catalog.map((p) => [p.id, p]));
   const errors: QuoteError[] = [];
@@ -88,8 +130,18 @@ export function quoteOrder(
       errors.push({ code: "unavailable", productId: line.productId, name: p?.name ?? null });
       continue;
     }
-    if (p.available !== null && p.available < line.quantity) {
-      errors.push({ code: "out_of_stock", productId: p.id, name: p.name, available: Math.max(0, p.available) });
+    const available = stock
+      ? unitsAvailable(
+          stock.components.get(p.id),
+          stock.free,
+          stockNeeds(
+            lines.filter((l) => l !== line),
+            stock.components,
+          ),
+        )
+      : p.available;
+    if (available !== null && available < line.quantity) {
+      errors.push({ code: "out_of_stock", productId: p.id, name: p.name, available: Math.max(0, available) });
       continue;
     }
     if (p.priceCents === null) {

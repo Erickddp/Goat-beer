@@ -50,9 +50,11 @@ async function queryCatalog(): Promise<Product[]> {
   const rows = await db()<ProductRow[]>`
     select p.id, p.slug, p.name, p.style, p.short_description, p.units_per_pack,
            p.price_cents, p.currency, p.status, p.featured, p.specs, p.image, p.sku,
-           (i.stock - i.reserved) as available
+           -- Unidades vendibles: la pieza más escasa manda (null = sin control de stock).
+           (select greatest(min(floor((i.stock - i.reserved)::numeric / c.quantity)), 0)::int
+            from product_components c join inventory_items i on i.id = c.item_id
+            where c.product_id = p.id and i.stock is not null) as available
     from products p
-    left join inventory i on i.product_id = p.id
     where p.status <> 'hidden'
     order by p.sort_order, p.name`;
   return rows.map(toProduct);

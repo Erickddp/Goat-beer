@@ -5,10 +5,11 @@
  * Por defecto NO pisa lo comercial que ya se haya editado en la base (precio, estado, orden):
  * solo inserta lo que falta y actualiza textos, imagen y specs.
  * Con `-- --force` sobrescribe también precio y estado con lo que diga content/products.ts.
- * No crea inventario: un producto sin fila en `inventory` se vende sin límite de stock.
+ * Inventario: crea las piezas de `inventoryItems` sin control de stock (null) y la receta de cada producto
+ * solo si ese producto todavía no tiene una (las que se editen en el panel se respetan).
  */
 import postgres from "postgres";
-import { products } from "../content/products.ts";
+import { inventoryItems, productComponents, products } from "../content/products.ts";
 
 const url = process.env.DATABASE_URL;
 if (!url) {
@@ -49,6 +50,16 @@ try {
       insert into delivery_zones (id, name, sort_order)
       values ('cd-juarez', 'Ciudad Juárez', 0)
       on conflict (id) do nothing`;
+    for (const it of inventoryItems) {
+      await tx`insert into inventory_items (id, name, unit) values (${it.id}, ${it.name}, ${it.unit}) on conflict (id) do nothing`;
+    }
+    for (const [productId, comps] of Object.entries(productComponents)) {
+      const [has] = await tx`select 1 from product_components where product_id = ${productId} limit 1`;
+      if (has) continue;
+      for (const c of comps) {
+        await tx`insert into product_components (product_id, item_id, quantity) values (${productId}, ${c.itemId}, ${c.quantity})`;
+      }
+    }
     // Punto de recogida: nace apagado hasta que el negocio confirme dirección y horario en el panel.
     await tx`
       insert into delivery_zones (id, name, kind, shipping_cents, active, sort_order)

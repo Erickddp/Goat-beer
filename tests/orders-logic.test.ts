@@ -5,6 +5,8 @@ import {
   couponDiscount,
   normalizeCouponCode,
   quoteOrder,
+  stockNeeds,
+  unitsAvailable,
   quoteErrorMessage,
   type DeliveryZone,
   type PricedProduct,
@@ -230,4 +232,28 @@ test("firma de webhook: válida, alterada, sin cabecera", () => {
 test("manifiesto: data.id alfanumérico va en minúsculas", () => {
   assert.equal(buildManifest("ABC123", "r", "1"), "id:abc123;request-id:r;ts:1;");
   assert.equal(buildManifest(null, null, "1"), "ts:1;");
+});
+
+test("inventario por pieza: líneas que comparten botella se cuentan juntas", () => {
+  const components = new Map([
+    ["uno", [{ itemId: "botella", quantity: 1 }]],
+    ["six", [{ itemId: "botella", quantity: 6 }]],
+    ["mix", [{ itemId: "botella", quantity: 2 }, { itemId: "ipa", quantity: 2 }]],
+  ]);
+  const free = new Map<string, number | null>([["botella", 10], ["ipa", null]]);
+  const lines = [
+    { productId: "six", quantity: 1 },
+    { productId: "uno", quantity: 4 },
+  ];
+  assert.deepEqual([...stockNeeds(lines, components)], [["botella", 10]]);
+  assert.equal(unitsAvailable(components.get("mix"), free), 5);
+  assert.equal(unitsAvailable(components.get("mix"), new Map([["botella", null], ["ipa", null]])), null);
+  assert.equal(unitsAvailable(undefined, free), null);
+  assert.equal(unitsAvailable(components.get("six"), free, new Map([["botella", 5]])), 0);
+
+  const catalog = ["uno", "six"].map((id) => ({ id, name: id, priceCents: 100, status: "available", available: 99 }));
+  const zone = { id: "z", name: "Z", kind: "pickup" as const, shippingCents: 0, minOrderCents: null, freeShippingFromCents: null, active: true };
+  assert.ok(quoteOrder(lines, catalog, zone, null, { components, free }).ok);
+  const over = quoteOrder([lines[0], { productId: "uno", quantity: 5 }], catalog, zone, null, { components, free });
+  assert.ok(!over.ok && over.errors.every((e) => e.code === "out_of_stock"));
 });
