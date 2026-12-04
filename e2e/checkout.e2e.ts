@@ -376,10 +376,10 @@ test("panel: clave incorrecta, alta y pausa de cupón", { skip }, async () => {
   await bottle.getByRole("button", { name: "Guardar" }).click();
   // Al guardar, el panel recarga y la tarjeta se vuelve a montar con el valor nuevo.
   await waitFor(async () => (await stock()).stock === 11, 10_000, "las existencias guardadas");
-  await page
-    .locator("article", { has: page.getByRole("heading", { name: "Mezquite Stout 355 ml" }) })
-    .getByText("Quedan 11")
-    .waitFor();
+  // Libres = 11 − 6 apartadas por el pedido del escenario de monto distinto (sigue en pago).
+  const fresh = page.locator("article", { has: page.getByRole("heading", { name: "Mezquite Stout 355 ml" }) });
+  await waitFor(async () => (await fresh.getByLabel(/Existencias/).inputValue()) === "11", 10_000, "el valor en el panel");
+  await fresh.getByText("Quedan 5").waitFor();
   const box = page.locator("article", { has: page.getByRole("heading", { name: "Mezquite Stout · Caja de 12" }) });
   await box.getByText("Agotado").waitFor();
   const r = await fetch(`${BASE}/api/checkout/quote`, {
