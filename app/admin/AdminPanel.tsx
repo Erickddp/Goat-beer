@@ -32,6 +32,7 @@ interface OrderSummary {
     references: string | null;
   };
   payment_provider: "mercadopago" | "manual" | null;
+  fulfillment: "delivery" | "pickup";
   needs_review: boolean;
   item_count: number;
   created_at: string;
@@ -41,6 +42,8 @@ interface OrderDetail extends OrderSummary {
   customer_email: string | null;
   notes: string | null;
   subtotal_cents: number;
+  discount_cents: number;
+  coupon_code: string | null;
   shipping_cents: number;
   payment_id: string | null;
   payment_status: string | null;
@@ -395,7 +398,7 @@ function Orders({ token, onLogout }: { token: string; onLogout: () => void }) {
                     </div>
                     <div className="mt-1 flex justify-between gap-3 text-sm text-foam-muted">
                       <span className="truncate">
-                        {o.customer_name} · {o.address.neighborhood}
+                        {o.customer_name} · {o.fulfillment === "pickup" ? "🏪 Recoge" : o.address.neighborhood}
                       </span>
                       <span className="tabular-nums text-foam">{money(o.total_cents)}</span>
                     </div>
@@ -495,6 +498,7 @@ function Detail({
   }
   const o = data.order;
   const wa = `https://wa.me/${o.customer_phone}?text=${encodeURIComponent(`¡Hola, ${o.customer_name.split(" ")[0]}! Te escribimos de Drunk G.O.A.T. por tu pedido #${orderNumber(o.id)} 🐐`)}`;
+  const pickup = o.fulfillment === "pickup";
   const maps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${o.address.street}, ${o.address.neighborhood}, ${o.address.postalCode}, Ciudad Juárez`)}`;
 
   return (
@@ -506,7 +510,7 @@ function Detail({
           </h2>
           <p className="text-sm text-foam-muted">{when(o.created_at)}</p>
         </div>
-        <span className={`rounded-pill px-3 py-1 text-xs ${statusClass(o.status)}`}>{LABEL[o.status]}</span>
+        <span className={`rounded-pill px-3 py-1 text-xs ${statusClass(o.status)}`}>{pickup && o.status === "shipped" ? "Listo para recoger" : LABEL[o.status]}</span>
       </div>
 
       {o.needs_review && (
@@ -543,15 +547,21 @@ function Detail({
         </div>
         <div>
           <dt className="text-foam-faint">Entrega</dt>
-          <dd className="text-foam">
-            {o.address.street}, {o.address.neighborhood}, CP {o.address.postalCode}
-          </dd>
+          {pickup ? (
+            <dd className="text-foam">🏪 Recoge en {o.address.neighborhood}</dd>
+          ) : (
+            <dd className="text-foam">
+              {o.address.street}, {o.address.neighborhood}, CP {o.address.postalCode}
+            </dd>
+          )}
           {o.address.references && <dd className="text-foam-muted">Ref.: {o.address.references}</dd>}
-          <dd>
-            <a href={maps} target="_blank" rel="noopener noreferrer" className="text-gold underline underline-offset-2">
-              Abrir en el mapa
-            </a>
-          </dd>
+          {!pickup && (
+            <dd>
+              <a href={maps} target="_blank" rel="noopener noreferrer" className="text-gold underline underline-offset-2">
+                Abrir en el mapa
+              </a>
+            </dd>
+          )}
         </div>
         {o.notes && (
           <div>
@@ -570,9 +580,15 @@ function Detail({
             <span className="tabular-nums">{money(i.unit_price_cents * i.quantity)}</span>
           </li>
         ))}
+        {o.discount_cents > 0 && (
+          <li className="flex justify-between py-2 text-foam-muted">
+            <span>Descuento{o.coupon_code && ` (${o.coupon_code})`}</span>
+            <span className="tabular-nums">−{money(o.discount_cents)}</span>
+          </li>
+        )}
         <li className="flex justify-between py-2 text-foam-muted">
-          <span>Envío</span>
-          <span className="tabular-nums">{money(o.shipping_cents)}</span>
+          <span>{pickup ? "Recoge (sin envío)" : "Envío"}</span>
+          <span className="tabular-nums">{o.shipping_cents === 0 ? "Gratis" : money(o.shipping_cents)}</span>
         </li>
         <li className="flex justify-between py-2 text-base">
           <span>Total</span>
@@ -621,7 +637,7 @@ function Detail({
                       : "bg-gold text-ink hover:bg-gold-soft"
                   }`}
                 >
-                  {ACTION[s]}
+                  {pickup && s === "shipped" ? "📦 Listo para recoger" : ACTION[s]}
                 </button>
               ))}
           </div>

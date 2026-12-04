@@ -53,14 +53,14 @@ export async function POST(request: Request) {
     const msg = result.reason === "not_found" ? "No encontré ese pedido." : `Ya no se puede pasar a "${statusName(action.to)}".`;
     await answerCallback(cb.id, msg, true).catch(() => {});
   } else {
-    await answerCallback(cb.id, result.changed ? `Listo: ${statusName(action.to)}` : "Ya estaba así.").catch(() => {});
+    await answerCallback(cb.id, result.changed ? `Listo: ${statusName(action.to, result.order.fulfillment)}` : "Ya estaba así.").catch(() => {});
   }
 
   // Refresca el mensaje con el estado real y los botones que siguen.
   const order = await getOrderById(action.orderId);
   if (order) {
     await editBusinessMessage(cb.message.chat.id, cb.message.message_id, order.id, toMessageOrder(order),
-      `Pedido ${statusName(order.status)} (${who})`).catch((e) => console.error("[telegram] edit:", e));
+      `Pedido ${statusName(order.status, order.fulfillment)} (${who})`).catch((e) => console.error("[telegram] edit:", e));
   }
 
   if (result.ok && result.changed) {

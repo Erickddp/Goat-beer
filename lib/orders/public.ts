@@ -16,7 +16,9 @@ export interface PublicOrder {
   /** El último pago quedó pendiente (OXXO / SPEI): el comprador ya generó su ficha. */
   paymentPending: boolean;
   reservedUntil: string | null;
-  totals: { subtotalCents: number; shippingCents: number; totalCents: number; currency: string };
+  totals: { subtotalCents: number; discountCents: number; shippingCents: number; totalCents: number; currency: string };
+  couponCode: string | null;
+  fulfillment: "delivery" | "pickup";
   items: { productId: string; name: string; quantity: number; unitPriceCents: number }[];
   customerFirstName: string;
   phoneLast4: string;
@@ -28,7 +30,7 @@ export function publicOrder(o: OrderWithItems): PublicOrder {
   return {
     number: o.id.replace(/-/g, "").slice(0, 6).toUpperCase(),
     status: o.status,
-    statusLabel: STATUS_LABEL_ES[o.status],
+    statusLabel: o.fulfillment === "pickup" && o.status === "shipped" ? "Listo para recoger" : STATUS_LABEL_ES[o.status],
     paymentProvider: o.payment_provider,
     paymentUrl: o.status === "pending" ? o.payment_url : null,
     lastPaymentRejected: o.status === "pending" && (o.payment_status === "rejected" || o.payment_status === "cancelled"),
@@ -36,10 +38,13 @@ export function publicOrder(o: OrderWithItems): PublicOrder {
     reservedUntil: o.status === "pending" && o.reserved_until ? new Date(o.reserved_until).toISOString() : null,
     totals: {
       subtotalCents: o.subtotal_cents,
+      discountCents: o.discount_cents,
       shippingCents: o.shipping_cents,
       totalCents: o.total_cents,
       currency: o.currency,
     },
+    couponCode: o.coupon_code,
+    fulfillment: o.fulfillment,
     items: o.items.map((i) => ({
       productId: i.product_id,
       name: i.product_name,

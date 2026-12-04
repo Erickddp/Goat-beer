@@ -12,7 +12,15 @@ import { db } from "../db/index.ts";
 import { config } from "../config.ts";
 import type { CartLine } from "../cart/types.ts";
 import type { ValidOrderInput } from "./validate.ts";
-import { quoteOrder, type DeliveryZone, type PricedProduct, type Quote, type QuoteError } from "./pricing.ts";
+import {
+  quoteOrder,
+  type CouponRejection,
+  type CouponRule,
+  type DeliveryZone,
+  type PricedProduct,
+  type Quote,
+  type QuoteError,
+} from "./pricing.ts";
 import {
   canTransition,
   inventoryEffect,
@@ -39,8 +47,13 @@ export interface OrderRow {
   customer_name: string;
   customer_phone: string;
   customer_email: string | null;
+  /** Al recoger, `street`/`postalCode` van vacíos y `neighborhood` lleva el nombre del punto de recogida. */
   address: { street: string; neighborhood: string; postalCode: string; references: string | null };
   zone_id: string | null;
+  fulfillment: "delivery" | "pickup";
+  discount_cents: number;
+  coupon_code: string | null;
+  coupon_released: boolean;
   notes: string | null;
   payment_provider: PaymentProvider | null;
   payment_id: string | null;
@@ -133,10 +146,75 @@ export async function getOrderEvents(orderId: string) {
     from order_events where order_id = ${orderId} order by created_at, id`;
 }
 
+export interface ZoneRow {
+  id: string;
+  name: string;
+  kind: "delivery" | "pickup";
+  shipping_cents: number | null;
+  min_order_cents: number | null;
+  free_shipping_from_cents: number | null;
+  details: string | null;
+  active: boolean;
+}
+
 export async function listActiveZones() {
-  return db()<{ id: string; name: string; shipping_cents: number | null; min_order_cents: number | null }[]>`
-    select id, name, shipping_cents, min_order_cents
+  return db()<ZoneRow[]>`
+    select id, name, kind, shipping_cents, min_order_cents, free_shipping_from_cents, details, active
     from delivery_zones where active order by sort_order, name`;
+}
+
+export const toDeliveryZone = (z: ZoneRow): DeliveryZone => ({
+  id: z.id,
+  name: z.name,
+  kind: z.kind,
+  shippingCents: z.shipping_cents,
+  minOrderCents: z.min_order_cents,
+  freeShippingFromCents: z.free_shipping_from_cents,
+  active: z.active,
+});
+
+// ------------------------------------------------------------------ cupones
+
+interface CouponRow {
+  code: string;
+  kind: CouponRule["kind"];
+  value: number;
+  min_subtotal_cents: number;
+  max_uses: number | null;
+  uses: number;
+  once_per_customer: boolean;
+  starts_at: Date | null;
+  ends_at: Date | null;
+  active: boolean;
+}
+
+/**
+ * Revisa un cupón: existe, activo, dentro de fechas, con usos y (si se da teléfono) no usado antes por esa persona.
+ * Con `lock` bloquea la fila para contar el uso sin carreras.
+ */
+async function loadCoupon(
+  tx: Tx,
+  code: string,
+  phone: string | null,
+  lock: boolean,
+): Promise<CouponRule | { rejected: CouponRejection }> {
+  const [c] = lock
+    ? await tx<CouponRow[]>`select * from coupons where code = ${code} for update`
+    : await tx<CouponRow[]>`select * from coupons where code = ${code}`;
+  if (!c) return { rejected: "not_found" };
+  if (!c.active) return { rejected: "inactive" };
+  const now = Date.now();
+  if (c.starts_at && new Date(c.starts_at).getTime() > now) return { rejected: "not_started" };
+  if (c.ends_at && new Date(c.ends_at).getTime() < now) return { rejected: "expired" };
+  if (c.max_uses !== null && c.uses >= c.max_uses) return { rejected: "exhausted" };
+  if (phone && c.once_per_customer) {
+    const [used] = await tx<{ n: number }[]>`
+      select count(*)::int as n from orders
+      where coupon_code = ${code} and customer_phone = ${phone}
+        and status not in ('expired', 'cancelled', 'rejected')`;
+    if (used.n > 0) return { rejected: "already_used" };
+  }
+  return { code: c.code, kind: c.kind, value: c.value, minSubtotalCents: c.min_subtotal_cents };
 }
 
 // ------------------------------------------------------------------ cotización
@@ -165,19 +243,18 @@ async function loadForQuote(tx: Tx, lines: readonly CartLine[], zoneId: string, 
     };
   });
 
-  const [z] = await tx<{ id: string; name: string; shipping_cents: number | null; min_order_cents: number | null; active: boolean }[]>`
-    select id, name, shipping_cents, min_order_cents, active from delivery_zones where id = ${zoneId}`;
-  const zone: DeliveryZone | null = z
-    ? { id: z.id, name: z.name, shippingCents: z.shipping_cents, minOrderCents: z.min_order_cents, active: z.active }
-    : null;
-  return { catalog, zone, tracked: invById };
+  const [z] = await tx<ZoneRow[]>`
+    select id, name, kind, shipping_cents, min_order_cents, free_shipping_from_cents, details, active
+    from delivery_zones where id = ${zoneId}`;
+  return { catalog, zone: z ? toDeliveryZone(z) : null, zoneRow: z ?? null, tracked: invById };
 }
 
-/** Cotiza sin apartar nada (para mostrar el total antes de pagar). */
-export async function quote(lines: readonly CartLine[], zoneId: string): Promise<Quote> {
+/** Cotiza sin apartar nada (para mostrar el total antes de pagar). El cupón se revisa sin teléfono. */
+export async function quote(lines: readonly CartLine[], zoneId: string, couponCode: string | null = null): Promise<Quote> {
   return db().begin(async (tx) => {
     const { catalog, zone } = await loadForQuote(tx, lines, zoneId, false);
-    return quoteOrder(lines, catalog, zone);
+    const coupon = couponCode ? await loadCoupon(tx, couponCode, null, false) : null;
+    return quoteOrder(lines, catalog, zone, coupon);
   });
 }
 
@@ -204,13 +281,18 @@ export async function createOrder(input: ValidOrderInput, provider: PaymentProvi
   try {
     return await sql.begin(async (tx) => {
       const { catalog, zone, tracked } = await loadForQuote(tx, input.lines, input.delivery.zoneId, true);
-      const q = quoteOrder(input.lines, catalog, zone);
+      // La forma de entrega que eligió la persona debe ser la de la zona (no se puede "recoger" en una zona a domicilio).
+      if (zone && zone.kind !== input.delivery.method) return { ok: false as const, errors: [{ code: "zone_unavailable" as const }] };
+      const coupon = input.couponCode ? await loadCoupon(tx, input.couponCode, input.customer.phone, true) : null;
+      const q = quoteOrder(input.lines, catalog, zone, coupon);
       if (!q.ok) return { ok: false as const, errors: q.errors };
+      if (q.couponError) return { ok: false as const, errors: [q.couponError] };
 
+      const pickup = q.zone.kind === "pickup";
       const address = {
-        street: input.delivery.street,
-        neighborhood: input.delivery.neighborhood,
-        postalCode: input.delivery.postalCode,
+        street: pickup ? "" : input.delivery.street,
+        neighborhood: pickup ? q.zone.name : input.delivery.neighborhood,
+        postalCode: pickup ? "" : input.delivery.postalCode,
         references: input.delivery.references,
       };
       const [order] = await tx<OrderRow[]>`
@@ -220,8 +302,11 @@ export async function createOrder(input: ValidOrderInput, provider: PaymentProvi
           status: "pending",
           inventory_state: "reserved",
           subtotal_cents: q.subtotalCents,
+          discount_cents: q.discountCents,
           shipping_cents: q.shippingCents,
           total_cents: q.totalCents,
+          fulfillment: q.zone.kind,
+          coupon_code: q.coupon?.code ?? null,
           currency: "MXN",
           customer_name: input.customer.name,
           customer_phone: input.customer.phone,
@@ -236,6 +321,7 @@ export async function createOrder(input: ValidOrderInput, provider: PaymentProvi
         })}
         returning *`;
       await tx`update orders set reserved_until = now() + make_interval(mins => ${minutes}) where id = ${order.id}`;
+      if (q.coupon) await tx`update coupons set uses = uses + 1 where code = ${q.coupon.code}`;
 
       for (const l of q.lines) {
         await tx`
@@ -325,6 +411,19 @@ async function transitionTx(
     }
   }
 
+  // Cupón: el uso se devuelve si el pedido muere sin pagarse, y se vuelve a contar si llega un pago tardío.
+  let couponReleased = order.coupon_released;
+  if (order.coupon_code) {
+    const dies = from === "pending" && (to === "expired" || to === "cancelled" || to === "rejected");
+    if (dies && !order.coupon_released) {
+      await tx`update coupons set uses = greatest(uses - 1, 0) where code = ${order.coupon_code}`;
+      couponReleased = true;
+    } else if (to === "paid" && order.coupon_released) {
+      await tx`update coupons set uses = uses + 1 where code = ${order.coupon_code}`;
+      couponReleased = false;
+    }
+  }
+
   const needsReview = Boolean(extra.needsReview || reviewNote || (from === "expired" && to === "paid"));
   const [updated] = await tx<OrderRow[]>`
     update orders set
@@ -332,7 +431,8 @@ async function transitionTx(
       inventory_state = ${nextInventoryState(effect, order.inventory_state)},
       paid_at = ${to === "paid" ? tx`now()` : tx`paid_at`},
       reserved_until = ${effect === "commit" || effect === "release" ? null : order.reserved_until},
-      needs_review = needs_review or ${needsReview}
+      needs_review = needs_review or ${needsReview},
+      coupon_released = ${couponReleased}
     where id = ${order.id}
     returning *`;
   await logEvent(tx, order.id, from, to, source, [note, reviewNote].filter(Boolean).join(" · ") || null);

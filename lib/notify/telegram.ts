@@ -33,8 +33,8 @@ export function decodeAction(data: string): { orderId: string; to: string } | nu
   return m ? { orderId: m[1], to: m[2] } : null;
 }
 
-export function telegramKeyboard(orderId: string, o: Pick<MessageOrder, "status" | "paymentProvider" | "phone" | "trackingUrl">) {
-  const actions = businessActions(o.status, o.paymentProvider).map((a) => ({
+export function telegramKeyboard(orderId: string, o: Pick<MessageOrder, "status" | "paymentProvider" | "phone" | "trackingUrl"> & Partial<Pick<MessageOrder, "fulfillment">>) {
+  const actions = businessActions(o.status, o.paymentProvider, o.fulfillment).map((a) => ({
     text: a.label,
     callback_data: encodeAction(orderId, a.to),
   }));

@@ -1,7 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { normalizePhone, parseCheckoutBody, parseLines, MAX_LINE_QTY } from "../lib/orders/validate.ts";
-import { quoteOrder, quoteErrorMessage, type DeliveryZone, type PricedProduct } from "../lib/orders/pricing.ts";
+import {
+  couponDiscount,
+  normalizeCouponCode,
+  quoteOrder,
+  quoteErrorMessage,
+  type DeliveryZone,
+  type PricedProduct,
+} from "../lib/orders/pricing.ts";
 import { canTransition, inventoryEffect, nextInventoryState } from "../lib/orders/status.ts";
 import { buildManifest, signManifest, verifyMpSignature } from "../lib/payments/mp-signature.ts";
 
@@ -76,7 +83,16 @@ const cat: PricedProduct[] = [
   { id: "tbd", name: "Sin precio", priceCents: null, status: "available", available: null },
   { id: "soon", name: "Próximamente", priceCents: null, status: "coming-soon", available: null },
 ];
-const zone: DeliveryZone = { id: "cd-juarez", name: "Ciudad Juárez", shippingCents: 5000, minOrderCents: 30000, active: true };
+const zone: DeliveryZone = {
+  id: "cd-juarez",
+  name: "Ciudad Juárez",
+  kind: "delivery",
+  shippingCents: 5000,
+  minOrderCents: 30000,
+  freeShippingFromCents: null,
+  active: true,
+};
+const pickup: DeliveryZone = { ...zone, id: "recoger", name: "Cervecería", kind: "pickup", shippingCents: null, minOrderCents: null };
 
 test("total = subtotal + envío, con precios del servidor", () => {
   const q = quoteOrder([{ productId: "six", quantity: 2 }, { productId: "one", quantity: 1 }], cat, zone);
@@ -106,6 +122,74 @@ test("mensajes de error legibles", () => {
   assert.ok(!q.ok);
   if (q.ok) return;
   assert.match(quoteErrorMessage(q.errors), /mínimo es de \$300\.00/);
+});
+
+test("recoger: sin envío aunque la zona no tenga costo, y sin mínimo", () => {
+  const q = quoteOrder([{ productId: "one", quantity: 1 }], cat, pickup);
+  assert.ok(q.ok);
+  if (!q.ok) return;
+  assert.equal(q.shippingCents, 0);
+  assert.equal(q.totalCents, 6500);
+  assert.equal(q.freeShippingRemainingCents, null);
+});
+
+test("envío gratis desde un monto: cuánto falta y cuándo aplica", () => {
+  const z = { ...zone, freeShippingFromCents: 70000 };
+  const under = quoteOrder([{ productId: "six", quantity: 1 }], cat, z);
+  assert.ok(under.ok && under.shippingCents === 5000 && under.freeShippingRemainingCents === 35000);
+  const over = quoteOrder([{ productId: "six", quantity: 2 }], cat, z);
+  assert.ok(over.ok && over.shippingCents === 0 && over.totalCents === 70000 && over.freeShippingRemainingCents === null);
+});
+
+test("cupones: porcentaje redondea hacia abajo, fijo no pasa del subtotal, envío gratis", () => {
+  const lines = [{ productId: "six", quantity: 1 }];
+  const pct = quoteOrder(lines, cat, zone, { code: "X", kind: "percent", value: 15, minSubtotalCents: 0 });
+  assert.ok(pct.ok && pct.discountCents === 5250 && pct.totalCents === 35000 - 5250 + 5000);
+  const odd = quoteOrder([{ productId: "one", quantity: 5 }], cat, zone, { code: "X", kind: "percent", value: 33, minSubtotalCents: 0 });
+  assert.ok(odd.ok && odd.discountCents === 10725); // 32500 × 0.33 = 10725
+  assert.equal(couponDiscount({ code: "X", kind: "percent", value: 33, minSubtotalCents: 0 }, 999), 329);
+  const fixed = quoteOrder(lines, cat, zone, { code: "X", kind: "fixed", value: 99_999_999, minSubtotalCents: 0 });
+  assert.ok(fixed.ok && fixed.discountCents === 35000 && fixed.totalCents === 5000);
+  const ship = quoteOrder(lines, cat, zone, { code: "X", kind: "free_shipping", value: 0, minSubtotalCents: 0 });
+  assert.ok(ship.ok && ship.discountCents === 0 && ship.shippingCents === 0 && ship.totalCents === 35000);
+});
+
+test("cupones: el descuento cuenta para el umbral de envío gratis; el mínimo de compra no", () => {
+  const z = { ...zone, freeShippingFromCents: 70000 };
+  const q = quoteOrder([{ productId: "six", quantity: 2 }], cat, z, { code: "X", kind: "fixed", value: 1000, minSubtotalCents: 0 });
+  assert.ok(q.ok && q.shippingCents === 5000 && q.freeShippingRemainingCents === 1000);
+  // Subtotal 35,000 ≥ mínimo 30,000 aunque el descuento lo deje abajo: se permite.
+  const m = quoteOrder([{ productId: "six", quantity: 1 }], cat, zone, { code: "X", kind: "fixed", value: 10000, minSubtotalCents: 0 });
+  assert.ok(m.ok);
+});
+
+test("cupones: rechazados no rompen la cotización y traen mensaje", () => {
+  const lines = [{ productId: "six", quantity: 1 }];
+  const min = quoteOrder(lines, cat, zone, { code: "X", kind: "percent", value: 10, minSubtotalCents: 50000 });
+  assert.ok(min.ok && min.discountCents === 0 && min.couponError?.reason === "min_subtotal");
+  assert.match(quoteErrorMessage([min.couponError!]), /desde \$500\.00/);
+  const used = quoteOrder(lines, cat, zone, { rejected: "already_used" });
+  assert.ok(used.ok && used.couponError?.reason === "already_used" && used.totalCents === 40000);
+});
+
+test("código de cupón: normaliza espacios y minúsculas; rechaza basura", () => {
+  assert.equal(normalizeCouponCode(" goat 10 "), "GOAT10");
+  assert.equal(normalizeCouponCode("frontera-2027"), "FRONTERA-2027");
+  assert.equal(normalizeCouponCode("ab"), null);
+  assert.equal(normalizeCouponCode("x'; drop table"), null);
+  assert.equal(normalizeCouponCode(42), null);
+});
+
+test("checkout: al recoger no pide dirección; a domicilio sí", () => {
+  const base = { lines: [{ productId: "six", quantity: 1 }], customer: { name: "Ana", phone: "6561234567" }, ageConfirmed: true, termsAccepted: true };
+  const p = parseCheckoutBody({ ...base, delivery: { method: "pickup", zoneId: "recoger" } });
+  assert.equal(p.kind, "order");
+  if (p.kind === "order") assert.deepEqual([p.input.delivery.method, p.input.delivery.street], ["pickup", ""]);
+  const d = parseCheckoutBody({ ...base, delivery: { zoneId: "cd-juarez" } });
+  assert.equal(d.kind, "invalid");
+  if (d.kind === "invalid") assert.ok(d.fieldErrors?.["delivery.street"] && d.fieldErrors?.["delivery.postalCode"]);
+  const c = parseCheckoutBody({ ...base, delivery: { method: "pickup", zoneId: "r" }, couponCode: "!!" });
+  assert.ok(c.kind === "invalid" && c.fieldErrors?.couponCode);
 });
 
 // ------------------------------------------------------------------ estados

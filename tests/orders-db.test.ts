@@ -15,12 +15,25 @@ type Repo = typeof import("../lib/orders/repo.ts");
 let repo: Repo;
 let sql: ReturnType<typeof import("../lib/db/index.ts").db>;
 
-const input = (key: string | null, qty = 1, productId = "t-six") => ({
+const input = (
+  key: string | null,
+  qty = 1,
+  productId = "t-six",
+  extra: { couponCode?: string | null; phone?: string; zoneId?: string; method?: "delivery" | "pickup" } = {},
+) => ({
   lines: [{ productId, quantity: qty }],
   locale: "es" as const,
-  customer: { name: "Prueba Automática", phone: "526560000000", email: null },
-  delivery: { zoneId: "t-zone", street: "Calle 1", neighborhood: "Centro", postalCode: "32000", references: null },
+  customer: { name: "Prueba Automática", phone: extra.phone ?? "526560000000", email: null },
+  delivery: {
+    method: extra.method ?? ("delivery" as const),
+    zoneId: extra.zoneId ?? "t-zone",
+    street: "Calle 1",
+    neighborhood: "Centro",
+    postalCode: "32000",
+    references: null,
+  },
   notes: null,
+  couponCode: extra.couponCode ?? null,
   idempotencyKey: key,
 });
 
@@ -235,4 +248,107 @@ test("catálogo desde el panel: precio, stock contra apartado, quitar control y 
   assert.equal(await admin.updateZone("t-no-existe", { active: true }), null);
   await sql`delete from delivery_zones where id = 't-nueva'`;
   await sql`update products set price_cents = 35000 where id = 't-six'`;
+});
+
+test("cupones y recoger: usos, una vez por cliente, tope con concurrencia, devolución y pago tardío", { skip }, async () => {
+  await sql`delete from inventory where product_id = 't-free'`;
+  await sql`update orders set coupon_code = null where coupon_code like 'T-%'`;
+  await sql`delete from coupons where code like 'T-%'`;
+  await sql`insert into coupons (code, kind, value, max_uses, once_per_customer)
+            values ('T-DIEZ', 'percent', 10, 3, true), ('T-ENVIO', 'free_shipping', 0, null, false)`;
+  await sql`insert into delivery_zones (id, name, kind, shipping_cents) values ('t-pickup', 'Cervecería prueba', 'pickup', null)
+            on conflict (id) do update set kind = 'pickup', active = true`;
+  const uses = async (c: string) => (await sql<{ uses: number }[]>`select uses from coupons where code = ${c}`)[0].uses;
+
+  // Recoger: sin envío; la zona debe ser del tipo pedido.
+  const pk = await repo.createOrder(input("pk-1", 1, "t-free", { zoneId: "t-pickup", method: "pickup" }), "manual");
+  assert.ok(pk.ok && pk.order.shipping_cents === 0 && pk.order.fulfillment === "pickup");
+  assert.equal(pk.ok && pk.order.address.neighborhood, "Cervecería prueba");
+  const wrong = await repo.createOrder(input("pk-2", 1, "t-free", { zoneId: "t-pickup", method: "delivery" }), "manual");
+  assert.ok(!wrong.ok && wrong.errors[0].code === "zone_unavailable");
+
+  // 10 %: 6,500 → descuento 650; total = 6,500 − 650 + 5,000 de envío.
+  const a = await repo.createOrder(input("cp-a", 1, "t-free", { couponCode: "T-DIEZ", phone: "520000000001" }), "manual");
+  assert.ok(a.ok && a.order.discount_cents === 650 && a.order.total_cents === 6500 - 650 + 5000);
+  assert.equal(await uses("T-DIEZ"), 1);
+
+  // Misma persona otra vez: ya lo usó.
+  const again = await repo.createOrder(input("cp-a2", 1, "t-free", { couponCode: "T-DIEZ", phone: "520000000001" }), "manual");
+  assert.ok(!again.ok && again.errors[0].code === "coupon_invalid");
+
+  // Al vencer sin pagar, se devuelve el uso y la persona puede volver a usarlo.
+  await repo.transitionOrder(a.ok ? a.order.id : "", "expired", "cron");
+  assert.equal(await uses("T-DIEZ"), 0);
+  const retry = await repo.createOrder(input("cp-a3", 1, "t-free", { couponCode: "T-DIEZ", phone: "520000000001" }), "manual");
+  assert.ok(retry.ok);
+
+  // Tope de 3 usos con 5 personas a la vez: exactamente 2 más entran (ya va 1).
+  const results = await Promise.all(
+    [2, 3, 4, 5, 6].map((n) =>
+      repo.createOrder(input(`cp-race-${n}`, 1, "t-free", { couponCode: "T-DIEZ", phone: `52000000000${n}` }), "manual"),
+    ),
+  );
+  assert.equal(results.filter((r) => r.ok).length, 2);
+  assert.ok(results.filter((r) => !r.ok).every((r) => !r.ok && r.errors[0].code === "coupon_invalid"));
+  assert.equal(await uses("T-DIEZ"), 3);
+
+  // Pago tardío de un pedido vencido vuelve a contar el uso (aunque pase del tope: ya se cobró).
+  await repo.transitionOrder(retry.ok ? retry.order.id : "", "expired", "cron");
+  assert.equal(await uses("T-DIEZ"), 2);
+  await repo.transitionOrder(retry.ok ? retry.order.id : "", "paid", "admin");
+  assert.equal(await uses("T-DIEZ"), 3);
+
+  // Envío gratis por cupón; varios usos por persona permitidos.
+  const s1 = await repo.createOrder(input("cp-s1", 1, "t-free", { couponCode: "T-ENVIO" }), "manual");
+  const s2 = await repo.createOrder(input("cp-s2", 1, "t-free", { couponCode: "T-ENVIO" }), "manual");
+  assert.ok(s1.ok && s2.ok && s1.order.shipping_cents === 0 && s1.order.total_cents === 6500);
+
+  // Cotización sin teléfono: no revisa "ya lo usaste" pero sí el tope.
+  const q = await repo.quote([{ productId: "t-free", quantity: 1 }], "t-zone", "T-DIEZ");
+  assert.ok(q.ok && q.couponError?.reason === "exhausted");
+  const nf = await repo.quote([{ productId: "t-free", quantity: 1 }], "t-zone", "T-NOEXISTE");
+  assert.ok(nf.ok && nf.couponError?.reason === "not_found");
+});
+
+test("panel: cupones (alta, duplicado, pausa con bitácora) y zona de recogida", { skip }, async () => {
+  const admin = await import("../lib/catalog/admin.ts");
+  await sql`update orders set coupon_code = null where coupon_code = 'T-PANEL'`;
+  await sql`delete from coupons where code = 'T-PANEL'`;
+  await sql`delete from delivery_zones where id = 't-new-pickup'`;
+  const base = {
+    code: "T-PANEL",
+    description: null,
+    kind: "fixed" as const,
+    value: 5000,
+    minSubtotalCents: 30000,
+    maxUses: 10,
+    oncePerCustomer: true,
+    startsAt: null,
+    endsAt: null,
+    active: true,
+  };
+  const c = await admin.createCoupon(base);
+  assert.ok(c && c.uses === 0 && c.paid_orders === 0);
+  assert.equal(await admin.createCoupon(base), null);
+  const paused = await admin.updateCoupon("T-PANEL", { active: false }, "Fin de la promo");
+  assert.equal(paused?.active, false);
+  assert.equal(await admin.updateCoupon("T-NADA", { active: false }), null);
+  const log = await sql<{ changes: Record<string, unknown>; note: string }[]>`
+    select changes, note from admin_audit where entity = 'coupon' and entity_id = 'T-PANEL' order by id desc limit 1`;
+  assert.deepEqual(log[0].changes.active, { from: true, to: false });
+  assert.equal(log[0].note, "Fin de la promo");
+  // Pausado: no aplica en la cotización.
+  const q = await repo.quote([{ productId: "t-free", quantity: 5 }], "t-zone", "T-PANEL");
+  assert.ok(q.ok && q.couponError?.reason === "inactive");
+
+  const z = await admin.createZone({ id: "t-new-pickup", name: "Punto nuevo", kind: "pickup", shippingCents: 9999 });
+  assert.ok(z && z.kind === "pickup" && z.shipping_cents === 0 && z.active === false);
+  const upd = await admin.updateZone("t-new-pickup", { details: "Av. 16 de Septiembre · 12 a 20 h", active: true });
+  assert.equal(upd?.details, "Av. 16 de Septiembre · 12 a 20 h");
+  const free = await admin.updateZone("t-zone", { freeShippingFromCents: 60000 });
+  assert.equal(free?.free_shipping_from_cents, 60000);
+  const q2 = await repo.quote([{ productId: "t-six", quantity: 2 }], "t-zone", null);
+  assert.ok(q2.ok && q2.shippingCents === 0);
+  await admin.updateZone("t-zone", { freeShippingFromCents: null });
+  await sql`delete from delivery_zones where id = 't-new-pickup'`;
 });

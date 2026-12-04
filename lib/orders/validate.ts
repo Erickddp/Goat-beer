@@ -3,10 +3,10 @@
  * Lo que manda el navegador es solo una petición: aquí se limpia y se acota; precios y stock
  * se resuelven después en servidor.
  */
+import { normalizeCouponCode } from "./pricing.ts";
 import type {
   CartLine,
   CheckoutCustomer,
-  CheckoutDelivery,
   CheckoutFieldErrors,
   CheckoutRequest,
 } from "../cart/types.ts";
@@ -30,8 +30,17 @@ export interface ValidOrderInput {
   lines: CartLine[];
   locale: "es" | "en";
   customer: Required<Pick<CheckoutCustomer, "name" | "phone">> & { email: string | null };
-  delivery: Required<Omit<CheckoutDelivery, "references">> & { references: string | null };
+  delivery: {
+    method: "delivery" | "pickup";
+    zoneId: string;
+    /** Vacíos al recoger. */
+    street: string;
+    neighborhood: string;
+    postalCode: string;
+    references: string | null;
+  };
   notes: string | null;
+  couponCode: string | null;
   idempotencyKey: string | null;
 }
 
@@ -109,15 +118,27 @@ export function parseCheckoutBody(body: unknown): ParseResult {
     if (!email || !EMAIL_RE.test(email)) errors["customer.email"] = "Revisa tu correo.";
   }
 
+  const method = d.method === "pickup" ? "pickup" : "delivery";
   const zoneId = cleanText(d.zoneId, 40);
   if (!zoneId) errors["delivery.zoneId"] = "Elige tu zona de entrega.";
-  const street = cleanText(d.street, LIMITS.street);
-  if (!street || street.length < 4) errors["delivery.street"] = "Escribe calle y número.";
-  const neighborhood = cleanText(d.neighborhood, LIMITS.neighborhood);
-  if (!neighborhood) errors["delivery.neighborhood"] = "Escribe tu colonia.";
-  const postalCode = typeof d.postalCode === "string" ? d.postalCode.replace(/\D/g, "") : "";
-  if (!/^\d{5}$/.test(postalCode)) errors["delivery.postalCode"] = "El código postal lleva 5 dígitos.";
+  let street: string | null = "";
+  let neighborhood: string | null = "";
+  let postalCode = "";
+  if (method === "delivery") {
+    street = cleanText(d.street, LIMITS.street);
+    if (!street || street.length < 4) errors["delivery.street"] = "Escribe calle y número.";
+    neighborhood = cleanText(d.neighborhood, LIMITS.neighborhood);
+    if (!neighborhood) errors["delivery.neighborhood"] = "Escribe tu colonia.";
+    postalCode = typeof d.postalCode === "string" ? d.postalCode.replace(/\D/g, "") : "";
+    if (!/^\d{5}$/.test(postalCode)) errors["delivery.postalCode"] = "El código postal lleva 5 dígitos.";
+  }
   const references = cleanText(d.references, LIMITS.references);
+
+  let couponCode: string | null = null;
+  if (typeof b.couponCode === "string" && b.couponCode.trim() !== "") {
+    couponCode = normalizeCouponCode(b.couponCode);
+    if (!couponCode) errors.couponCode = "Ese código no parece válido.";
+  }
 
   if (b.ageConfirmed !== true) errors.ageConfirmed = "Confirma que eres mayor de 18 años.";
   if (b.termsAccepted !== true) errors.termsAccepted = "Acepta los términos y el aviso de privacidad.";
@@ -133,8 +154,9 @@ export function parseCheckoutBody(body: unknown): ParseResult {
       lines,
       locale,
       customer: { name: name!, phone: phone!, email },
-      delivery: { zoneId: zoneId!, street: street!, neighborhood: neighborhood!, postalCode, references },
+      delivery: { method, zoneId: zoneId!, street: street!, neighborhood: neighborhood!, postalCode, references },
       notes: cleanText(b.notes, LIMITS.notes),
+      couponCode,
       idempotencyKey: idem && /^[\w-]{8,}$/.test(idem) ? idem : null,
     },
   };

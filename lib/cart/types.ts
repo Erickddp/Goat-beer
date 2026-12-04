@@ -13,11 +13,14 @@ export interface CheckoutCustomer {
 }
 
 export interface CheckoutDelivery {
-  /** id de `delivery_zones` (p. ej. "cd-juarez"). */
+  /** `delivery` (a domicilio, por defecto) o `pickup` (recoger). Debe coincidir con el tipo de la zona. */
+  method?: "delivery" | "pickup";
+  /** id de `delivery_zones` (p. ej. "cd-juarez" o "recoger-cerveceria"). */
   zoneId: string;
-  street: string;
-  neighborhood: string;
-  postalCode: string;
+  /** Obligatorios a domicilio; se ignoran al recoger. */
+  street?: string;
+  neighborhood?: string;
+  postalCode?: string;
   references?: string;
 }
 
@@ -31,6 +34,8 @@ export interface CheckoutRequest {
   customer?: CheckoutCustomer;
   delivery?: CheckoutDelivery;
   notes?: string;
+  /** Código de descuento. Si no vale, el servidor responde error con `fieldErrors.couponCode`. */
+  couponCode?: string;
   /** Casilla explícita "soy mayor de 18" (además del age gate). */
   ageConfirmed?: boolean;
   /** Casilla de términos y aviso de privacidad. */
@@ -55,6 +60,7 @@ export type CheckoutField =
   | "delivery.postalCode"
   | "delivery.references"
   | "notes"
+  | "couponCode"
   | "ageConfirmed"
   | "termsAccepted";
 

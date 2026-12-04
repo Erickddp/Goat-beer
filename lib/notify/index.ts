@@ -33,7 +33,9 @@ export interface OrderNotification {
     paymentProvider: string | null;
     paymentId: string | null;
     needsReview: boolean;
-    totals: { subtotal: number; shipping: number; total: number; currency: string };
+    fulfillment: "delivery" | "pickup";
+    couponCode: string | null;
+    totals: { subtotal: number; discount: number; shipping: number; total: number; currency: string };
     customer: { name: string; phone: string; email: string | null; whatsappUrl: string };
     /** Mensaje listo para mandarle al comprador (p. ej. desde un nodo de WhatsApp en n8n). */
     customerMessage: string;
@@ -61,8 +63,11 @@ export function buildPayload(event: OrderEvent, o: OrderWithItems): OrderNotific
       paymentProvider: o.payment_provider,
       paymentId: o.payment_id,
       needsReview: o.needs_review,
+      fulfillment: o.fulfillment,
+      couponCode: o.coupon_code,
       totals: {
         subtotal: o.subtotal_cents / 100,
+        discount: o.discount_cents / 100,
         shipping: o.shipping_cents / 100,
         total: o.total_cents / 100,
         currency: o.currency,
@@ -98,6 +103,9 @@ export function toMessageOrder(o: OrderWithItems): MessageOrder {
     email: o.customer_email,
     totalCents: o.total_cents,
     shippingCents: o.shipping_cents,
+    discountCents: o.discount_cents,
+    couponCode: o.coupon_code,
+    fulfillment: o.fulfillment,
     items: o.items.map((i) => ({ name: i.product_name, quantity: i.quantity, unitPriceCents: i.unit_price_cents })),
     address: o.address,
     notes: o.notes,
@@ -138,7 +146,8 @@ function itemsHtml(o: OrderWithItems) {
     .map((i) => `<tr><td>${i.quantity} × ${esc(i.product_name)}</td><td align="right">${mxn(i.unit_price_cents * i.quantity)}</td></tr>`)
     .join("");
   return `<table cellpadding="4" style="border-collapse:collapse;width:100%;max-width:480px">${rows}
-    <tr><td>Envío</td><td align="right">${mxn(o.shipping_cents)}</td></tr>
+    ${o.discount_cents > 0 ? `<tr><td>Descuento${o.coupon_code ? ` (${esc(o.coupon_code)})` : ""}</td><td align="right">−${mxn(o.discount_cents)}</td></tr>` : ""}
+    <tr><td>${o.fulfillment === "pickup" ? "Recoges en cervecería" : "Envío"}</td><td align="right">${o.shipping_cents === 0 ? "Gratis" : mxn(o.shipping_cents)}</td></tr>
     <tr><td><b>Total</b></td><td align="right"><b>${mxn(o.total_cents)}</b></td></tr></table>`;
 }
 
@@ -168,7 +177,7 @@ async function sendEmails(event: OrderEvent, o: OrderWithItems): Promise<boolean
       `<h2>${title}</h2>
        ${o.needs_review ? "<p><b>⚠️ Revisar: ver historial del pedido.</b></p>" : ""}
        <p><b>${esc(o.customer_name)}</b> · <a href="https://wa.me/${o.customer_phone}">+${o.customer_phone}</a>${o.customer_email ? ` · ${esc(o.customer_email)}` : ""}</p>
-       <p>${esc(a.street)}, ${esc(a.neighborhood)}, CP ${esc(a.postalCode)}${a.references ? `<br>Ref.: ${esc(a.references)}` : ""}</p>
+       <p>${o.fulfillment === "pickup" ? `Recoge en ${esc(a.neighborhood)}` : `${esc(a.street)}, ${esc(a.neighborhood)}, CP ${esc(a.postalCode)}`}${a.references ? `<br>Ref.: ${esc(a.references)}` : ""}</p>
        ${o.notes ? `<p>Notas: ${esc(o.notes)}</p>` : ""}
        ${itemsHtml(o)}
        <p>Pago: ${esc(o.payment_provider ?? "")} ${o.payment_id ? esc(o.payment_id) : ""} · Estado: ${STATUS_LABEL_ES[o.status]}</p>

@@ -4,8 +4,8 @@ import { useCallback, useEffect, useId, useState } from "react";
 import { pesosToCents } from "@/lib/catalog/admin-validate";
 
 /**
- * Pestaña "Tienda" del panel: precios, disponibilidad, existencias y zonas de entrega.
- * Habla con /api/admin/catalog, /api/admin/products/[id] y /api/admin/zones/[id].
+ * Pestaña "Tienda" del panel: precios, disponibilidad, existencias, zonas de entrega / recogida y cupones.
+ * Habla con /api/admin/catalog, /api/admin/products/[id], /api/admin/zones[/id] y /api/admin/coupons[/code].
  */
 
 type ProductStatus = "available" | "coming-soon" | "hidden";
@@ -24,9 +24,36 @@ interface Product {
 interface Zone {
   id: string;
   name: string;
+  kind: "delivery" | "pickup";
   shipping_cents: number | null;
   min_order_cents: number | null;
+  free_shipping_from_cents: number | null;
+  details: string | null;
   active: boolean;
+}
+
+type CouponKind = "percent" | "fixed" | "free_shipping";
+
+interface Coupon {
+  code: string;
+  description: string | null;
+  kind: CouponKind;
+  value: number;
+  min_subtotal_cents: number;
+  max_uses: number | null;
+  uses: number;
+  once_per_customer: boolean;
+  ends_at: string | null;
+  active: boolean;
+  paid_orders: number;
+  discount_given_cents: number;
+}
+
+interface CatalogData {
+  products: Product[];
+  zones: Zone[];
+  coupons: Coupon[];
+  audit: AuditRow[];
 }
 
 interface AuditRow {
@@ -49,6 +76,11 @@ const FIELD_LABEL: Record<string, string> = {
   stock: "existencias",
   shipping_cents: "envío",
   min_order_cents: "mínimo",
+  free_shipping_from_cents: "envío gratis desde",
+  details: "detalles",
+  max_uses: "usos máximos",
+  ends_at: "vence",
+  description: "descripción",
   active: "activa",
   name: "nombre",
   sort_order: "orden",
@@ -73,6 +105,7 @@ function describe(field: string, v: unknown): string {
   if (field.endsWith("_cents") && typeof v === "number") return money(v);
   if (field === "status" && typeof v === "string") return STATUS_LABEL[v as ProductStatus] ?? v;
   if (typeof v === "boolean") return v ? "sí" : "no";
+  if (field === "free_shipping_from_cents" && v === null) return "nunca";
   if (typeof v === "object") return "—";
   return String(v);
 }
@@ -80,12 +113,12 @@ function describe(field: string, v: unknown): string {
 type Api = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 export default function CatalogPanel({ api }: { api: Api }) {
-  const [data, setData] = useState<{ products: Product[]; zones: Zone[]; audit: AuditRow[] } | null>(null);
+  const [data, setData] = useState<CatalogData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(
     () =>
-      api<{ products: Product[]; zones: Zone[]; audit: AuditRow[] }>("/api/admin/catalog").then(
+      api<CatalogData>("/api/admin/catalog").then(
         (d) => {
           setData(d);
           setError(null);
@@ -97,7 +130,7 @@ export default function CatalogPanel({ api }: { api: Api }) {
 
   useEffect(() => {
     let alive = true;
-    api<{ products: Product[]; zones: Zone[]; audit: AuditRow[] }>("/api/admin/catalog").then(
+    api<CatalogData>("/api/admin/catalog").then(
       (d) => alive && setData(d),
       (e: Error) => alive && setError(e.message),
     );
@@ -133,16 +166,34 @@ export default function CatalogPanel({ api }: { api: Api }) {
         <h2 id="cat-zones" className="font-display text-2xl font-light">
           Zonas de entrega
         </h2>
-        <p className="mt-1 text-sm text-foam-muted">Una zona sin costo de envío no acepta pedidos.</p>
+        <p className="mt-1 text-sm text-foam-muted">
+          Una zona a domicilio sin costo de envío no acepta pedidos. Los puntos de recogida no cobran envío.
+        </p>
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           {data.zones.map((z) => (
             <ZoneEditor
-              key={`${z.id}-${z.shipping_cents}-${z.min_order_cents}-${z.active}`}
+              key={`${z.id}-${z.shipping_cents}-${z.min_order_cents}-${z.free_shipping_from_cents}-${z.details}-${z.active}`}
               zone={z}
               api={api}
               onSaved={reload}
             />
           ))}
+          <NewZone api={api} onSaved={reload} />
+        </div>
+      </section>
+
+      <section aria-labelledby="cat-coupons">
+        <h2 id="cat-coupons" className="font-display text-2xl font-light">
+          Cupones
+        </h2>
+        <p className="mt-1 text-sm text-foam-muted">
+          El descuento se valida en el servidor al cobrar. Un uso se devuelve si el pedido vence sin pagarse.
+        </p>
+        <div className="mt-5 grid gap-4 md:grid-cols-2">
+          {data.coupons.map((c) => (
+            <CouponCard key={`${c.code}-${c.active}-${c.uses}`} coupon={c} api={api} onSaved={reload} />
+          ))}
+          <NewCoupon api={api} onSaved={reload} />
         </div>
       </section>
 
@@ -162,7 +213,11 @@ export default function CatalogPanel({ api }: { api: Api }) {
                 <span className="text-foam-faint"> · {when(a.created_at)}</span>
                 <p className="text-foam-muted">
                   {Object.entries(a.changes)
-                    .map(([k, c]) => `${FIELD_LABEL[k] ?? k}: ${describe(k, c.from)} → ${describe(k, c.to)}`)
+                    .map(([k, c]) =>
+                      k === "created"
+                        ? "alta"
+                        : `${FIELD_LABEL[k] ?? k}: ${describe(k, c.from)} → ${describe(k, c.to)}`,
+                    )
                     .join(" · ")}
                   {a.note && ` — ${a.note}`}
                 </p>
@@ -303,16 +358,26 @@ function ProductEditor({ product: p, api, onSaved }: { product: Product; api: Ap
 }
 
 function ZoneEditor({ zone: z, api, onSaved }: { zone: Zone; api: Api; onSaved: () => void }) {
+  const pickup = z.kind === "pickup";
   const [shipping, setShipping] = useState(centsToPesos(z.shipping_cents));
   const [min, setMin] = useState(centsToPesos(z.min_order_cents));
+  const [free, setFree] = useState(centsToPesos(z.free_shipping_from_cents));
+  const [details, setDetails] = useState(z.details ?? "");
   const [active, setActive] = useState(z.active);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const shippingCents = pesosToCents(shipping);
   const minCents = pesosToCents(min);
-  const dirty = shippingCents !== z.shipping_cents || minCents !== z.min_order_cents || active !== z.active;
-  const invalid = shippingCents === undefined || minCents === undefined;
+  const freeCents = pesosToCents(free);
+  const detailsValue = details.trim() || null;
+  const dirty =
+    (!pickup && shippingCents !== z.shipping_cents) ||
+    minCents !== z.min_order_cents ||
+    (!pickup && freeCents !== z.free_shipping_from_cents) ||
+    detailsValue !== z.details ||
+    active !== z.active;
+  const invalid = shippingCents === undefined || minCents === undefined || freeCents === undefined;
 
   const save = async () => {
     setBusy(true);
@@ -320,7 +385,12 @@ function ZoneEditor({ zone: z, api, onSaved }: { zone: Zone; api: Api; onSaved: 
     try {
       await api(`/api/admin/zones/${z.id}`, {
         method: "PATCH",
-        body: JSON.stringify({ shippingCents, minOrderCents: minCents, active }),
+        body: JSON.stringify({
+          ...(!pickup && { shippingCents, freeShippingFromCents: freeCents }),
+          minOrderCents: minCents,
+          details: detailsValue,
+          active,
+        }),
       });
       setMsg({ ok: true, text: "Guardado." });
       onSaved();
@@ -333,7 +403,10 @@ function ZoneEditor({ zone: z, api, onSaved }: { zone: Zone; api: Api; onSaved: 
   return (
     <article className="rounded-md border border-foam/10 bg-stout/60 p-4">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="font-display text-lg">{z.name}</h3>
+        <h3 className="font-display text-lg">
+          {pickup ? "🏪 " : "🛵 "}
+          {z.name}
+        </h3>
         <label className="flex cursor-pointer items-center gap-2 text-sm text-foam-muted">
           <input
             type="checkbox"
@@ -344,18 +417,21 @@ function ZoneEditor({ zone: z, api, onSaved }: { zone: Zone; api: Api; onSaved: 
           Activa
         </label>
       </div>
+      <p className="text-xs text-foam-faint">{pickup ? "Recoger en punto" : "A domicilio"}</p>
       <div className="mt-4 grid grid-cols-2 gap-3">
-        <label className="text-sm text-foam-muted">
-          Envío (MXN)
-          <input
-            className={input}
-            inputMode="decimal"
-            placeholder="Por confirmar"
-            value={shipping}
-            onChange={(e) => setShipping(e.target.value)}
-            aria-invalid={shippingCents === undefined}
-          />
-        </label>
+        {!pickup && (
+          <label className="text-sm text-foam-muted">
+            Envío (MXN)
+            <input
+              className={input}
+              inputMode="decimal"
+              placeholder="Por confirmar"
+              value={shipping}
+              onChange={(e) => setShipping(e.target.value)}
+              aria-invalid={shippingCents === undefined}
+            />
+          </label>
+        )}
         <label className="text-sm text-foam-muted">
           Pedido mínimo
           <input
@@ -367,8 +443,32 @@ function ZoneEditor({ zone: z, api, onSaved }: { zone: Zone; api: Api; onSaved: 
             aria-invalid={minCents === undefined}
           />
         </label>
+        {!pickup && (
+          <label className="text-sm text-foam-muted">
+            Envío gratis desde
+            <input
+              className={input}
+              inputMode="decimal"
+              placeholder="Nunca"
+              value={free}
+              onChange={(e) => setFree(e.target.value)}
+              aria-invalid={freeCents === undefined}
+            />
+          </label>
+        )}
+        <label className="col-span-2 text-sm text-foam-muted">
+          {pickup ? "Dirección y horario" : "Detalles para el cliente"}
+          <textarea
+            className={input}
+            rows={2}
+            maxLength={400}
+            placeholder={pickup ? "Av. … #123, Centro · Lun–Sáb 12 a 20 h" : "Entregamos de 2 a 9 pm"}
+            value={details}
+            onChange={(e) => setDetails(e.target.value)}
+          />
+        </label>
       </div>
-      <p className="mt-2 text-xs text-foam-faint">Envío en 0 = envío gratis.</p>
+      {!pickup && <p className="mt-2 text-xs text-foam-faint">Envío en 0 = siempre gratis.</p>}
       {msg && (
         <p
           role={msg.ok ? "status" : "alert"}
@@ -377,13 +477,333 @@ function ZoneEditor({ zone: z, api, onSaved }: { zone: Zone; api: Api; onSaved: 
           {msg.text}
         </p>
       )}
+      <button type="button" onClick={save} disabled={!dirty || invalid || busy} className={saveBtn}>
+        {busy ? "Guardando…" : "Guardar"}
+      </button>
+    </article>
+  );
+}
+
+const saveBtn =
+  "mt-4 min-h-11 w-full cursor-pointer rounded-md bg-gold px-4 text-sm font-semibold text-ink transition-colors hover:bg-gold-soft disabled:cursor-not-allowed disabled:opacity-40";
+
+const slug = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 40);
+
+/** Alta de zona o punto de recogida. Nace inactiva para revisarla antes de abrirla. */
+function NewZone({ api, onSaved }: { api: Api; onSaved: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [kind, setKind] = useState<Zone["kind"]>("pickup");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  if (!open) {
+    return (
       <button
         type="button"
-        onClick={save}
-        disabled={!dirty || invalid || busy}
-        className="mt-4 min-h-11 w-full cursor-pointer rounded-md bg-gold px-4 text-sm font-semibold text-ink transition-colors hover:bg-gold-soft disabled:cursor-not-allowed disabled:opacity-40"
+        onClick={() => setOpen(true)}
+        className="min-h-24 cursor-pointer rounded-md border border-dashed border-gold/30 p-4 text-sm text-gold hover:border-gold"
       >
-        {busy ? "Guardando…" : "Guardar"}
+        + Agregar zona o punto de recogida
+      </button>
+    );
+  }
+
+  const create = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await api("/api/admin/zones", {
+        method: "POST",
+        body: JSON.stringify({ id: slug(name), name: name.trim(), kind }),
+      });
+      setOpen(false);
+      setName("");
+      onSaved();
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+    setBusy(false);
+  };
+
+  return (
+    <article className="rounded-md border border-gold/30 bg-stout/60 p-4">
+      <h3 className="font-display text-lg">Nueva zona</h3>
+      <label className="mt-3 block text-sm text-foam-muted">
+        Nombre
+        <input
+          className={input}
+          value={name}
+          maxLength={60}
+          placeholder="Cervecería (Centro)"
+          onChange={(e) => setName(e.target.value)}
+        />
+      </label>
+      <fieldset className="mt-3 flex gap-4 text-sm text-foam-muted">
+        <legend className="sr-only">Tipo</legend>
+        {(["pickup", "delivery"] as const).map((k) => (
+          <label key={k} className="flex cursor-pointer items-center gap-2">
+            <input
+              type="radio"
+              name="new-zone-kind"
+              checked={kind === k}
+              onChange={() => setKind(k)}
+              className="accent-[#d4a537]"
+            />
+            {k === "pickup" ? "Recoger" : "A domicilio"}
+          </label>
+        ))}
+      </fieldset>
+      <p className="mt-2 text-xs text-foam-faint">Se crea apagada; complétala y actívala cuando esté lista.</p>
+      {msg && (
+        <p role="alert" className="mt-3 text-sm text-ruby-bright">
+          {msg}
+        </p>
+      )}
+      <button type="button" onClick={create} disabled={busy || slug(name).length < 2} className={saveBtn}>
+        {busy ? "Creando…" : "Crear"}
+      </button>
+    </article>
+  );
+}
+
+const couponSummary = (c: Pick<Coupon, "kind" | "value" | "min_subtotal_cents">) =>
+  `${c.kind === "percent" ? `${c.value}% de descuento` : c.kind === "fixed" ? `${money(c.value)} de descuento` : "Envío gratis"}${
+    c.min_subtotal_cents > 0 ? ` en compras desde ${money(c.min_subtotal_cents)}` : ""
+  }`;
+
+function CouponCard({ coupon: c, api, onSaved }: { coupon: Coupon; api: Api; onSaved: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const expired = c.ends_at !== null && new Date(c.ends_at) < new Date();
+  const exhausted = c.max_uses !== null && c.uses >= c.max_uses;
+
+  const toggle = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await api(`/api/admin/coupons/${encodeURIComponent(c.code)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ active: !c.active }),
+      });
+      onSaved();
+    } catch (e) {
+      setMsg((e as Error).message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <article
+      className={`rounded-md border p-4 ${c.active ? "border-gold/30 bg-stout/60" : "border-foam/10 bg-stout/30"}`}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="font-mono text-lg tracking-wider text-gold">{c.code}</h3>
+        <span className="text-xs text-foam-faint">
+          {!c.active ? "Pausado" : expired ? "Vencido" : exhausted ? "Agotado" : "Activo"}
+        </span>
+      </div>
+      <p className="mt-1 text-sm text-foam">{couponSummary(c)}</p>
+      {c.description && <p className="text-sm text-foam-muted">{c.description}</p>}
+      <dl className="mt-3 grid grid-cols-3 gap-2 text-xs text-foam-muted">
+        <div>
+          <dt className="text-foam-faint">Usos</dt>
+          <dd className="tabular-nums text-foam">
+            {c.uses}
+            {c.max_uses !== null && ` / ${c.max_uses}`}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-foam-faint">Pagados</dt>
+          <dd className="tabular-nums text-foam">{c.paid_orders}</dd>
+        </div>
+        <div>
+          <dt className="text-foam-faint">Descontado</dt>
+          <dd className="tabular-nums text-foam">{money(c.discount_given_cents)}</dd>
+        </div>
+      </dl>
+      <p className="mt-2 text-xs text-foam-faint">
+        {c.once_per_customer ? "Una vez por cliente" : "Sin límite por cliente"}
+        {c.ends_at && ` · vence ${when(c.ends_at)}`}
+      </p>
+      {msg && (
+        <p role="alert" className="mt-3 text-sm text-ruby-bright">
+          {msg}
+        </p>
+      )}
+      <button
+        type="button"
+        onClick={toggle}
+        disabled={busy}
+        className="mt-4 min-h-11 w-full cursor-pointer rounded-md border border-gold/40 px-4 text-sm text-gold transition-colors hover:border-gold hover:bg-gold/10 disabled:opacity-40"
+      >
+        {busy ? "Guardando…" : c.active ? "Pausar" : "Reactivar"}
+      </button>
+    </article>
+  );
+}
+
+function NewCoupon({ api, onSaved }: { api: Api; onSaved: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [code, setCode] = useState("");
+  const [kind, setKind] = useState<CouponKind>("percent");
+  const [value, setValue] = useState("10");
+  const [min, setMin] = useState("");
+  const [maxUses, setMaxUses] = useState("");
+  const [ends, setEnds] = useState("");
+  const [once, setOnce] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="min-h-24 cursor-pointer rounded-md border border-dashed border-gold/30 p-4 text-sm text-gold hover:border-gold"
+      >
+        + Nuevo cupón
+      </button>
+    );
+  }
+
+  const minCents = pesosToCents(min);
+  const valueNum =
+    kind === "percent"
+      ? /^\d{1,3}$/.test(value)
+        ? Number(value)
+        : undefined
+      : kind === "fixed"
+        ? pesosToCents(value)
+        : 0;
+  const usesNum = maxUses.trim() === "" ? null : /^\d+$/.test(maxUses.trim()) ? Number(maxUses.trim()) : undefined;
+  const invalid =
+    minCents === undefined ||
+    valueNum === undefined ||
+    valueNum === null ||
+    usesNum === undefined ||
+    code.trim().length < 3;
+
+  const create = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await api("/api/admin/coupons", {
+        method: "POST",
+        body: JSON.stringify({
+          code,
+          kind,
+          value: valueNum,
+          minSubtotalCents: minCents ?? 0,
+          maxUses: usesNum,
+          oncePerCustomer: once,
+          // Fin del día en Ciudad Juárez (UTC−6/−7): se guarda como fin del día local del navegador.
+          endsAt: ends ? new Date(`${ends}T23:59:59`).toISOString() : null,
+        }),
+      });
+      setOpen(false);
+      setCode("");
+      onSaved();
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+    setBusy(false);
+  };
+
+  return (
+    <article className="rounded-md border border-gold/30 bg-stout/60 p-4">
+      <h3 className="font-display text-lg">Nuevo cupón</h3>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <label className="col-span-2 text-sm text-foam-muted">
+          Código
+          <input
+            className={`${input} font-mono uppercase tracking-wider`}
+            value={code}
+            maxLength={30}
+            placeholder="CABRA10"
+            onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))}
+          />
+        </label>
+        <label className="text-sm text-foam-muted">
+          Tipo
+          <select
+            className={input}
+            value={kind}
+            onChange={(e) => {
+              const k = e.target.value as CouponKind;
+              setKind(k);
+              setValue(k === "percent" ? "10" : k === "fixed" ? "50" : "");
+            }}
+          >
+            <option value="percent">Porcentaje</option>
+            <option value="fixed">Monto fijo</option>
+            <option value="free_shipping">Envío gratis</option>
+          </select>
+        </label>
+        {kind !== "free_shipping" ? (
+          <label className="text-sm text-foam-muted">
+            {kind === "percent" ? "Porcentaje" : "Monto (MXN)"}
+            <input
+              className={input}
+              inputMode="decimal"
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              aria-invalid={valueNum === undefined || valueNum === null}
+            />
+          </label>
+        ) : (
+          <span />
+        )}
+        <label className="text-sm text-foam-muted">
+          Compra mínima
+          <input
+            className={input}
+            inputMode="decimal"
+            placeholder="Sin mínimo"
+            value={min}
+            onChange={(e) => setMin(e.target.value)}
+            aria-invalid={minCents === undefined}
+          />
+        </label>
+        <label className="text-sm text-foam-muted">
+          Usos máximos
+          <input
+            className={input}
+            inputMode="numeric"
+            placeholder="Sin límite"
+            value={maxUses}
+            onChange={(e) => setMaxUses(e.target.value)}
+            aria-invalid={usesNum === undefined}
+          />
+        </label>
+        <label className="text-sm text-foam-muted">
+          Vence (opcional)
+          <input className={input} type="date" value={ends} onChange={(e) => setEnds(e.target.value)} />
+        </label>
+        <label className="flex cursor-pointer items-end gap-2 pb-2 text-sm text-foam-muted">
+          <input
+            type="checkbox"
+            checked={once}
+            onChange={(e) => setOnce(e.target.checked)}
+            className="size-5 accent-[#d4a537]"
+          />
+          Una vez por cliente
+        </label>
+      </div>
+      {msg && (
+        <p role="alert" className="mt-3 text-sm text-ruby-bright">
+          {msg}
+        </p>
+      )}
+      <button type="button" onClick={create} disabled={busy || invalid} className={saveBtn}>
+        {busy ? "Creando…" : "Crear cupón"}
       </button>
     </article>
   );

@@ -13,6 +13,9 @@ const o: MessageOrder = {
   email: null,
   totalCents: 75000,
   shippingCents: 5000,
+  discountCents: 0,
+  couponCode: null,
+  fulfillment: "delivery",
   items: [{ name: "Six pack", quantity: 2, unitPriceCents: 35000 }],
   address: { street: "Av. Juárez 1", neighborhood: "Centro", postalCode: "32000", references: "Portón negro" },
   notes: null,
@@ -76,4 +79,22 @@ test("resumen diario: ventas, atorados escapados y revisión", () => {
   assert.match(t, /#ABC123 · Luis &lt;x&gt; · hace 15 h/);
   assert.match(t, /Por revisar: <b>1<\/b>/);
   assert.match(t, /x\.mx\/admin/);
+});
+
+test("recoger y cupón: sin dirección, con descuento y acciones de recogida", () => {
+  const p: MessageOrder = {
+    ...o,
+    fulfillment: "pickup",
+    shippingCents: 0,
+    discountCents: 7000,
+    couponCode: "CABRA10",
+    address: { street: "", neighborhood: "Cervecería (Centro)", postalCode: "", references: null },
+  };
+  const t = businessTelegramText(p, "Pedido PAGADO");
+  assert.match(t, /Recoge en Cervecería/);
+  assert.doesNotMatch(t, /CP /);
+  assert.match(t, /Descuento \(CABRA10\) — −\$70\.00/);
+  assert.deepEqual(businessActions("preparing", "mercadopago", "pickup").map((a) => a.label), ["📦 Listo para recoger"]);
+  assert.match(customerText({ ...p, status: "shipped" }, "order.status_changed"), /listo para recoger/);
+  assert.match(customerText(p, "order.paid"), /cuando esté listo para recoger/);
 });

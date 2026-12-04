@@ -18,10 +18,19 @@ export interface ProductPatch {
   note?: string | null;
 }
 
+export const ZONE_KINDS = ["delivery", "pickup"] as const;
+export type ZoneKind = (typeof ZONE_KINDS)[number];
+
 export interface ZonePatch {
   name?: string;
+  /** `pickup`: punto para recoger (sin envío ni dirección). Solo al crear. */
+  kind?: ZoneKind;
   shippingCents?: number | null;
   minOrderCents?: number | null;
+  /** Envío gratis desde este subtotal. null = nunca. */
+  freeShippingFromCents?: number | null;
+  /** Dirección y horario del punto de recogida, o tiempos de entrega. */
+  details?: string | null;
   active?: boolean;
   sortOrder?: number;
 }
@@ -71,7 +80,16 @@ export function parseZonePatch(body: unknown, creating = false): Parsed<ZonePatc
     if (name.length < 2) return { ok: false, error: "Escribe el nombre de la zona." };
     out.name = name;
   }
-  for (const key of ["shippingCents", "minOrderCents"] as const) {
+  if (creating && has(b, "kind")) {
+    if (!ZONE_KINDS.includes(b.kind as ZoneKind)) return { ok: false, error: "Tipo de zona inválido." };
+    out.kind = b.kind as ZoneKind;
+  }
+  if (has(b, "details")) {
+    if (b.details !== null && typeof b.details !== "string") return { ok: false, error: "Detalles inválidos." };
+    const d = typeof b.details === "string" ? b.details.trim().slice(0, 400) : "";
+    out.details = d || null;
+  }
+  for (const key of ["shippingCents", "minOrderCents", "freeShippingFromCents"] as const) {
     if (has(b, key)) {
       if (b[key] !== null && !isCents(b[key], MAX_PRICE_CENTS)) return { ok: false, error: "Monto inválido." };
       out[key] = b[key] as number | null;
@@ -95,4 +113,113 @@ export function pesosToCents(input: string): number | null | undefined {
   if (s === "") return null;
   if (!/^\d+(\.\d{1,2})?$/.test(s)) return undefined;
   return Math.round(Number(s) * 100);
+}
+
+// ------------------------------------------------------------- cupones
+
+export const COUPON_KINDS = ["percent", "fixed", "free_shipping"] as const;
+export type CouponKind = (typeof COUPON_KINDS)[number];
+
+export interface CouponInput {
+  code: string;
+  description: string | null;
+  kind: CouponKind;
+  /** percent: 1–100 · fixed: centavos · free_shipping: 0 */
+  value: number;
+  minSubtotalCents: number;
+  maxUses: number | null;
+  oncePerCustomer: boolean;
+  startsAt: string | null;
+  endsAt: string | null;
+  active: boolean;
+}
+
+export interface CouponPatch {
+  active?: boolean;
+  maxUses?: number | null;
+  endsAt?: string | null;
+  description?: string | null;
+}
+
+const COUPON_CODE = /^[A-Z0-9][A-Z0-9_-]{2,29}$/;
+
+function parseDate(v: unknown): string | null | undefined {
+  if (v === null || v === undefined || v === "") return null;
+  if (typeof v !== "string") return undefined;
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+}
+
+/** Alta de cupón desde el panel. El código se guarda en mayúsculas y sin espacios. */
+export function parseCouponInput(body: unknown): Parsed<CouponInput> {
+  if (typeof body !== "object" || body === null) return { ok: false, error: "JSON inválido." };
+  const b = body as Record<string, unknown>;
+  const code = typeof b.code === "string" ? b.code.trim().toUpperCase().replace(/\s+/g, "") : "";
+  if (!COUPON_CODE.test(code)) return { ok: false, error: "Código inválido: 3 a 30 letras, números, - o _." };
+  if (!COUPON_KINDS.includes(b.kind as CouponKind)) return { ok: false, error: "Tipo de cupón inválido." };
+  const kind = b.kind as CouponKind;
+  let value = 0;
+  if (kind === "percent") {
+    if (typeof b.value !== "number" || !Number.isInteger(b.value) || b.value < 1 || b.value > 100) {
+      return { ok: false, error: "El porcentaje va de 1 a 100." };
+    }
+    value = b.value;
+  } else if (kind === "fixed") {
+    if (!isCents(b.value, MAX_PRICE_CENTS) || b.value === 0) return { ok: false, error: "Monto de descuento inválido." };
+    value = b.value as number;
+  }
+  const minSubtotalCents = b.minSubtotalCents ?? 0;
+  if (!isCents(minSubtotalCents, MAX_PRICE_CENTS)) return { ok: false, error: "Compra mínima inválida." };
+  const maxUses = b.maxUses ?? null;
+  if (maxUses !== null && (typeof maxUses !== "number" || !Number.isInteger(maxUses) || maxUses < 1 || maxUses > 1_000_000)) {
+    return { ok: false, error: "Usos máximos inválidos." };
+  }
+  const startsAt = parseDate(b.startsAt);
+  const endsAt = parseDate(b.endsAt);
+  if (startsAt === undefined || endsAt === undefined) return { ok: false, error: "Fecha inválida." };
+  if (startsAt && endsAt && endsAt <= startsAt) return { ok: false, error: "La fecha de fin debe ser después del inicio." };
+  const description = typeof b.description === "string" && b.description.trim() ? b.description.trim().slice(0, 200) : null;
+  return {
+    ok: true,
+    value: {
+      code,
+      description,
+      kind,
+      value,
+      minSubtotalCents: minSubtotalCents as number,
+      maxUses: maxUses as number | null,
+      oncePerCustomer: b.oncePerCustomer !== false,
+      startsAt,
+      endsAt,
+      active: b.active !== false,
+    },
+  };
+}
+
+/** Cambios a un cupón existente: pausar, ampliar usos o fecha. Las reglas de descuento no se cambian (se crea otro). */
+export function parseCouponPatch(body: unknown): Parsed<CouponPatch> {
+  if (typeof body !== "object" || body === null) return { ok: false, error: "JSON inválido." };
+  const b = body as Record<string, unknown>;
+  const out: CouponPatch = {};
+  if (has(b, "active")) {
+    if (typeof b.active !== "boolean") return { ok: false, error: "Valor inválido para activo." };
+    out.active = b.active;
+  }
+  if (has(b, "maxUses")) {
+    const m = b.maxUses;
+    if (m !== null && (typeof m !== "number" || !Number.isInteger(m) || m < 1 || m > 1_000_000)) {
+      return { ok: false, error: "Usos máximos inválidos." };
+    }
+    out.maxUses = m as number | null;
+  }
+  if (has(b, "endsAt")) {
+    const e = parseDate(b.endsAt);
+    if (e === undefined) return { ok: false, error: "Fecha inválida." };
+    out.endsAt = e;
+  }
+  if (has(b, "description")) {
+    out.description = typeof b.description === "string" && b.description.trim() ? b.description.trim().slice(0, 200) : null;
+  }
+  if (Object.keys(out).length === 0) return { ok: false, error: "Nada que cambiar." };
+  return { ok: true, value: out };
 }

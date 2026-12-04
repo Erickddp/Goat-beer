@@ -6,7 +6,7 @@ import "server-only";
  */
 import type postgres from "postgres";
 import { db } from "../db/index.ts";
-import type { AdminProductStatus, ProductPatch, ZonePatch } from "./admin-validate.ts";
+import type { AdminProductStatus, CouponInput, CouponKind, CouponPatch, ProductPatch, ZoneKind, ZonePatch } from "./admin-validate.ts";
 
 type Tx = postgres.TransactionSql;
 
@@ -27,11 +27,16 @@ export interface AdminProduct {
 export interface AdminZone {
   id: string;
   name: string;
+  kind: ZoneKind;
   shipping_cents: number | null;
   min_order_cents: number | null;
+  free_shipping_from_cents: number | null;
+  details: string | null;
   active: boolean;
   sort_order: number;
 }
+
+const ZONE_COLS = "id, name, kind, shipping_cents, min_order_cents, free_shipping_from_cents, details, active, sort_order";
 
 export async function listAdminCatalog(): Promise<{ products: AdminProduct[]; zones: AdminZone[] }> {
   const sql = db();
@@ -45,13 +50,11 @@ export async function listAdminCatalog(): Promise<{ products: AdminProduct[]; zo
            ), 0)::int as sold_30d
     from products p left join inventory i on i.product_id = p.id
     order by p.sort_order, p.name`;
-  const zones = await sql<AdminZone[]>`
-    select id, name, shipping_cents, min_order_cents, active, sort_order
-    from delivery_zones order by sort_order, name`;
+  const zones = await sql<AdminZone[]>`select ${sql.unsafe(ZONE_COLS)} from delivery_zones order by sort_order, name`;
   return { products, zones };
 }
 
-async function audit(tx: Tx, entity: "product" | "inventory" | "zone", id: string, changes: Record<string, { from: unknown; to: unknown }>, note: string | null) {
+async function audit(tx: Tx, entity: "product" | "inventory" | "zone" | "coupon", id: string, changes: Record<string, { from: unknown; to: unknown }>, note: string | null) {
   if (Object.keys(changes).length === 0) return;
   await tx`insert into admin_audit (entity, entity_id, changes, note) values (${entity}, ${id}, ${tx.json(changes as never)}, ${note})`;
 }
@@ -122,44 +125,130 @@ export async function updateProduct(id: string, patch: ProductPatch): Promise<Up
 
 export async function updateZone(id: string, patch: ZonePatch, note: string | null = null): Promise<AdminZone | null> {
   return db().begin(async (tx) => {
-    const [z] = await tx<AdminZone[]>`
-      select id, name, shipping_cents, min_order_cents, active, sort_order
-      from delivery_zones where id = ${id} for update`;
+    const [z] = await tx<AdminZone[]>`select ${tx.unsafe(ZONE_COLS)} from delivery_zones where id = ${id} for update`;
     if (!z) return null;
     const next: AdminZone = {
       ...z,
       ...(patch.name !== undefined && { name: patch.name }),
       ...(patch.shippingCents !== undefined && { shipping_cents: patch.shippingCents }),
       ...(patch.minOrderCents !== undefined && { min_order_cents: patch.minOrderCents }),
+      ...(patch.freeShippingFromCents !== undefined && { free_shipping_from_cents: patch.freeShippingFromCents }),
+      ...(patch.details !== undefined && { details: patch.details }),
       ...(patch.active !== undefined && { active: patch.active }),
       ...(patch.sortOrder !== undefined && { sort_order: patch.sortOrder }),
     };
     const changes: Record<string, { from: unknown; to: unknown }> = {};
-    for (const k of ["name", "shipping_cents", "min_order_cents", "active", "sort_order"] as const) {
+    for (const k of ["name", "shipping_cents", "min_order_cents", "free_shipping_from_cents", "details", "active", "sort_order"] as const) {
       if (next[k] !== z[k]) changes[k] = { from: z[k], to: next[k] };
     }
     if (Object.keys(changes).length === 0) return z;
     const [row] = await tx<AdminZone[]>`
       update delivery_zones set name = ${next.name}, shipping_cents = ${next.shipping_cents},
-        min_order_cents = ${next.min_order_cents}, active = ${next.active}, sort_order = ${next.sort_order}
+        min_order_cents = ${next.min_order_cents}, free_shipping_from_cents = ${next.free_shipping_from_cents},
+        details = ${next.details}, active = ${next.active}, sort_order = ${next.sort_order}
       where id = ${id}
-      returning id, name, shipping_cents, min_order_cents, active, sort_order`;
+      returning ${tx.unsafe(ZONE_COLS)}`;
     await audit(tx, "zone", id, changes, note);
     return row;
   });
 }
 
 export async function createZone(z: ZonePatch & { id: string; name: string }): Promise<AdminZone | null> {
+  const kind = z.kind ?? "delivery";
   return db().begin(async (tx) => {
     const [row] = await tx<AdminZone[]>`
-      insert into delivery_zones (id, name, shipping_cents, min_order_cents, active, sort_order)
-      values (${z.id}, ${z.name}, ${z.shippingCents ?? null}, ${z.minOrderCents ?? null}, ${z.active ?? false}, ${z.sortOrder ?? 0})
+      insert into delivery_zones (id, name, kind, shipping_cents, min_order_cents, free_shipping_from_cents, details, active, sort_order)
+      values (${z.id}, ${z.name}, ${kind}, ${kind === "pickup" ? 0 : (z.shippingCents ?? null)}, ${z.minOrderCents ?? null},
+              ${kind === "pickup" ? null : (z.freeShippingFromCents ?? null)}, ${z.details ?? null}, ${z.active ?? false}, ${z.sortOrder ?? 0})
       on conflict (id) do nothing
-      returning id, name, shipping_cents, min_order_cents, active, sort_order`;
+      returning ${tx.unsafe(ZONE_COLS)}`;
     if (!row) return null;
     await audit(tx, "zone", z.id, { created: { from: null, to: row } }, null);
     return row;
   });
+}
+
+// ------------------------------------------------------------- cupones
+
+export interface AdminCoupon {
+  code: string;
+  description: string | null;
+  kind: CouponKind;
+  value: number;
+  min_subtotal_cents: number;
+  max_uses: number | null;
+  uses: number;
+  once_per_customer: boolean;
+  starts_at: Date | null;
+  ends_at: Date | null;
+  active: boolean;
+  created_at: Date;
+  /** Pedidos pagados con este cupón y lo que se descontó en ellos. */
+  paid_orders: number;
+  discount_given_cents: number;
+}
+
+const COUPON_SELECT = `
+  select c.*,
+    coalesce(s.n, 0)::int as paid_orders, coalesce(s.d, 0)::int as discount_given_cents
+  from coupons c
+  left join (
+    select coupon_code, count(*) as n, sum(discount_cents) as d from orders
+    where coupon_code is not null and status in ('paid', 'preparing', 'shipped', 'delivered')
+    group by coupon_code
+  ) s on s.coupon_code = c.code`;
+
+export async function listCoupons(): Promise<AdminCoupon[]> {
+  const sql = db();
+  return sql<AdminCoupon[]>`${sql.unsafe(COUPON_SELECT)} order by c.active desc, c.created_at desc`;
+}
+
+async function getCoupon(code: string): Promise<AdminCoupon | null> {
+  const sql = db();
+  const [c] = await sql<AdminCoupon[]>`${sql.unsafe(COUPON_SELECT)} where c.code = ${code}`;
+  return c ?? null;
+}
+
+export async function createCoupon(c: CouponInput): Promise<AdminCoupon | null> {
+  const created = await db().begin(async (tx) => {
+    const [row] = await tx<{ code: string }[]>`
+      insert into coupons (code, description, kind, value, min_subtotal_cents, max_uses, once_per_customer, starts_at, ends_at, active)
+      values (${c.code}, ${c.description}, ${c.kind}, ${c.value}, ${c.minSubtotalCents}, ${c.maxUses}, ${c.oncePerCustomer},
+              ${c.startsAt}, ${c.endsAt}, ${c.active})
+      on conflict (code) do nothing
+      returning code`;
+    if (!row) return false;
+    await audit(tx, "coupon", c.code, { created: { from: null, to: c } }, null);
+    return true;
+  });
+  return created ? getCoupon(c.code) : null;
+}
+
+export async function updateCoupon(code: string, patch: CouponPatch, note: string | null = null): Promise<AdminCoupon | null> {
+  const found = await db().begin(async (tx) => {
+    const [c] = await tx<{ active: boolean; max_uses: number | null; ends_at: Date | null; description: string | null }[]>`
+      select active, max_uses, ends_at, description from coupons where code = ${code} for update`;
+    if (!c) return false;
+    const next = {
+      active: patch.active ?? c.active,
+      max_uses: patch.maxUses !== undefined ? patch.maxUses : c.max_uses,
+      ends_at: patch.endsAt !== undefined ? patch.endsAt : c.ends_at ? c.ends_at.toISOString() : null,
+      description: patch.description !== undefined ? patch.description : c.description,
+    };
+    const prev = { ...c, ends_at: c.ends_at ? c.ends_at.toISOString() : null };
+    const changes: Record<string, { from: unknown; to: unknown }> = {};
+    for (const k of ["active", "max_uses", "ends_at", "description"] as const) {
+      if (next[k] !== prev[k]) changes[k] = { from: prev[k], to: next[k] };
+    }
+    if (Object.keys(changes).length === 0) return true;
+    await tx`
+      update coupons set active = ${next.active}, max_uses = ${next.max_uses}, ends_at = ${next.ends_at},
+        description = ${next.description}
+      where code = ${code}`;
+    await audit(tx, "coupon", code, changes, note);
+    return true;
+  });
+  return found ? getCoupon(code) : null;
 }
 
 export async function recentAudit(limit = 30) {

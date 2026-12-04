@@ -9,6 +9,10 @@ export interface MpPreferenceInput {
   publicToken: string;
   lines: { productId: string; name: string; unitPriceCents: number; quantity: number }[];
   shippingCents: number;
+  /** Descuento de cupón. Mercado Pago no acepta precios negativos: con descuento se manda una sola línea por el total. */
+  discountCents?: number;
+  /** Número corto del pedido, para el título de esa línea. */
+  orderNumber?: string;
   customer: { name: string; phone: string; email: string | null };
   expiresAt: Date;
 }
@@ -62,7 +66,7 @@ const pesos = (cents: number) => Math.round(cents) / 100;
 /** Crea la preferencia de Checkout Pro y devuelve la URL de pago. */
 export async function createPreference(input: MpPreferenceInput): Promise<{ id: string; url: string }> {
   const back = `${siteUrl()}/pedido/${input.publicToken}`;
-  const items = input.lines.map((l) => ({
+  let items = input.lines.map((l) => ({
     id: l.productId,
     title: l.name,
     quantity: l.quantity,
@@ -79,6 +83,21 @@ export async function createPreference(input: MpPreferenceInput): Promise<{ id: 
       currency_id: "MXN",
       category_id: "services",
     });
+  }
+  const discount = input.discountCents ?? 0;
+  if (discount > 0) {
+    const units = input.lines.reduce((s, l) => s + l.quantity, 0);
+    const subtotal = input.lines.reduce((s, l) => s + l.unitPriceCents * l.quantity, 0);
+    items = [
+      {
+        id: "pedido",
+        title: `Pedido Drunk G.O.A.T.${input.orderNumber ? ` #${input.orderNumber}` : ""} (${units} art., con descuento)`,
+        quantity: 1,
+        unit_price: pesos(subtotal - discount + input.shippingCents),
+        currency_id: "MXN",
+        category_id: "food",
+      },
+    ];
   }
   const phone = input.customer.phone.startsWith("52") ? input.customer.phone.slice(2) : input.customer.phone;
   const [first, ...rest] = input.customer.name.split(" ");

@@ -17,6 +17,7 @@ interface FormState {
   name: string;
   phone: string;
   email: string;
+  method: "delivery" | "pickup";
   zoneId: string;
   street: string;
   neighborhood: string;
@@ -28,13 +29,23 @@ interface FormState {
 }
 
 type Quote =
-  | { ok: true; subtotalCents: number; shippingCents: number; totalCents: number }
+  | {
+      ok: true;
+      subtotalCents: number;
+      discountCents: number;
+      shippingCents: number;
+      totalCents: number;
+      freeShippingRemainingCents: number | null;
+      coupon: { code: string } | null;
+      couponError: string | null;
+    }
   | { ok: false; message: string };
 
 const EMPTY: FormState = {
   name: "",
   phone: "",
   email: "",
+  method: "delivery",
   zoneId: "",
   street: "",
   neighborhood: "",
@@ -99,7 +110,14 @@ export default function CheckoutDetails() {
 function DetailsForm() {
   const { closeDetails, open: openCart, lines, zones, checkoutMode } = useCart();
   const products = useCatalog((s) => s.products);
-  const [form, setForm] = useState<FormState>(() => ({ ...EMPTY, ...loadSaved(), zoneId: zones[0]?.id ?? "" }));
+  const [form, setForm] = useState<FormState>(() => {
+    const first = zones.find((z) => z.kind === "delivery") ?? zones[0];
+    return { ...EMPTY, ...loadSaved(), method: first?.kind ?? "delivery", zoneId: first?.id ?? "" };
+  });
+  /** Código que se escribe vs. el que se mandó a cotizar (se aplica con el botón, no a cada tecla). */
+  const [couponInput, setCouponInput] = useState("");
+  const [coupon, setCoupon] = useState("");
+  const [couponOpen, setCouponOpen] = useState(false);
   const [errors, setErrors] = useState<CheckoutFieldErrors>({});
   const [message, setMessage] = useState<string | null>(null);
   /** Última cotización y para qué zona/carrito se pidió: si no coincide con lo actual, se está calculando. */
@@ -108,7 +126,7 @@ function DetailsForm() {
   const idemKey = useRef<string>(newKey());
   const formRef = useRef<HTMLFormElement>(null);
 
-  const quoteKey = JSON.stringify([form.zoneId, lines]);
+  const quoteKey = JSON.stringify([form.zoneId, lines, coupon]);
   const quoting = quoted?.key !== quoteKey;
   const quote = quoted?.quote ?? null;
 
@@ -119,7 +137,7 @@ function DetailsForm() {
     fetch("/api/checkout/quote", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ lines, zoneId: form.zoneId }),
+      body: JSON.stringify({ lines, zoneId: form.zoneId, couponCode: coupon || undefined }),
       signal: ctrl.signal,
     })
       .then((r) => (r.ok ? r.json() : null))
@@ -128,13 +146,30 @@ function DetailsForm() {
         if (!ctrl.signal.aborted) setQuoted({ key: quoteKey, quote: null });
       });
     return () => ctrl.abort();
-  }, [form.zoneId, lines, quoteKey]);
+  }, [form.zoneId, lines, coupon, quoteKey]);
 
   const set = useCallback(<K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
     const field = fieldOf(key);
     if (field) setErrors((e) => (e[field] ? { ...e, [field]: undefined } : e));
   }, []);
+
+  const chooseMethod = (method: FormState["method"]) => {
+    const z = zones.find((x) => x.kind === method);
+    if (!z) return;
+    setForm((f) => ({ ...f, method, zoneId: z.id }));
+    setErrors({});
+  };
+
+  const applyCoupon = () => {
+    setCoupon(couponInput.trim());
+    setErrors((e) => (e.couponCode ? { ...e, couponCode: undefined } : e));
+  };
+  const removeCoupon = () => {
+    setCoupon("");
+    setCouponInput("");
+    setErrors((e) => (e.couponCode ? { ...e, couponCode: undefined } : e));
+  };
 
   const backToCart = () => {
     closeDetails();
@@ -150,13 +185,18 @@ function DetailsForm() {
       lines,
       locale: "es",
       customer: { name: form.name, phone: form.phone, email: form.email || undefined },
-      delivery: {
-        zoneId: form.zoneId,
-        street: form.street,
-        neighborhood: form.neighborhood,
-        postalCode: form.postalCode,
-        references: form.references || undefined,
-      },
+      delivery:
+        form.method === "pickup"
+          ? { method: "pickup", zoneId: form.zoneId }
+          : {
+              method: "delivery",
+              zoneId: form.zoneId,
+              street: form.street,
+              neighborhood: form.neighborhood,
+              postalCode: form.postalCode,
+              references: form.references || undefined,
+            },
+      couponCode: coupon || undefined,
       notes: form.notes || undefined,
       ageConfirmed: form.ageConfirmed,
       termsAccepted: form.termsAccepted,
@@ -183,6 +223,7 @@ function DetailsForm() {
     setSubmitting(false);
     if (result.status === "error") {
       setErrors(result.fieldErrors ?? {});
+      if (result.fieldErrors?.couponCode) setCouponOpen(true);
       setMessage(result.message);
       // Un intento rechazado por stock o mínimo puede reintentarse: clave nueva.
       if (!result.fieldErrors) idemKey.current = newKey();
@@ -199,6 +240,12 @@ function DetailsForm() {
 
   const zone = zones.find((z) => z.id === form.zoneId) ?? null;
   const online = checkoutMode === "mercadopago";
+  const pickup = form.method === "pickup";
+  const hasPickup = zones.some((z) => z.kind === "pickup");
+  const hasDelivery = zones.some((z) => z.kind === "delivery");
+  const methodZones = zones.filter((z) => z.kind === form.method);
+  const okQuote = !quoting && quote?.ok ? quote : null;
+  const couponError = errors.couponCode ?? okQuote?.couponError ?? null;
 
   return (
     <form
@@ -211,7 +258,7 @@ function DetailsForm() {
         <div>
           <p className="text-eyebrow uppercase text-gold">{t.checkout.eyebrow}</p>
           <h2 id="checkout-details-title" className="mt-1 font-display text-2xl font-light">
-            {t.checkout.title}
+            {pickup ? t.checkout.titlePickup : t.checkout.title}
           </h2>
         </div>
         <button
@@ -225,34 +272,86 @@ function DetailsForm() {
       </header>
 
       <div className="flex-1 space-y-8 overflow-y-auto overscroll-contain px-6 py-6">
-        <p className="text-foam-muted">{t.checkout.intro}</p>
+        <p className="text-foam-muted">{pickup ? t.checkout.introPickup : t.checkout.intro}</p>
+
+        {hasPickup && hasDelivery && (
+          <fieldset>
+            <legend className="mb-3 text-eyebrow uppercase text-foam-faint">{t.checkout.methodLegend}</legend>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup">
+              {(["delivery", "pickup"] as const).map((m) => (
+                <label
+                  key={m}
+                  className={`flex min-h-12 cursor-pointer items-center justify-center rounded-md border px-3 text-center text-sm transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-gold ${
+                    form.method === m
+                      ? "border-gold bg-gold/10 text-foam"
+                      : "border-foam/15 text-foam-muted hover:border-gold/40"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="checkout-method"
+                    value={m}
+                    checked={form.method === m}
+                    onChange={() => chooseMethod(m)}
+                    className="sr-only"
+                  />
+                  {m === "delivery" ? t.checkout.methodDelivery : t.checkout.methodPickup}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
 
         <fieldset className="space-y-4">
           <legend className="text-eyebrow uppercase text-foam-faint">{t.checkout.contact}</legend>
           <Field label={t.checkout.name} error={errors["customer.name"]} required>
             {(p) => (
-              <input {...p} type="text" autoComplete="name" maxLength={80} value={form.name} onChange={(e) => set("name", e.target.value)} />
+              <input
+                {...p}
+                type="text"
+                autoComplete="name"
+                maxLength={80}
+                value={form.name}
+                onChange={(e) => set("name", e.target.value)}
+              />
             )}
           </Field>
           <Field label={t.checkout.phone} hint={t.checkout.phoneHint} error={errors["customer.phone"]} required>
             {(p) => (
-              <input {...p} type="tel" inputMode="tel" autoComplete="tel-national" maxLength={20} value={form.phone} onChange={(e) => set("phone", e.target.value)} />
+              <input
+                {...p}
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel-national"
+                maxLength={20}
+                value={form.phone}
+                onChange={(e) => set("phone", e.target.value)}
+              />
             )}
           </Field>
           <Field label={t.checkout.email} hint={t.checkout.emailHint} error={errors["customer.email"]}>
             {(p) => (
-              <input {...p} type="email" autoComplete="email" maxLength={120} value={form.email} onChange={(e) => set("email", e.target.value)} />
+              <input
+                {...p}
+                type="email"
+                autoComplete="email"
+                maxLength={120}
+                value={form.email}
+                onChange={(e) => set("email", e.target.value)}
+              />
             )}
           </Field>
         </fieldset>
 
         <fieldset className="space-y-4">
-          <legend className="text-eyebrow uppercase text-foam-faint">{t.checkout.address}</legend>
-          {zones.length > 1 ? (
-            <Field label={t.checkout.zone} error={errors["delivery.zoneId"]} required>
+          <legend className="text-eyebrow uppercase text-foam-faint">
+            {pickup ? t.checkout.pickupTitle : t.checkout.address}
+          </legend>
+          {methodZones.length > 1 ? (
+            <Field label={pickup ? t.checkout.pickupPoint : t.checkout.zone} error={errors["delivery.zoneId"]} required>
               {(p) => (
                 <select {...p} value={form.zoneId} onChange={(e) => set("zoneId", e.target.value)}>
-                  {zones.map((z) => (
+                  {methodZones.map((z) => (
                     <option key={z.id} value={z.id}>
                       {z.name}
                     </option>
@@ -263,36 +362,140 @@ function DetailsForm() {
           ) : (
             zone && (
               <p className="text-sm text-foam-muted">
-                {t.checkout.zone}: <span className="text-foam">{zone.name}</span>
+                {pickup ? t.checkout.pickupPoint : t.checkout.zone}: <span className="text-foam">{zone.name}</span>
               </p>
             )
           )}
-          <Field label={t.checkout.street} error={errors["delivery.street"]} required>
-            {(p) => (
-              <input {...p} type="text" autoComplete="street-address" maxLength={160} value={form.street} onChange={(e) => set("street", e.target.value)} />
-            )}
-          </Field>
-          <div className="grid grid-cols-[1fr_8rem] gap-3">
-            <Field label={t.checkout.neighborhood} error={errors["delivery.neighborhood"]} required>
-              {(p) => (
-                <input {...p} type="text" autoComplete="address-level3" maxLength={80} value={form.neighborhood} onChange={(e) => set("neighborhood", e.target.value)} />
-              )}
-            </Field>
-            <Field label={t.checkout.postalCode} error={errors["delivery.postalCode"]} required>
-              {(p) => (
-                <input {...p} type="text" inputMode="numeric" autoComplete="postal-code" maxLength={5} value={form.postalCode} onChange={(e) => set("postalCode", e.target.value.replace(/\D/g, ""))} />
-              )}
-            </Field>
-          </div>
-          <Field label={t.checkout.references} error={errors["delivery.references"]}>
-            {(p) => (
-              <input {...p} type="text" maxLength={240} placeholder={t.checkout.referencesPlaceholder} value={form.references} onChange={(e) => set("references", e.target.value)} />
-            )}
-          </Field>
+          {zone?.details && (
+            <p className="whitespace-pre-line rounded-md bg-ink/40 px-4 py-3 text-sm text-foam-muted">{zone.details}</p>
+          )}
+          {errors["delivery.zoneId"] && methodZones.length <= 1 && (
+            <p className="text-sm text-ruby-bright">{errors["delivery.zoneId"]}</p>
+          )}
+          {pickup ? (
+            <p className="text-sm text-foam-faint">{t.checkout.pickupNote}</p>
+          ) : (
+            <>
+              <Field label={t.checkout.street} error={errors["delivery.street"]} required>
+                {(p) => (
+                  <input
+                    {...p}
+                    type="text"
+                    autoComplete="street-address"
+                    maxLength={160}
+                    value={form.street}
+                    onChange={(e) => set("street", e.target.value)}
+                  />
+                )}
+              </Field>
+              <div className="grid grid-cols-[1fr_8rem] gap-3">
+                <Field label={t.checkout.neighborhood} error={errors["delivery.neighborhood"]} required>
+                  {(p) => (
+                    <input
+                      {...p}
+                      type="text"
+                      autoComplete="address-level3"
+                      maxLength={80}
+                      value={form.neighborhood}
+                      onChange={(e) => set("neighborhood", e.target.value)}
+                    />
+                  )}
+                </Field>
+                <Field label={t.checkout.postalCode} error={errors["delivery.postalCode"]} required>
+                  {(p) => (
+                    <input
+                      {...p}
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="postal-code"
+                      maxLength={5}
+                      value={form.postalCode}
+                      onChange={(e) => set("postalCode", e.target.value.replace(/\D/g, ""))}
+                    />
+                  )}
+                </Field>
+              </div>
+              <Field label={t.checkout.references} error={errors["delivery.references"]}>
+                {(p) => (
+                  <input
+                    {...p}
+                    type="text"
+                    maxLength={240}
+                    placeholder={t.checkout.referencesPlaceholder}
+                    value={form.references}
+                    onChange={(e) => set("references", e.target.value)}
+                  />
+                )}
+              </Field>
+            </>
+          )}
           <Field label={t.checkout.notes} error={errors.notes}>
-            {(p) => <textarea {...p} rows={2} maxLength={500} value={form.notes} onChange={(e) => set("notes", e.target.value)} />}
+            {(p) => (
+              <textarea
+                {...p}
+                rows={2}
+                maxLength={500}
+                value={form.notes}
+                onChange={(e) => set("notes", e.target.value)}
+              />
+            )}
           </Field>
         </fieldset>
+
+        <div>
+          {couponOpen || coupon ? (
+            <div>
+              <label htmlFor="checkout-coupon" className="mb-1.5 block text-sm text-foam">
+                {t.checkout.coupon}
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id="checkout-coupon"
+                  type="text"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  maxLength={32}
+                  value={couponInput}
+                  readOnly={Boolean(coupon)}
+                  onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      if (couponInput.trim()) applyCoupon();
+                    }
+                  }}
+                  aria-invalid={Boolean(couponError)}
+                  aria-describedby="checkout-coupon-msg"
+                  className={`${inputClass} uppercase tracking-wider ${couponError ? "border-ruby-bright" : "border-foam/15"}`}
+                />
+                <button
+                  type="button"
+                  onClick={coupon ? removeCoupon : applyCoupon}
+                  disabled={!coupon && !couponInput.trim()}
+                  className="min-h-12 shrink-0 cursor-pointer rounded-md border border-gold/40 px-4 text-sm text-gold transition-colors hover:border-gold hover:bg-gold/10 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {coupon ? t.checkout.couponRemove : t.checkout.couponApply}
+                </button>
+              </div>
+              <p id="checkout-coupon-msg" aria-live="polite" className="mt-1 min-h-5 text-sm">
+                {couponError ? (
+                  <span className="text-ruby-bright">{couponError}</span>
+                ) : okQuote?.coupon ? (
+                  <span className="text-gold">{t.checkout.couponApplied(okQuote.coupon.code)}</span>
+                ) : null}
+              </p>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setCouponOpen(true)}
+              className="cursor-pointer text-sm text-gold underline underline-offset-4 hover:text-gold-soft"
+            >
+              {t.checkout.couponToggle}
+            </button>
+          )}
+        </div>
 
         <section aria-labelledby="checkout-summary" className="rounded-md border border-gold/15 bg-ink/40 p-4">
           <h3 id="checkout-summary" className="text-eyebrow uppercase text-foam-faint">
@@ -309,8 +512,14 @@ function DetailsForm() {
             {!quoting && quote?.ok ? (
               <>
                 <Row label={t.checkout.subtotal} value={formatPrice(quote.subtotalCents)} />
+                {quote.discountCents > 0 && (
+                  <Row
+                    label={`${t.checkout.discount}${quote.coupon ? ` (${quote.coupon.code})` : ""}`}
+                    value={`−${formatPrice(quote.discountCents)}`}
+                  />
+                )}
                 <Row
-                  label={t.checkout.shipping}
+                  label={pickup ? t.checkout.pickupShipping : t.checkout.shipping}
                   value={quote.shippingCents === 0 ? t.checkout.free : formatPrice(quote.shippingCents)}
                 />
                 <div className="flex items-baseline justify-between pt-2">
@@ -323,31 +532,40 @@ function DetailsForm() {
             ) : (
               <p className="text-foam-faint">{t.checkout.quoting}</p>
             )}
+            {okQuote && !pickup && okQuote.freeShippingRemainingCents !== null ? (
+              <p className="pt-1 text-xs text-gold">
+                {t.checkout.freeShippingLeft(formatPrice(okQuote.freeShippingRemainingCents) ?? "")}
+              </p>
+            ) : okQuote && !pickup && zone?.freeShippingFromCents != null && okQuote.shippingCents === 0 ? (
+              <p className="pt-1 text-xs text-gold">{t.checkout.freeShippingReached}</p>
+            ) : null}
             {zone?.minOrderCents ? (
-              <p className="pt-1 text-xs text-foam-faint">{t.checkout.minOrder(formatPrice(zone.minOrderCents) ?? "")}</p>
+              <p className="pt-1 text-xs text-foam-faint">
+                {t.checkout.minOrder(formatPrice(zone.minOrderCents) ?? "")}
+              </p>
             ) : null}
           </dl>
         </section>
 
         <div className="space-y-3">
-          <Check
-            checked={form.ageConfirmed}
-            onChange={(v) => set("ageConfirmed", v)}
-            error={errors.ageConfirmed}
-          >
+          <Check checked={form.ageConfirmed} onChange={(v) => set("ageConfirmed", v)} error={errors.ageConfirmed}>
             {t.checkout.ageConfirm}
           </Check>
-          <Check
-            checked={form.termsAccepted}
-            onChange={(v) => set("termsAccepted", v)}
-            error={errors.termsAccepted}
-          >
+          <Check checked={form.termsAccepted} onChange={(v) => set("termsAccepted", v)} error={errors.termsAccepted}>
             {t.checkout.termsConfirm}{" "}
-            <Link href="/terminos" target="_blank" className="text-gold underline underline-offset-2 hover:text-gold-soft">
+            <Link
+              href="/terminos"
+              target="_blank"
+              className="text-gold underline underline-offset-2 hover:text-gold-soft"
+            >
               {t.checkout.terms}
             </Link>{" "}
             {t.checkout.and}{" "}
-            <Link href="/aviso-de-privacidad" target="_blank" className="text-gold underline underline-offset-2 hover:text-gold-soft">
+            <Link
+              href="/aviso-de-privacidad"
+              target="_blank"
+              className="text-gold underline underline-offset-2 hover:text-gold-soft"
+            >
               {t.checkout.privacy}
             </Link>
             .
@@ -396,6 +614,8 @@ function fieldOf(key: keyof FormState): CheckoutField | null {
     case "postalCode":
     case "references":
       return `delivery.${key}`;
+    case "method":
+      return null;
     case "notes":
     case "ageConfirmed":
     case "termsAccepted":

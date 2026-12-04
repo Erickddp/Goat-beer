@@ -69,7 +69,14 @@ export async function POST(request: Request) {
     console.error("[checkout] createOrder:", err);
     return error("No pudimos crear tu pedido. Intenta de nuevo en un momento.", 503);
   }
-  if (!created.ok) return error(quoteErrorMessage(created.errors), 409);
+  if (!created.ok) {
+    const coupon = created.errors.find((e) => e.code === "coupon_invalid");
+    const message = quoteErrorMessage(coupon ? [coupon] : created.errors);
+    return NextResponse.json<CheckoutResult>(
+      { status: "error", message, ...(coupon && { fieldErrors: { couponCode: message } }) },
+      { status: 409 },
+    );
+  }
 
   const { order, reused } = created;
   const orderUrl = `${siteUrl()}/pedido/${order.public_token}`;
@@ -98,6 +105,8 @@ export async function POST(request: Request) {
         quantity: i.quantity,
       })),
       shippingCents: order.shipping_cents,
+      discountCents: order.discount_cents,
+      orderNumber: order.id.replace(/-/g, "").slice(0, 6).toUpperCase(),
       customer: { name: order.customer_name, phone: order.customer_phone, email: order.customer_email },
       expiresAt: order.reserved_until ?? new Date(Date.now() + config.reservationMinutes() * 60_000),
     });

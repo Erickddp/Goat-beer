@@ -49,6 +49,11 @@ try {
       insert into delivery_zones (id, name, sort_order)
       values ('cd-juarez', 'Ciudad Juárez', 0)
       on conflict (id) do nothing`;
+    // Punto de recogida: nace apagado hasta que el negocio confirme dirección y horario en el panel.
+    await tx`
+      insert into delivery_zones (id, name, kind, shipping_cents, active, sort_order)
+      values ('recoger-cerveceria', 'Cervecería Drunk G.O.A.T.', 'pickup', 0, false, 10)
+      on conflict (id) do nothing`;
   });
   console.log(`✓ ${products.length} productos y zonas de entrega cargados${force ? " (forzado)" : ""}.`);
 } catch (err) {

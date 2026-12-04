@@ -13,6 +13,11 @@ export interface MessageOrder {
   email: string | null;
   totalCents: number;
   shippingCents: number;
+  /** Descuento de cupón (0 si no hubo). */
+  discountCents: number;
+  couponCode: string | null;
+  /** `pickup`: recoge en la cervecería (address.neighborhood = punto de recogida). */
+  fulfillment: "delivery" | "pickup";
   items: { name: string; quantity: number; unitPriceCents: number }[];
   address: { street: string; neighborhood: string; postalCode: string; references: string | null };
   notes: string | null;
@@ -51,6 +56,23 @@ export const CUSTOMER_STATUS_TEXT: Record<OrderStatus, string> = {
   refunded: "Te devolvimos el pago. Puede tardar unos días en reflejarse.",
 };
 
+type Fulfillment = MessageOrder["fulfillment"];
+
+/** Textos del comprador que cambian al recoger. */
+const PICKUP_CUSTOMER_TEXT: Partial<Record<OrderStatus, string>> = {
+  shipped: "Tu pedido está listo para recoger. Trae una identificación oficial.",
+  delivered: "Pedido entregado. ¡Salud! Cuéntanos qué te pareció.",
+};
+
+export const customerStatusText = (s: OrderStatus, f: Fulfillment = "delivery") =>
+  (f === "pickup" && PICKUP_CUSTOMER_TEXT[s]) || CUSTOMER_STATUS_TEXT[s];
+
+/** Línea de entrega para el negocio: dirección o punto de recogida. */
+export function deliveryLine(o: Pick<MessageOrder, "fulfillment" | "address">): string {
+  const a = o.address;
+  return o.fulfillment === "pickup" ? `🏪 Recoge en ${esc(a.neighborhood)}` : `📍 ${esc(a.street)}, ${esc(a.neighborhood)}, CP ${esc(a.postalCode)}`;
+}
+
 /** Aviso al negocio por Telegram (HTML). Todo lo necesario para despachar sin abrir otra app. */
 export function businessTelegramText(o: MessageOrder, headline: string): string {
   const items = o.items.map((i) => `• ${i.quantity} × ${esc(i.name)} — ${mxn(i.unitPriceCents * i.quantity)}`).join("\n");
@@ -66,23 +88,26 @@ export function businessTelegramText(o: MessageOrder, headline: string): string 
     o.needsReview ? "⚠️ <b>REVISAR</b>: ver historial del pedido antes de entregar." : null,
     "",
     `<b>${esc(o.fullName)}</b> · <a href="https://wa.me/${o.phone}">+${o.phone}</a>`,
-    `📍 ${esc(a.street)}, ${esc(a.neighborhood)}, CP ${esc(a.postalCode)}`,
+    deliveryLine(o),
     a.references ? `🧭 ${esc(a.references)}` : null,
     o.notes ? `📝 ${esc(o.notes)}` : null,
     "",
     items,
-    `Envío — ${mxn(o.shippingCents)}`,
+    o.discountCents > 0 ? `Descuento${o.couponCode ? ` (${esc(o.couponCode)})` : ""} — −${mxn(o.discountCents)}` : null,
+    o.fulfillment === "pickup" ? "Recoge en cervecería — sin envío" : `Envío — ${o.shippingCents === 0 ? "gratis" : mxn(o.shippingCents)}`,
     `<b>Total ${mxn(o.totalCents)}</b> · ${pay}`,
     "",
-    `Estado: <b>${STATUS_EMOJI[o.status]} ${statusName(o.status)}</b>`,
+    `Estado: <b>${STATUS_EMOJI[o.status]} ${statusName(o.status, o.fulfillment)}</b>`,
     "🪪 Pedir identificación al entregar.",
   ]
     .filter((l) => l !== null)
     .join("\n");
 }
 
-export const statusName = (s: OrderStatus) =>
-  ({
+export const statusName = (s: OrderStatus, f: Fulfillment = "delivery") =>
+  f === "pickup" && s === "shipped"
+    ? "Listo para recoger"
+    : ({
     pending: "Esperando pago",
     paid: "Pagado",
     rejected: "Pago rechazado",
@@ -95,17 +120,22 @@ export const statusName = (s: OrderStatus) =>
   })[s];
 
 /** Botones que el negocio puede tocar en Telegram según el estado actual. */
-export function businessActions(status: OrderStatus, provider: string | null): { label: string; to: OrderStatus }[] {
+export function businessActions(
+  status: OrderStatus,
+  provider: string | null,
+  fulfillment: Fulfillment = "delivery",
+): { label: string; to: OrderStatus }[] {
+  const ship = fulfillment === "pickup" ? "📦 Listo para recoger" : "🛵 En camino";
   switch (status) {
     case "pending":
       return provider === "manual" ? [{ label: "💵 Ya pagó", to: "paid" }] : [];
     case "paid":
       return [
         { label: "🍺 Preparando", to: "preparing" },
-        { label: "🛵 En camino", to: "shipped" },
+        { label: ship, to: "shipped" },
       ];
     case "preparing":
-      return [{ label: "🛵 En camino", to: "shipped" }];
+      return [{ label: ship, to: "shipped" }];
     case "shipped":
       return [{ label: "✅ Entregado", to: "delivered" }];
     default:
@@ -120,9 +150,10 @@ export function customerText(o: MessageOrder, event: "order.created" | "order.pa
     return `¡Hola, ${o.firstName}! Recibimos tu pedido #${o.number} (${items}) por ${mxn(o.totalCents)}. En un momento te escribimos para acordar el pago y la entrega. Síguelo aquí: ${o.trackingUrl}`;
   }
   if (event === "order.paid") {
-    return `¡Salud, ${o.firstName}! 🐐 Recibimos tu pago de ${mxn(o.totalCents)}. Tu pedido #${o.number} ya se está preparando. Te avisamos cuando salga a ruta. Síguelo aquí: ${o.trackingUrl}`;
+    const next = o.fulfillment === "pickup" ? "Te avisamos cuando esté listo para recoger" : "Te avisamos cuando salga a ruta";
+    return `¡Salud, ${o.firstName}! 🐐 Recibimos tu pago de ${mxn(o.totalCents)}. Tu pedido #${o.number} ya se está preparando. ${next}. Síguelo aquí: ${o.trackingUrl}`;
   }
-  return `${o.firstName}, tu pedido #${o.number}: ${STATUS_EMOJI[o.status]} ${CUSTOMER_STATUS_TEXT[o.status]} ${o.trackingUrl}`;
+  return `${o.firstName}, tu pedido #${o.number}: ${STATUS_EMOJI[o.status]} ${customerStatusText(o.status, o.fulfillment)} ${o.trackingUrl}`;
 }
 
 /** Resumen diario para el chat del negocio. `null` si no hay nada que contar (no se manda nada). */

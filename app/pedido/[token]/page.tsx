@@ -11,12 +11,13 @@ import { isPaidLike } from "@/lib/orders/status";
 import { ClearCart } from "./ClearCart";
 import { LiveRefresh } from "./LiveRefresh";
 
-const STEPS = [
-  { key: "paid", label: "Pagado" },
-  { key: "preparing", label: "Preparando" },
-  { key: "shipped", label: "En camino" },
-  { key: "delivered", label: "Entregado" },
-] as const;
+const stepsFor = (pickup: boolean) =>
+  [
+    { key: "paid", label: "Pagado" },
+    { key: "preparing", label: "Preparando" },
+    { key: "shipped", label: pickup ? "Listo para recoger" : "En camino" },
+    { key: "delivered", label: "Entregado" },
+  ] as const;
 
 export const metadata: Metadata = {
   title: `Tu pedido · ${site.brand}`,
@@ -56,6 +57,8 @@ async function OrderStatus({ params, searchParams }: Pick<PageProps<"/pedido/[to
 
   const until = o.reservedUntil ? formatUntil(new Date(o.reservedUntil)) : null;
 
+  const pickup = o.fulfillment === "pickup";
+  const STEPS = stepsFor(pickup);
   const LEADS: Record<typeof o.status, string> = {
     pending: manualPending
       ? "Recibimos tu pedido. Te escribimos por WhatsApp para acordar el pago y la entrega."
@@ -64,9 +67,11 @@ async function OrderStatus({ params, searchParams }: Pick<PageProps<"/pedido/[to
         : o.paymentPending
           ? `Ya generaste tu ficha de pago. En cuanto pagues en OXXO o por SPEI, esta página cambia sola.${until ? ` Tu cerveza queda apartada ${until}` : ""}`
           : `Estamos esperando la confirmación de tu pago; esta página se actualiza sola.${until ? ` Tu cerveza queda apartada ${until}` : ""}`,
-    paid: `¡Salud, ${o.customerFirstName}! Tu pago quedó confirmado. La cabra ya está en eso; te avisamos por WhatsApp cuando salga a ruta.`,
+    paid: `¡Salud, ${o.customerFirstName}! Tu pago quedó confirmado. La cabra ya está en eso; te avisamos por WhatsApp cuando ${pickup ? "esté lista para recoger" : "salga a ruta"}.`,
     preparing: `${o.customerFirstName}, ya estamos preparando tu pedido. Bien fría, como debe ser.`,
-    shipped: "Tu pedido va en camino. Ten a la mano una identificación oficial para recibirlo.",
+    shipped: pickup
+      ? `Ya está listo en ${o.neighborhood}: trae una identificación oficial para recogerlo.`
+      : "Tu pedido va en camino. Ten a la mano una identificación oficial para recibirlo.",
     delivered: "Entregado. Que la disfrutes, y si nos cuentas qué tal, mejor.",
     rejected: "Tu pago no se aprobó. Puedes intentarlo con otra tarjeta o escribirnos por WhatsApp.",
     expired: "El tiempo para pagar este pedido se terminó y liberamos la cerveza apartada. Puedes armarlo de nuevo en la tienda.",
@@ -110,9 +115,15 @@ async function OrderStatus({ params, searchParams }: Pick<PageProps<"/pedido/[to
             <span className="tabular-nums">{formatPrice(i.unitPriceCents * i.quantity)}</span>
           </li>
         ))}
+        {o.totals.discountCents > 0 && (
+          <li className="flex justify-between gap-4 py-3 text-foam-muted">
+            <span>Descuento{o.couponCode && ` (${o.couponCode})`}</span>
+            <span className="tabular-nums">−{formatPrice(o.totals.discountCents)}</span>
+          </li>
+        )}
         <li className="flex justify-between gap-4 py-3 text-foam-muted">
-          <span>Envío a {o.neighborhood}</span>
-          <span className="tabular-nums">{formatPrice(o.totals.shippingCents)}</span>
+          <span>{pickup ? `Recoges en ${o.neighborhood}` : `Envío a ${o.neighborhood}`}</span>
+          <span className="tabular-nums">{o.totals.shippingCents === 0 ? "Gratis" : formatPrice(o.totals.shippingCents)}</span>
         </li>
         <li className="flex justify-between gap-4 py-3 text-lg">
           <span>Total</span>

@@ -1,5 +1,5 @@
 /**
- * Cotización del pedido en servidor: subtotal, envío, mínimo de compra y stock.
+ * Cotización del pedido en servidor: subtotal, descuento, envío, mínimo de compra y stock.
  * Pura (recibe catálogo y zona ya leídos), para probarse con `node --test`.
  */
 import type { CartLine } from "../cart/types.ts";
@@ -13,12 +13,26 @@ export interface PricedProduct {
   available: number | null;
 }
 
+export type FulfillmentKind = "delivery" | "pickup";
+
 export interface DeliveryZone {
   id: string;
   name: string;
+  /** `delivery` pide dirección y cobra envío; `pickup` es recoger en un punto, sin envío. */
+  kind: FulfillmentKind;
   shippingCents: number | null;
   minOrderCents: number | null;
+  /** Envío gratis cuando el subtotal con descuento llega a este monto. */
+  freeShippingFromCents: number | null;
   active: boolean;
+}
+
+/** Cupón ya vigente (fechas, usos y cliente se revisan antes, en la base). */
+export interface CouponRule {
+  code: string;
+  kind: "percent" | "fixed" | "free_shipping";
+  value: number;
+  minSubtotalCents: number;
 }
 
 export interface QuoteLine {
@@ -34,16 +48,26 @@ export type QuoteError =
   | { code: "price_pending"; productId: string; name: string }
   | { code: "zone_unavailable" }
   | { code: "shipping_pending"; zone: string }
-  | { code: "below_minimum"; minOrderCents: number; subtotalCents: number };
+  | { code: "below_minimum"; minOrderCents: number; subtotalCents: number }
+  | { code: "coupon_invalid"; reason: CouponRejection; minSubtotalCents?: number };
+
+export type CouponRejection = "not_found" | "inactive" | "not_started" | "expired" | "exhausted" | "already_used" | "min_subtotal";
 
 export type Quote =
   | {
       ok: true;
       lines: QuoteLine[];
       subtotalCents: number;
+      discountCents: number;
       shippingCents: number;
       totalCents: number;
       zone: DeliveryZone;
+      /** Cupón aplicado (null si no se pidió o no aplica). */
+      coupon: CouponRule | null;
+      /** El cupón pedido no se pudo aplicar: el total no lo incluye. */
+      couponError: Extract<QuoteError, { code: "coupon_invalid" }> | null;
+      /** Cuánto falta para envío gratis (null si no hay umbral o ya aplica). */
+      freeShippingRemainingCents: number | null;
     }
   | { ok: false; errors: QuoteError[] };
 
@@ -51,6 +75,8 @@ export function quoteOrder(
   lines: readonly CartLine[],
   catalog: readonly PricedProduct[],
   zone: DeliveryZone | null,
+  /** Cupón vigente, o el motivo por el que el cupón pedido no vale. */
+  coupon: CouponRule | { rejected: CouponRejection } | null = null,
 ): Quote {
   const byId = new Map(catalog.map((p) => [p.id, p]));
   const errors: QuoteError[] = [];
@@ -74,7 +100,7 @@ export function quoteOrder(
   }
 
   if (!zone || !zone.active) errors.push({ code: "zone_unavailable" });
-  else if (zone.shippingCents === null) errors.push({ code: "shipping_pending", zone: zone.name });
+  else if (zone.kind === "delivery" && zone.shippingCents === null) errors.push({ code: "shipping_pending", zone: zone.name });
 
   const subtotalCents = out.reduce((s, l) => s + l.unitPriceCents * l.quantity, 0);
   if (zone?.active && zone.minOrderCents !== null && errors.length === 0 && subtotalCents < zone.minOrderCents) {
@@ -84,8 +110,52 @@ export function quoteOrder(
   if (errors.length > 0 || out.length === 0) {
     return { ok: false, errors };
   }
-  const shippingCents = zone!.shippingCents!;
-  return { ok: true, lines: out, subtotalCents, shippingCents, totalCents: subtotalCents + shippingCents, zone: zone! };
+  const z = zone!;
+
+  let applied: CouponRule | null = null;
+  let couponError: Extract<QuoteError, { code: "coupon_invalid" }> | null = null;
+  if (coupon && "rejected" in coupon) couponError = { code: "coupon_invalid", reason: coupon.rejected };
+  else if (coupon && subtotalCents < coupon.minSubtotalCents) {
+    couponError = { code: "coupon_invalid", reason: "min_subtotal", minSubtotalCents: coupon.minSubtotalCents };
+  } else if (coupon) applied = coupon;
+
+  const discountCents = applied ? couponDiscount(applied, subtotalCents) : 0;
+  const net = subtotalCents - discountCents;
+
+  let shippingCents = z.kind === "pickup" ? 0 : z.shippingCents!;
+  let freeShippingRemainingCents: number | null = null;
+  if (shippingCents > 0 && applied?.kind === "free_shipping") shippingCents = 0;
+  if (shippingCents > 0 && z.freeShippingFromCents !== null) {
+    if (net >= z.freeShippingFromCents) shippingCents = 0;
+    else freeShippingRemainingCents = z.freeShippingFromCents - net;
+  }
+
+  return {
+    ok: true,
+    lines: out,
+    subtotalCents,
+    discountCents,
+    shippingCents,
+    totalCents: net + shippingCents,
+    zone: z,
+    coupon: applied,
+    couponError,
+    freeShippingRemainingCents,
+  };
+}
+
+/** Descuento en centavos, nunca mayor al subtotal. Porcentaje redondeado hacia abajo (a favor del negocio). */
+export function couponDiscount(c: CouponRule, subtotalCents: number): number {
+  if (c.kind === "percent") return Math.min(subtotalCents, Math.floor((subtotalCents * c.value) / 100));
+  if (c.kind === "fixed") return Math.min(subtotalCents, c.value);
+  return 0;
+}
+
+/** Normaliza lo que escribe la persona: sin espacios, en mayúsculas. null si no parece código. */
+export function normalizeCouponCode(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const c = raw.replace(/\s+/g, "").toUpperCase();
+  return /^[A-Z0-9][A-Z0-9_-]{2,29}$/.test(c) ? c : null;
 }
 
 const mxn = (cents: number) =>
@@ -110,5 +180,25 @@ export function quoteErrorMessage(errors: readonly QuoteError[]): string {
       return `Aún estamos definiendo el costo de envío en ${e.zone}. Pide por WhatsApp.`;
     case "below_minimum":
       return `El pedido mínimo es de ${mxn(e.minOrderCents)}. Llevas ${mxn(e.subtotalCents)}.`;
+    case "coupon_invalid":
+      return couponErrorMessage(e.reason, e.minSubtotalCents);
+  }
+}
+
+export function couponErrorMessage(reason: CouponRejection, minSubtotalCents?: number): string {
+  switch (reason) {
+    case "not_found":
+      return "Ese código no existe. Revisa que esté bien escrito.";
+    case "inactive":
+    case "expired":
+      return "Ese código ya no está vigente.";
+    case "not_started":
+      return "Ese código todavía no está activo.";
+    case "exhausted":
+      return "Ese código ya se agotó. Llegaste tarde a la fiesta.";
+    case "already_used":
+      return "Ya usaste ese código en otro pedido.";
+    case "min_subtotal":
+      return `Ese código aplica en compras desde ${mxn(minSubtotalCents ?? 0)}.`;
   }
 }

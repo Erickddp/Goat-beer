@@ -26,7 +26,7 @@ export function templateFor(event: Event, o: MessageOrder): { name: string; para
     case "order.paid":
       return { name: "goat_pago_confirmado", params: [o.firstName, mxn(o.totalCents), o.number, o.trackingUrl] };
     case "order.status_changed":
-      return { name: "goat_pedido_estado", params: [o.number, statusName(o.status), o.trackingUrl] };
+      return { name: "goat_pedido_estado", params: [o.number, statusName(o.status, o.fulfillment), o.trackingUrl] };
   }
 }
 

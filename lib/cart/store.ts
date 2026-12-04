@@ -40,8 +40,14 @@ export interface CartNotice {
 export interface CheckoutZone {
   id: string;
   name: string;
+  /** `pickup`: recoger en la cervecería (sin dirección ni envío). */
+  kind: "delivery" | "pickup";
   shippingCents: number | null;
   minOrderCents: number | null;
+  /** Envío gratis desde este subtotal (ya con descuento). */
+  freeShippingFromCents: number | null;
+  /** Dirección y horario del punto de recogida, o notas de la zona. */
+  details: string | null;
 }
 
 interface CartUI {
