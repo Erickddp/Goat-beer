@@ -11,6 +11,10 @@ export interface PublicOrder {
   statusLabel: string;
   paymentProvider: "mercadopago" | "manual" | null;
   paymentUrl: string | null;
+  /** El último intento de pago fue rechazado y el pedido sigue abierto para reintentar. */
+  lastPaymentRejected: boolean;
+  /** El último pago quedó pendiente (OXXO / SPEI): el comprador ya generó su ficha. */
+  paymentPending: boolean;
   reservedUntil: string | null;
   totals: { subtotalCents: number; shippingCents: number; totalCents: number; currency: string };
   items: { productId: string; name: string; quantity: number; unitPriceCents: number }[];
@@ -27,6 +31,8 @@ export function publicOrder(o: OrderWithItems): PublicOrder {
     statusLabel: STATUS_LABEL_ES[o.status],
     paymentProvider: o.payment_provider,
     paymentUrl: o.status === "pending" ? o.payment_url : null,
+    lastPaymentRejected: o.status === "pending" && (o.payment_status === "rejected" || o.payment_status === "cancelled"),
+    paymentPending: o.status === "pending" && (o.payment_status === "pending" || o.payment_status === "in_process"),
     reservedUntil: o.status === "pending" && o.reserved_until ? new Date(o.reserved_until).toISOString() : null,
     totals: {
       subtotalCents: o.subtotal_cents,

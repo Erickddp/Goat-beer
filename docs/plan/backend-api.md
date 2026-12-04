@@ -51,7 +51,9 @@ y 48 unidades por línea; doble clic con la misma `idempotencyKey` devuelve el m
 
 ### `GET /api/orders/[token]` y página `/pedido/[token]`
 Estado público del pedido (número corto, estado, totales, artículos; sin teléfono ni dirección completos).
-Mercado Pago regresa aquí; si el webhook aún no llega, la página consulta el pago con `payment_id` y lo aplica.
+Mercado Pago regresa aquí. Si el webhook aún no llega, la página llama a `POST /api/orders/[token]` con el `payment_id`:
+el servidor consulta el pago real, lo aplica y avisa al negocio si quedó pagado (antes el aviso esperaba al cron).
+Muestra "Pago no aprobado" con botón para reintentar, o "Ya generaste tu ficha" para OXXO/SPEI.
 La página vacía el carrito cuando el pedido quedó pagado o enviado por WhatsApp.
 **TODO(frontend):** la página es funcional con los estilos del sitio, falta el diseño final.
 
@@ -83,6 +85,14 @@ Pestañas **Por atender** (pagados + preparando), **En camino**, **Esperando pag
 se actualiza sola cada 30 s. El detalle trae WhatsApp y teléfono del cliente, dirección con enlace al mapa,
 artículos, total, botones de estado (💵 Ya pagó, 🍺 Preparando, 🛵 En camino, ✅ Entregado, cancelar/reembolsar con
 confirmación), nota para el historial y "Ya lo revisé" para quitar la marca de revisión.
+
+### Tienda desde el panel (`/admin` → Tienda)
+Precio (en pesos; vacío = por confirmar), estado (a la venta, próximamente, oculto) y existencias de cada producto
+(vacío = vender sin límite), con vendidos en 30 días y apartados en este momento. Zonas: envío, mínimo y activa.
+Cada cambio queda en `admin_audit` y se ve en "Últimos cambios" con su nota. La tienda pública lo muestra en la siguiente visita.
+Reglas: las existencias no pueden bajar de lo apartado por pedidos en pago, y no se quita el control de stock con apartados.
+API: `GET /api/admin/catalog`, `PATCH /api/admin/products/[id]` (`priceCents`, `status`, `stock`, `note`),
+`PATCH /api/admin/zones/[id]`, `POST /api/admin/zones` (nace inactiva).
 
 ### Admin: `GET /api/admin/orders`, `GET|PATCH /api/admin/orders/[id]`
 Cabecera `Authorization: Bearer <ADMIN_TOKEN>`. La usa `/admin`; también sirve para n8n o una hoja.
@@ -140,6 +150,23 @@ n8n recibe el JSON con `order.customer.whatsappUrl`, artículos, totales y direc
 hoja de pedidos, etc. Si un aviso falla, el cron lo reintenta (pedidos de los últimos 3 días sin `notified_at`).
 
 ## Pruebas
+
+### Mercado Pago simulado (sin credenciales)
+```bash
+MP_WEBHOOK_SECRET=secreto-local npm run mp:mock          # http://localhost:4010
+MP_API_URL=http://localhost:4010 MP_ACCESS_TOKEN=TEST-local MP_WEBHOOK_SECRET=secreto-local \
+CHECKOUT_MODE=mercadopago DATABASE_URL=… npm run dev
+```
+"Ir a pagar" abre una pantalla para elegir: tarjeta aprobada, rechazada, OXXO o SPEI pendiente, o monto distinto.
+Manda el webhook firmado igual que Mercado Pago y regresa a `/pedido`. `POST localhost:4010/pagos/<id>/estado`
+con `{"status":"approved"}` simula que pagaron la ficha de OXXO; `refunded` o `charged_back`, reembolso o contracargo.
+`MP_MOCK_WEBHOOK_DELAY_MS=10000` retrasa el webhook para probar que `/pedido` confirma el pago al regresar.
+
+Probado el 2026-12-04 de punta a punta en navegador: aprobado, rechazado y reintento, OXXO pendiente → pagado
+(la página cambia sola), monto distinto → revisión, reembolso → regresa stock, firma falsa → 401,
+regreso sin webhook → pagado en ~1 s y aviso al negocio.
+
+### Automáticas
 
 ```bash
 npm test                                   # lógica pura (validación, cotización, estados, firma)

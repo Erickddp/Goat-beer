@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import CatalogPanel from "./CatalogPanel";
 
 /**
  * Panel del negocio sobre /api/admin/orders. El token se guarda solo en esta pestaña (sessionStorage).
@@ -24,7 +25,12 @@ interface OrderSummary {
   total_cents: number;
   customer_name: string;
   customer_phone: string;
-  address: { street: string; neighborhood: string; postalCode: string; references: string | null };
+  address: {
+    street: string;
+    neighborhood: string;
+    postalCode: string;
+    references: string | null;
+  };
   payment_provider: "mercadopago" | "manual" | null;
   needs_review: boolean;
   item_count: number;
@@ -40,7 +46,12 @@ interface OrderDetail extends OrderSummary {
   payment_status: string | null;
   reserved_until: string | null;
   paid_at: string | null;
-  items: { product_id: string; product_name: string; unit_price_cents: number; quantity: number }[];
+  items: {
+    product_id: string;
+    product_name: string;
+    unit_price_cents: number;
+    quantity: number;
+  }[];
 }
 
 interface OrderEvent {
@@ -93,8 +104,7 @@ type TabId = (typeof TABS)[number]["id"];
 const TOKEN_KEY = "goat-admin-token";
 const DANGER: Status[] = ["cancelled", "refunded"];
 
-const money = (cents: number) =>
-  (cents / 100).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
+const money = (cents: number) => (cents / 100).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 const orderNumber = (id: string) => id.replace(/-/g, "").slice(0, 6).toUpperCase();
 const when = (iso: string) =>
   new Date(iso).toLocaleString("es-MX", {
@@ -148,7 +158,9 @@ function Login({ onToken }: { onToken: (t: string) => void }) {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch("/api/admin/orders?limit=1", { headers: { Authorization: `Bearer ${value.trim()}` } });
+      const res = await fetch("/api/admin/orders?limit=1", {
+        headers: { Authorization: `Bearer ${value.trim()}` },
+      });
       if (res.ok) {
         try {
           window.sessionStorage.setItem(TOKEN_KEY, value.trim());
@@ -194,7 +206,9 @@ function Login({ onToken }: { onToken: (t: string) => void }) {
       >
         {busy ? "Entrando…" : "Entrar"}
       </button>
-      <p className="mt-4 text-xs text-foam-faint">La clave es el ADMIN_TOKEN configurado en el hosting. Se olvida al cerrar la pestaña.</p>
+      <p className="mt-4 text-xs text-foam-faint">
+        La clave es el ADMIN_TOKEN configurado en el hosting. Se olvida al cerrar la pestaña.
+      </p>
     </form>
   );
 }
@@ -202,24 +216,34 @@ function Login({ onToken }: { onToken: (t: string) => void }) {
 function Orders({ token, onLogout }: { token: string; onLogout: () => void }) {
   const [tab, setTab] = useState<TabId>("todo");
   const [orders, setOrders] = useState<OrderSummary[]>([]);
-  const [counts, setCounts] = useState<{ byStatus: Partial<Record<Status, number>>; review: number } | null>(null);
+  const [counts, setCounts] = useState<{
+    byStatus: Partial<Record<Status, number>>;
+    review: number;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [section, setSection] = useState<"pedidos" | "tienda">("pedidos");
 
   const api = useCallback(
     async <T,>(path: string, init?: RequestInit): Promise<T> => {
       const res = await fetch(path, {
         ...init,
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...init?.headers },
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+          ...init?.headers,
+        },
         cache: "no-store",
       });
       if (res.status === 401) {
         onLogout();
         throw new Error("La sesión terminó.");
       }
-      const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+      const data = (await res.json().catch(() => ({}))) as T & {
+        error?: string;
+      };
       if (!res.ok) throw new Error(data.error ?? `Error ${res.status}`);
       return data;
     },
@@ -231,9 +255,10 @@ function Orders({ token, onLogout }: { token: string; onLogout: () => void }) {
     const query = TABS.find((t) => t.id === tab)!.query;
     const load = async () => {
       try {
-        const data = await api<{ orders: OrderSummary[]; counts: typeof counts }>(
-          `/api/admin/orders?counts=1&limit=100${query ? `&${query}` : ""}`,
-        );
+        const data = await api<{
+          orders: OrderSummary[];
+          counts: typeof counts;
+        }>(`/api/admin/orders?counts=1&limit=100${query ? `&${query}` : ""}`);
         if (!alive) return;
         setOrders(data.orders);
         setCounts(data.counts);
@@ -276,9 +301,26 @@ function Orders({ token, onLogout }: { token: string; onLogout: () => void }) {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-eyebrow uppercase text-gold">Negocio</p>
-          <h1 className="mt-2 font-display text-display-md font-light">Pedidos</h1>
+          <h1 className="mt-2 font-display text-display-md font-light">
+            {section === "pedidos" ? "Pedidos" : "Tienda"}
+          </h1>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <div role="group" aria-label="Sección" className="flex rounded-md border border-gold/30 p-1">
+            {(["pedidos", "tienda"] as const).map((s) => (
+              <button
+                key={s}
+                type="button"
+                aria-pressed={section === s}
+                onClick={() => setSection(s)}
+                className={`min-h-9 cursor-pointer rounded px-4 text-sm transition-colors ${
+                  section === s ? "bg-gold text-ink" : "text-foam-muted hover:text-foam"
+                }`}
+              >
+                {s === "pedidos" ? "Pedidos" : "Tienda"}
+              </button>
+            ))}
+          </div>
           <button
             type="button"
             onClick={() => setReloadKey((k) => k + 1)}
@@ -296,83 +338,92 @@ function Orders({ token, onLogout }: { token: string; onLogout: () => void }) {
         </div>
       </div>
 
-      <div role="tablist" aria-label="Filtrar pedidos" className="mt-8 flex gap-2 overflow-x-auto pb-2">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            role="tab"
-            type="button"
-            aria-selected={tab === t.id}
-            onClick={() => {
-              if (t.id === tab) return;
-              setLoading(true);
-              setTab(t.id);
-              setSelected(null);
-            }}
-            className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-pill border px-4 text-sm transition-colors ${
-              tab === t.id ? "border-gold bg-gold/15 text-foam" : "border-foam/15 text-foam-muted hover:text-foam"
-            }`}
-          >
-            {t.label}
-            {badge(t.id)}
-          </button>
-        ))}
-      </div>
-
-      {error && (
-        <p role="alert" className="mt-4 rounded-md bg-ruby/25 px-4 py-3 text-sm text-foam">
-          {error}
-        </p>
-      )}
-
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_1.1fr]">
-        <ul className="space-y-3" aria-busy={loading}>
-          {!loading && orders.length === 0 && <li className="py-10 text-center text-foam-muted">Nada por aquí.</li>}
-          {orders.map((o) => (
-            <li key={o.id}>
+      {section === "tienda" ? (
+        <CatalogPanel api={api} />
+      ) : (
+        <>
+          <div role="tablist" aria-label="Filtrar pedidos" className="mt-8 flex gap-2 overflow-x-auto pb-2">
+            {TABS.map((t) => (
               <button
+                key={t.id}
+                role="tab"
                 type="button"
-                onClick={() => setSelected(o.id)}
-                aria-current={selected === o.id}
-                className={`w-full cursor-pointer rounded-md border p-4 text-left transition-colors ${
-                  selected === o.id ? "border-gold bg-stout" : "border-foam/10 bg-stout/60 hover:border-gold/40"
+                aria-selected={tab === t.id}
+                onClick={() => {
+                  if (t.id === tab) return;
+                  setLoading(true);
+                  setTab(t.id);
+                  setSelected(null);
+                }}
+                className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-pill border px-4 text-sm transition-colors ${
+                  tab === t.id ? "border-gold bg-gold/15 text-foam" : "border-foam/15 text-foam-muted hover:text-foam"
                 }`}
               >
-                <div className="flex items-center justify-between gap-3">
-                  <span className="font-display text-lg">
-                    #{orderNumber(o.id)}
-                    {o.needs_review && <span title="Revisar"> ⚠️</span>}
-                  </span>
-                  <span className={`rounded-pill px-3 py-0.5 text-xs ${statusClass(o.status)}`}>{LABEL[o.status]}</span>
-                </div>
-                <div className="mt-1 flex justify-between gap-3 text-sm text-foam-muted">
-                  <span className="truncate">
-                    {o.customer_name} · {o.address.neighborhood}
-                  </span>
-                  <span className="tabular-nums text-foam">{money(o.total_cents)}</span>
-                </div>
-                <div className="mt-1 text-xs text-foam-faint">
-                  {when(o.created_at)} · {o.item_count} art. · {o.payment_provider === "manual" ? "WhatsApp" : "Mercado Pago"}
-                </div>
+                {t.label}
+                {badge(t.id)}
               </button>
-            </li>
-          ))}
-        </ul>
+            ))}
+          </div>
 
-        {selected ? (
-          <Detail
-            key={selected}
-            id={selected}
-            api={api}
-            onChanged={() => setReloadKey((k) => k + 1)}
-            onClose={() => setSelected(null)}
-          />
-        ) : (
-          <p className="hidden self-start rounded-md border border-dashed border-foam/15 p-8 text-center text-foam-muted lg:block">
-            Elige un pedido para ver el detalle.
-          </p>
-        )}
-      </div>
+          {error && (
+            <p role="alert" className="mt-4 rounded-md bg-ruby/25 px-4 py-3 text-sm text-foam">
+              {error}
+            </p>
+          )}
+
+          <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_1.1fr]">
+            <ul className="space-y-3" aria-busy={loading}>
+              {!loading && orders.length === 0 && <li className="py-10 text-center text-foam-muted">Nada por aquí.</li>}
+              {orders.map((o) => (
+                <li key={o.id}>
+                  <button
+                    type="button"
+                    onClick={() => setSelected(o.id)}
+                    aria-current={selected === o.id}
+                    className={`w-full cursor-pointer rounded-md border p-4 text-left transition-colors ${
+                      selected === o.id ? "border-gold bg-stout" : "border-foam/10 bg-stout/60 hover:border-gold/40"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="font-display text-lg">
+                        #{orderNumber(o.id)}
+                        {o.needs_review && <span title="Revisar"> ⚠️</span>}
+                      </span>
+                      <span className={`rounded-pill px-3 py-0.5 text-xs ${statusClass(o.status)}`}>
+                        {LABEL[o.status]}
+                      </span>
+                    </div>
+                    <div className="mt-1 flex justify-between gap-3 text-sm text-foam-muted">
+                      <span className="truncate">
+                        {o.customer_name} · {o.address.neighborhood}
+                      </span>
+                      <span className="tabular-nums text-foam">{money(o.total_cents)}</span>
+                    </div>
+                    <div className="mt-1 text-xs text-foam-faint">
+                      {when(o.created_at)} · {o.item_count} art. ·{" "}
+                      {o.payment_provider === "manual" ? "WhatsApp" : "Mercado Pago"}
+                    </div>
+                  </button>
+                </li>
+              ))}
+            </ul>
+
+            {selected ? (
+              <Detail
+                key={selected}
+                id={selected}
+                api={api}
+                onChanged={() => setReloadKey((k) => k + 1)}
+                onClose={() => setSelected(null)}
+              />
+            ) : (
+              <p className="hidden self-start rounded-md border border-dashed border-foam/15 p-8 text-center text-foam-muted lg:block">
+                Elige un pedido para ver el detalle.
+              </p>
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -388,7 +439,11 @@ function Detail({
   onChanged: () => void;
   onClose: () => void;
 }) {
-  const [data, setData] = useState<{ order: OrderDetail; events: OrderEvent[]; allowedNext: Status[] } | null>(null);
+  const [data, setData] = useState<{
+    order: OrderDetail;
+    events: OrderEvent[];
+    allowedNext: Status[];
+  } | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -421,7 +476,10 @@ function Detail({
     setBusy(true);
     setError(null);
     try {
-      await api(`/api/admin/orders/${id}`, { method: "PATCH", body: JSON.stringify(body) });
+      await api(`/api/admin/orders/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      });
       setNote("");
       await load();
       onChanged();
@@ -567,7 +625,9 @@ function Detail({
                 </button>
               ))}
           </div>
-          <p className="mt-2 text-xs text-foam-faint">El cliente recibe aviso de “En camino”, “Entregado” y cancelaciones.</p>
+          <p className="mt-2 text-xs text-foam-faint">
+            El cliente recibe aviso de “En camino”, “Entregado” y cancelaciones.
+          </p>
         </div>
       )}
 

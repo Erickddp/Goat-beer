@@ -7,8 +7,28 @@ import { useRouter } from "next/navigation";
  * Mientras el pedido no esté entregado, pregunta su estado cada pocos segundos y refresca la página
  * en cuanto cambia: el comprador ve "Pago confirmado" sin recargar. Más lento con la pestaña oculta.
  */
-export function LiveRefresh({ token, status }: { token: string; status: string }) {
+export function LiveRefresh({ token, status, paymentId }: { token: string; status: string; paymentId?: string | null }) {
   const router = useRouter();
+
+  // Regreso de Mercado Pago: pedir al servidor que consulte ese pago ya, sin esperar el webhook.
+  useEffect(() => {
+    if (!paymentId) return;
+    let alive = true;
+    fetch(`/api/orders/${token}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ paymentId }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { status?: string; lastPaymentRejected?: boolean; paymentPending?: boolean } | null) => {
+        if (alive && data && (data.status !== status || data.lastPaymentRejected || data.paymentPending)) router.refresh();
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [token, paymentId, status, router]);
+
   useEffect(() => {
     if (["delivered", "cancelled", "refunded", "expired", "rejected"].includes(status)) return;
     let stop = false;

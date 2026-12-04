@@ -187,3 +187,52 @@ test("admin: filtro por varios estados, marca de revisión y resumen diario", { 
   const counts = await repo.orderCounts();
   assert.ok((counts.byStatus.paid ?? 0) >= 1 && (counts.byStatus.preparing ?? 0) >= 1);
 });
+
+test("catálogo desde el panel: precio, stock contra apartado, quitar control y bitácora", { skip }, async () => {
+  const admin = await import("../lib/catalog/admin.ts");
+  await sql`delete from admin_audit`;
+  await sql`delete from inventory where product_id = 't-six'`;
+  await sql`insert into inventory (product_id, stock) values ('t-six', 10)`;
+
+  // Un pedido en pago aparta 3.
+  const r = await repo.createOrder(input("cat-1", 3), "mercadopago");
+  assert.ok(r.ok);
+  assert.equal((await stock()).reserved, 3);
+
+  const price = await admin.updateProduct("t-six", { priceCents: 36000, note: "Nuevo precio" });
+  assert.ok(price.ok && price.changed && price.product.price_cents === 36000);
+
+  const low = await admin.updateProduct("t-six", { stock: 2 });
+  assert.deepEqual(low, { ok: false, reason: "below_reserved", reserved: 3 });
+  const untrack = await admin.updateProduct("t-six", { stock: null });
+  assert.deepEqual(untrack, { ok: false, reason: "reserved_untrack", reserved: 3 });
+
+  const ok = await admin.updateProduct("t-six", { stock: 25 });
+  assert.ok(ok.ok && ok.product.stock === 25 && ok.product.reserved === 3);
+
+  const same = await admin.updateProduct("t-six", { priceCents: 36000 });
+  assert.ok(same.ok && !same.changed);
+
+  assert.deepEqual(await admin.updateProduct("t-nope", { priceCents: 1 }), { ok: false, reason: "not_found" });
+
+  // Al vencer el apartado ya se puede quitar el control de stock.
+  await repo.transitionOrder(r.order.id, "expired", "cron");
+  const freed = await admin.updateProduct("t-six", { stock: null });
+  assert.ok(freed.ok && freed.product.stock === null);
+
+  const log = await admin.recentAudit(10);
+  assert.ok(log.some((a) => a.entity === "product" && a.changes.price_cents?.to === 36000 && a.note === "Nuevo precio"));
+  assert.ok(log.some((a) => a.entity === "inventory" && a.changes.stock?.from === 10 && a.changes.stock?.to === 25));
+  assert.ok(log.some((a) => a.entity === "inventory" && a.changes.stock?.to === null));
+
+  // Zonas: crear inactiva, editar y registrar.
+  await sql`delete from delivery_zones where id = 't-nueva'`;
+  const z = await admin.createZone({ id: "t-nueva", name: "Zona nueva", shippingCents: 9000 });
+  assert.ok(z && z.active === false);
+  assert.equal(await admin.createZone({ id: "t-nueva", name: "Otra" }), null);
+  const z2 = await admin.updateZone("t-nueva", { active: true, minOrderCents: 50000 });
+  assert.ok(z2?.active && z2.min_order_cents === 50000);
+  assert.equal(await admin.updateZone("t-no-existe", { active: true }), null);
+  await sql`delete from delivery_zones where id = 't-nueva'`;
+  await sql`update products set price_cents = 35000 where id = 't-six'`;
+});

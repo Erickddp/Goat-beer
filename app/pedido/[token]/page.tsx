@@ -5,11 +5,9 @@ import { notFound } from "next/navigation";
 import { site, whatsappUrl } from "@/content/site";
 import { formatPrice } from "@/content/products";
 import { hasDatabase } from "@/lib/db";
-import { getOrderByToken, applyMercadoPagoPayment } from "@/lib/orders/repo";
+import { getOrderByToken } from "@/lib/orders/repo";
 import { publicOrder } from "@/lib/orders/public";
 import { isPaidLike } from "@/lib/orders/status";
-import { getPayment } from "@/lib/payments/mercadopago";
-import { config } from "@/lib/config";
 import { ClearCart } from "./ClearCart";
 import { LiveRefresh } from "./LiveRefresh";
 
@@ -46,41 +44,26 @@ async function OrderStatus({ params, searchParams }: Pick<PageProps<"/pedido/[to
   const query = await searchParams;
   if (!hasDatabase()) notFound();
 
-  let order = await getOrderByToken(token);
+  const order = await getOrderByToken(token);
   if (!order) notFound();
-
-  // Al volver de Mercado Pago el webhook puede tardar: se consulta el pago directamente.
-  const paymentId = typeof query.payment_id === "string" ? query.payment_id : null;
-  if (order.status === "pending" && order.payment_provider === "mercadopago" && paymentId && config.mpAccessToken()) {
-    try {
-      const payment = await getPayment(paymentId);
-      if (payment.external_reference === order.id) {
-        await applyMercadoPagoPayment(payment, "return");
-        order = (await getOrderByToken(token)) ?? order;
-      }
-    } catch (err) {
-      console.error("[pedido] sincronizar pago:", err);
-    }
-  }
+  // Si viene de Mercado Pago, <LiveRefresh> confirma el pago con POST /api/orders/[token] (sin efectos al dibujar).
+  const paymentId = typeof query.payment_id === "string" && /^\d{1,20}$/.test(query.payment_id) ? query.payment_id : null;
 
   const o = publicOrder(order);
   const paid = isPaidLike(o.status);
   const manualPending = o.status === "pending" && o.paymentProvider === "manual";
   const wa = whatsappUrl(`¡Hola! Soy ${o.customerFirstName}. Mi pedido es el #${o.number} 🐐`);
 
-  const until = o.reservedUntil
-    ? new Date(o.reservedUntil).toLocaleString("es-MX", {
-        timeZone: "America/Ciudad_Juarez",
-        weekday: "long",
-        hour: "numeric",
-        minute: "2-digit",
-      })
-    : null;
+  const until = o.reservedUntil ? formatUntil(new Date(o.reservedUntil)) : null;
 
   const LEADS: Record<typeof o.status, string> = {
     pending: manualPending
       ? "Recibimos tu pedido. Te escribimos por WhatsApp para acordar el pago y la entrega."
-      : `Estamos esperando la confirmación de tu pago. Si pagaste en OXXO o por SPEI puede tardar un poco; esta página se actualiza sola.${until ? ` Tu cerveza queda apartada hasta el ${until}.` : ""}`,
+      : o.lastPaymentRejected
+        ? `Tu pago no se aprobó. Pasa seguido: intenta con otra tarjeta u otro método.${until ? ` Tu cerveza sigue apartada ${until}` : ""}`
+        : o.paymentPending
+          ? `Ya generaste tu ficha de pago. En cuanto pagues en OXXO o por SPEI, esta página cambia sola.${until ? ` Tu cerveza queda apartada ${until}` : ""}`
+          : `Estamos esperando la confirmación de tu pago; esta página se actualiza sola.${until ? ` Tu cerveza queda apartada ${until}` : ""}`,
     paid: `¡Salud, ${o.customerFirstName}! Tu pago quedó confirmado. La cabra ya está en eso; te avisamos por WhatsApp cuando salga a ruta.`,
     preparing: `${o.customerFirstName}, ya estamos preparando tu pedido. Bien fría, como debe ser.`,
     shipped: "Tu pedido va en camino. Ten a la mano una identificación oficial para recibirlo.",
@@ -91,15 +74,16 @@ async function OrderStatus({ params, searchParams }: Pick<PageProps<"/pedido/[to
     refunded: "Te reembolsamos este pedido. Según tu banco, puede tardar unos días en reflejarse.",
   };
   const lead = LEADS[o.status];
+  const heading = o.lastPaymentRejected ? "Pago no aprobado" : o.statusLabel;
   const retry = o.status === "pending" || o.status === "rejected";
 
   return (
     <>
       {(paid || manualPending) && <ClearCart />}
-      <LiveRefresh token={token} status={o.status} />
+      <LiveRefresh token={token} status={o.status} paymentId={o.status === "pending" ? paymentId : null} />
       <p className="text-sm uppercase tracking-[0.2em] text-gold">Pedido #{o.number}</p>
       <h1 className="mt-3 font-display text-display-md font-light" aria-live="polite">
-        {o.statusLabel}
+        {heading}
       </h1>
       <p className="mt-6 text-lg text-foam-muted">{lead}</p>
 
@@ -142,7 +126,7 @@ async function OrderStatus({ params, searchParams }: Pick<PageProps<"/pedido/[to
             href={o.paymentUrl}
             className="inline-flex min-h-12 items-center rounded-md bg-gold px-6 font-medium text-ink transition-colors hover:bg-gold-soft"
           >
-            {o.status === "rejected" ? "Intentar de nuevo" : "Ir a pagar"}
+            {o.status === "rejected" || o.lastPaymentRejected ? "Intentar de nuevo" : "Ir a pagar"}
           </a>
         )}
         {wa && (
@@ -168,4 +152,15 @@ async function OrderStatus({ params, searchParams }: Pick<PageProps<"/pedido/[to
       </p>
     </>
   );
+}
+
+/** Termina la frase con punto: "hasta las 12:48 a.m." si es hoy (hora de Ciudad Juárez); si no, "hasta el lunes 7 a las 12:18 a. m.". */
+function formatUntil(d: Date): string {
+  const tz = "America/Ciudad_Juarez";
+  const day = (x: Date) => x.toLocaleDateString("es-MX", { timeZone: tz });
+  const time = d.toLocaleTimeString("es-MX", { timeZone: tz, hour: "numeric", minute: "2-digit" });
+  const end = time.endsWith(".") ? "" : ".";
+  if (day(d) === day(new Date())) return `hasta las ${time}${end}`;
+  const date = d.toLocaleDateString("es-MX", { timeZone: tz, weekday: "long", day: "numeric" });
+  return `hasta el ${date} a las ${time}${end}`;
 }
