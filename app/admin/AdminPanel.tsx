@@ -1,0 +1,605 @@
+"use client";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+
+/**
+ * Panel del negocio sobre /api/admin/orders. El token se guarda solo en esta pestaña (sessionStorage).
+ * Pensado para el celular: lista por pestañas, detalle con WhatsApp del cliente y botones de estado.
+ */
+
+type Status =
+  | "pending"
+  | "paid"
+  | "rejected"
+  | "expired"
+  | "preparing"
+  | "shipped"
+  | "delivered"
+  | "cancelled"
+  | "refunded";
+
+interface OrderSummary {
+  id: string;
+  status: Status;
+  total_cents: number;
+  customer_name: string;
+  customer_phone: string;
+  address: { street: string; neighborhood: string; postalCode: string; references: string | null };
+  payment_provider: "mercadopago" | "manual" | null;
+  needs_review: boolean;
+  item_count: number;
+  created_at: string;
+}
+
+interface OrderDetail extends OrderSummary {
+  customer_email: string | null;
+  notes: string | null;
+  subtotal_cents: number;
+  shipping_cents: number;
+  payment_id: string | null;
+  payment_status: string | null;
+  reserved_until: string | null;
+  paid_at: string | null;
+  items: { product_id: string; product_name: string; unit_price_cents: number; quantity: number }[];
+}
+
+interface OrderEvent {
+  from_status: string | null;
+  to_status: string;
+  source: string;
+  note: string | null;
+  created_at: string;
+}
+
+const LABEL: Record<Status, string> = {
+  pending: "Esperando pago",
+  paid: "Pagado",
+  rejected: "Rechazado",
+  expired: "Vencido",
+  preparing: "Preparando",
+  shipped: "En camino",
+  delivered: "Entregado",
+  cancelled: "Cancelado",
+  refunded: "Reembolsado",
+};
+
+const ACTION: Partial<Record<Status, string>> = {
+  paid: "💵 Ya pagó",
+  preparing: "🍺 Preparando",
+  shipped: "🛵 En camino",
+  delivered: "✅ Entregado",
+  cancelled: "Cancelar pedido",
+  refunded: "Reembolsado",
+};
+
+const SOURCE: Record<string, string> = {
+  checkout: "sitio",
+  webhook: "Mercado Pago",
+  admin: "panel",
+  cron: "automático",
+  return: "regreso de pago",
+  telegram: "Telegram",
+};
+
+const TABS = [
+  { id: "todo", label: "Por atender", query: "status=paid,preparing" },
+  { id: "route", label: "En camino", query: "status=shipped" },
+  { id: "pending", label: "Esperando pago", query: "status=pending" },
+  { id: "review", label: "Revisar", query: "review=1" },
+  { id: "all", label: "Todos", query: "" },
+] as const;
+type TabId = (typeof TABS)[number]["id"];
+
+const TOKEN_KEY = "goat-admin-token";
+const DANGER: Status[] = ["cancelled", "refunded"];
+
+const money = (cents: number) =>
+  (cents / 100).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
+const orderNumber = (id: string) => id.replace(/-/g, "").slice(0, 6).toUpperCase();
+const when = (iso: string) =>
+  new Date(iso).toLocaleString("es-MX", {
+    timeZone: "America/Ciudad_Juarez",
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+
+function statusClass(s: Status) {
+  if (s === "paid" || s === "preparing") return "bg-gold text-ink";
+  if (s === "shipped") return "bg-gold/25 text-gold-soft";
+  if (s === "delivered") return "bg-foam/15 text-foam";
+  if (s === "pending") return "border border-foam/30 text-foam-muted";
+  return "bg-ruby/50 text-foam";
+}
+
+function savedToken(): string | null {
+  try {
+    return window.sessionStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** Se carga solo en el navegador (ver AdminClient), así que puede leer sessionStorage al iniciar. */
+export default function AdminPanel() {
+  const [token, setToken] = useState<string | null>(savedToken);
+
+  const logout = useCallback(() => {
+    try {
+      window.sessionStorage.removeItem(TOKEN_KEY);
+    } catch {
+      /* noop */
+    }
+    setToken(null);
+  }, []);
+
+  if (!token) return <Login onToken={setToken} />;
+  return <Orders token={token} onLogout={logout} />;
+}
+
+function Login({ onToken }: { onToken: (t: string) => void }) {
+  const [value, setValue] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/admin/orders?limit=1", { headers: { Authorization: `Bearer ${value.trim()}` } });
+      if (res.ok) {
+        try {
+          window.sessionStorage.setItem(TOKEN_KEY, value.trim());
+        } catch {
+          /* solo en memoria */
+        }
+        onToken(value.trim());
+        return;
+      }
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      setError(data.error ?? "No se pudo entrar.");
+    } catch {
+      setError("Sin conexión.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form onSubmit={submit} className="mx-auto max-w-md">
+      <p className="text-eyebrow uppercase text-gold">Negocio</p>
+      <h1 className="mt-3 font-display text-display-md font-light">Pedidos</h1>
+      <label htmlFor="admin-token" className="mt-8 block text-sm text-foam">
+        Clave de acceso
+      </label>
+      <input
+        id="admin-token"
+        type="password"
+        autoComplete="current-password"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        className="mt-2 block w-full rounded-md border border-foam/15 bg-ink/60 px-4 py-3 text-foam focus:border-gold focus:outline-none"
+      />
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-ruby-bright">
+          {error}
+        </p>
+      )}
+      <button
+        type="submit"
+        disabled={busy || value.trim().length < 16}
+        className="mt-6 min-h-12 w-full cursor-pointer rounded-md bg-gold px-6 font-semibold text-ink transition-colors hover:bg-gold-soft disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {busy ? "Entrando…" : "Entrar"}
+      </button>
+      <p className="mt-4 text-xs text-foam-faint">La clave es el ADMIN_TOKEN configurado en el hosting. Se olvida al cerrar la pestaña.</p>
+    </form>
+  );
+}
+
+function Orders({ token, onLogout }: { token: string; onLogout: () => void }) {
+  const [tab, setTab] = useState<TabId>("todo");
+  const [orders, setOrders] = useState<OrderSummary[]>([]);
+  const [counts, setCounts] = useState<{ byStatus: Partial<Record<Status, number>>; review: number } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const api = useCallback(
+    async <T,>(path: string, init?: RequestInit): Promise<T> => {
+      const res = await fetch(path, {
+        ...init,
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...init?.headers },
+        cache: "no-store",
+      });
+      if (res.status === 401) {
+        onLogout();
+        throw new Error("La sesión terminó.");
+      }
+      const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+      if (!res.ok) throw new Error(data.error ?? `Error ${res.status}`);
+      return data;
+    },
+    [token, onLogout],
+  );
+
+  useEffect(() => {
+    let alive = true;
+    const query = TABS.find((t) => t.id === tab)!.query;
+    const load = async () => {
+      try {
+        const data = await api<{ orders: OrderSummary[]; counts: typeof counts }>(
+          `/api/admin/orders?counts=1&limit=100${query ? `&${query}` : ""}`,
+        );
+        if (!alive) return;
+        setOrders(data.orders);
+        setCounts(data.counts);
+        setError(null);
+      } catch (err) {
+        if (alive) setError((err as Error).message);
+      } finally {
+        if (alive) setLoading(false);
+      }
+    };
+    void load();
+    // Se actualiza solo cada 30 s para ver pedidos nuevos.
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void load();
+    }, 30_000);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [api, tab, reloadKey]);
+
+  const badge = (id: TabId) => {
+    if (!counts) return null;
+    const c = counts.byStatus;
+    const n =
+      id === "todo"
+        ? (c.paid ?? 0) + (c.preparing ?? 0)
+        : id === "route"
+          ? (c.shipped ?? 0)
+          : id === "pending"
+            ? (c.pending ?? 0)
+            : id === "review"
+              ? counts.review
+              : null;
+    return n ? <span className="ml-2 rounded-pill bg-gold px-2 text-xs font-semibold text-ink">{n}</span> : null;
+  };
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-eyebrow uppercase text-gold">Negocio</p>
+          <h1 className="mt-2 font-display text-display-md font-light">Pedidos</h1>
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setReloadKey((k) => k + 1)}
+            className="min-h-11 cursor-pointer rounded-md border border-foam/20 px-4 text-sm text-foam hover:border-gold/60"
+          >
+            Actualizar
+          </button>
+          <button
+            type="button"
+            onClick={onLogout}
+            className="min-h-11 cursor-pointer rounded-md px-4 text-sm text-foam-muted hover:text-foam"
+          >
+            Salir
+          </button>
+        </div>
+      </div>
+
+      <div role="tablist" aria-label="Filtrar pedidos" className="mt-8 flex gap-2 overflow-x-auto pb-2">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            role="tab"
+            type="button"
+            aria-selected={tab === t.id}
+            onClick={() => {
+              if (t.id === tab) return;
+              setLoading(true);
+              setTab(t.id);
+              setSelected(null);
+            }}
+            className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-pill border px-4 text-sm transition-colors ${
+              tab === t.id ? "border-gold bg-gold/15 text-foam" : "border-foam/15 text-foam-muted hover:text-foam"
+            }`}
+          >
+            {t.label}
+            {badge(t.id)}
+          </button>
+        ))}
+      </div>
+
+      {error && (
+        <p role="alert" className="mt-4 rounded-md bg-ruby/25 px-4 py-3 text-sm text-foam">
+          {error}
+        </p>
+      )}
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_1.1fr]">
+        <ul className="space-y-3" aria-busy={loading}>
+          {!loading && orders.length === 0 && <li className="py-10 text-center text-foam-muted">Nada por aquí.</li>}
+          {orders.map((o) => (
+            <li key={o.id}>
+              <button
+                type="button"
+                onClick={() => setSelected(o.id)}
+                aria-current={selected === o.id}
+                className={`w-full cursor-pointer rounded-md border p-4 text-left transition-colors ${
+                  selected === o.id ? "border-gold bg-stout" : "border-foam/10 bg-stout/60 hover:border-gold/40"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <span className="font-display text-lg">
+                    #{orderNumber(o.id)}
+                    {o.needs_review && <span title="Revisar"> ⚠️</span>}
+                  </span>
+                  <span className={`rounded-pill px-3 py-0.5 text-xs ${statusClass(o.status)}`}>{LABEL[o.status]}</span>
+                </div>
+                <div className="mt-1 flex justify-between gap-3 text-sm text-foam-muted">
+                  <span className="truncate">
+                    {o.customer_name} · {o.address.neighborhood}
+                  </span>
+                  <span className="tabular-nums text-foam">{money(o.total_cents)}</span>
+                </div>
+                <div className="mt-1 text-xs text-foam-faint">
+                  {when(o.created_at)} · {o.item_count} art. · {o.payment_provider === "manual" ? "WhatsApp" : "Mercado Pago"}
+                </div>
+              </button>
+            </li>
+          ))}
+        </ul>
+
+        {selected ? (
+          <Detail
+            key={selected}
+            id={selected}
+            api={api}
+            onChanged={() => setReloadKey((k) => k + 1)}
+            onClose={() => setSelected(null)}
+          />
+        ) : (
+          <p className="hidden self-start rounded-md border border-dashed border-foam/15 p-8 text-center text-foam-muted lg:block">
+            Elige un pedido para ver el detalle.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Detail({
+  id,
+  api,
+  onChanged,
+  onClose,
+}: {
+  id: string;
+  api: <T>(path: string, init?: RequestInit) => Promise<T>;
+  onChanged: () => void;
+  onClose: () => void;
+}) {
+  const [data, setData] = useState<{ order: OrderDetail; events: OrderEvent[]; allowedNext: Status[] } | null>(null);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(
+    () =>
+      api<{ order: OrderDetail; events: OrderEvent[]; allowedNext: Status[] }>(`/api/admin/orders/${id}`).then(
+        (d) => {
+          setData(d);
+          setError(null);
+        },
+        (err: Error) => setError(err.message),
+      ),
+    [api, id],
+  );
+
+  useEffect(() => {
+    let alive = true;
+    api<{ order: OrderDetail; events: OrderEvent[]; allowedNext: Status[] }>(`/api/admin/orders/${id}`).then(
+      (d) => alive && setData(d),
+      (err: Error) => alive && setError(err.message),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [api, id]);
+
+  const patch = async (body: Record<string, unknown>, confirmText?: string) => {
+    if (confirmText && !window.confirm(confirmText)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`/api/admin/orders/${id}`, { method: "PATCH", body: JSON.stringify(body) });
+      setNote("");
+      await load();
+      onChanged();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!data) {
+    return <p className="text-foam-muted">{error ?? "Cargando…"}</p>;
+  }
+  const o = data.order;
+  const wa = `https://wa.me/${o.customer_phone}?text=${encodeURIComponent(`¡Hola, ${o.customer_name.split(" ")[0]}! Te escribimos de Drunk G.O.A.T. por tu pedido #${orderNumber(o.id)} 🐐`)}`;
+  const maps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${o.address.street}, ${o.address.neighborhood}, ${o.address.postalCode}, Ciudad Juárez`)}`;
+
+  return (
+    <article className="self-start rounded-md border border-gold/20 bg-stout p-5" aria-labelledby="order-detail-title">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 id="order-detail-title" className="font-display text-2xl">
+            #{orderNumber(o.id)}
+          </h2>
+          <p className="text-sm text-foam-muted">{when(o.created_at)}</p>
+        </div>
+        <span className={`rounded-pill px-3 py-1 text-xs ${statusClass(o.status)}`}>{LABEL[o.status]}</span>
+      </div>
+
+      {o.needs_review && (
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-md bg-ruby/30 px-4 py-3 text-sm">
+          <span>⚠️ Revisar: monto distinto, pago tardío o contracargo. Ve el historial.</span>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => patch({ reviewed: true })}
+            className="shrink-0 cursor-pointer rounded-md border border-foam/30 px-3 py-1.5 hover:border-foam"
+          >
+            Ya lo revisé
+          </button>
+        </div>
+      )}
+
+      <dl className="mt-5 space-y-3 text-sm">
+        <div>
+          <dt className="text-foam-faint">Cliente</dt>
+          <dd className="text-foam">{o.customer_name}</dd>
+          <dd className="mt-1 flex flex-wrap gap-3">
+            <a href={wa} target="_blank" rel="noopener noreferrer" className="text-gold underline underline-offset-2">
+              WhatsApp
+            </a>
+            <a href={`tel:+${o.customer_phone}`} className="text-gold underline underline-offset-2">
+              +{o.customer_phone}
+            </a>
+            {o.customer_email && (
+              <a href={`mailto:${o.customer_email}`} className="text-gold underline underline-offset-2">
+                {o.customer_email}
+              </a>
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-foam-faint">Entrega</dt>
+          <dd className="text-foam">
+            {o.address.street}, {o.address.neighborhood}, CP {o.address.postalCode}
+          </dd>
+          {o.address.references && <dd className="text-foam-muted">Ref.: {o.address.references}</dd>}
+          <dd>
+            <a href={maps} target="_blank" rel="noopener noreferrer" className="text-gold underline underline-offset-2">
+              Abrir en el mapa
+            </a>
+          </dd>
+        </div>
+        {o.notes && (
+          <div>
+            <dt className="text-foam-faint">Notas</dt>
+            <dd className="text-foam">{o.notes}</dd>
+          </div>
+        )}
+      </dl>
+
+      <ul className="mt-5 divide-y divide-foam/10 border-y border-foam/10 text-sm">
+        {o.items.map((i) => (
+          <li key={i.product_id} className="flex justify-between py-2">
+            <span>
+              {i.quantity} × {i.product_name}
+            </span>
+            <span className="tabular-nums">{money(i.unit_price_cents * i.quantity)}</span>
+          </li>
+        ))}
+        <li className="flex justify-between py-2 text-foam-muted">
+          <span>Envío</span>
+          <span className="tabular-nums">{money(o.shipping_cents)}</span>
+        </li>
+        <li className="flex justify-between py-2 text-base">
+          <span>Total</span>
+          <span className="tabular-nums text-gold">{money(o.total_cents)}</span>
+        </li>
+      </ul>
+      <p className="mt-2 text-xs text-foam-faint">
+        {o.payment_provider === "manual" ? "Pedido por WhatsApp (cobro manual)" : "Mercado Pago"}
+        {o.payment_id && ` · pago ${o.payment_id}`}
+        {o.payment_status && ` · ${o.payment_status}`}
+      </p>
+
+      {data.allowedNext.length > 0 && (
+        <div className="mt-6">
+          <label htmlFor="status-note" className="block text-sm text-foam-faint">
+            Nota (opcional, queda en el historial)
+          </label>
+          <input
+            id="status-note"
+            type="text"
+            maxLength={500}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Sale con Luis a las 6"
+            className="mt-1 block w-full rounded-md border border-foam/15 bg-ink/60 px-3 py-2 text-sm text-foam focus:border-gold focus:outline-none"
+          />
+          <div className="mt-3 flex flex-wrap gap-2">
+            {data.allowedNext
+              .filter((s) => ACTION[s])
+              .map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    patch(
+                      { status: s, note: note || undefined },
+                      DANGER.includes(s)
+                        ? `¿Marcar el pedido #${orderNumber(o.id)} como "${LABEL[s]}"? Si es Mercado Pago, el reembolso se hace en su panel.`
+                        : undefined,
+                    )
+                  }
+                  className={`min-h-11 cursor-pointer rounded-md px-4 text-sm font-medium transition-colors disabled:cursor-wait disabled:opacity-60 ${
+                    DANGER.includes(s)
+                      ? "border border-ruby-bright/60 text-ruby-bright hover:bg-ruby/30"
+                      : "bg-gold text-ink hover:bg-gold-soft"
+                  }`}
+                >
+                  {ACTION[s]}
+                </button>
+              ))}
+          </div>
+          <p className="mt-2 text-xs text-foam-faint">El cliente recibe aviso de “En camino”, “Entregado” y cancelaciones.</p>
+        </div>
+      )}
+
+      {error && (
+        <p role="alert" className="mt-4 text-sm text-ruby-bright">
+          {error}
+        </p>
+      )}
+
+      <details className="mt-6 text-sm">
+        <summary className="cursor-pointer text-foam-muted">Historial ({data.events.length})</summary>
+        <ol className="mt-3 space-y-2 border-l border-gold/20 pl-4">
+          {data.events.map((e, i) => (
+            <li key={i}>
+              <span className="text-foam">{LABEL[e.to_status as Status] ?? e.to_status}</span>
+              <span className="text-foam-faint">
+                {" "}
+                · {when(e.created_at)} · {SOURCE[e.source] ?? e.source}
+              </span>
+              {e.note && <p className="text-foam-muted">{e.note}</p>}
+            </li>
+          ))}
+        </ol>
+      </details>
+
+      <button
+        type="button"
+        onClick={onClose}
+        className="mt-6 min-h-11 cursor-pointer text-sm text-foam-muted hover:text-foam lg:hidden"
+      >
+        ← Volver a la lista
+      </button>
+    </article>
+  );
+}

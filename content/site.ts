@@ -31,7 +31,18 @@ export interface SiteConfig {
     responsibleDrinking: string;
     underageNotice: string;
     privacyPath: string;
+    termsPath: string;
     copyrightYear: number;
+    /** Datos del responsable para el aviso de privacidad y los términos. `null` = por confirmar. */
+    business: {
+      legalName: string | null;
+      rfc: string | null;
+      address: string | null;
+      /** Correo para derechos ARCO y aclaraciones. Si es null se usa contact.email. */
+      privacyEmail: string | null;
+    };
+    /** Fecha de la última actualización de los textos legales (AAAA-MM-DD). */
+    legalUpdated: string;
   };
 }
 
@@ -61,7 +72,15 @@ export const site: SiteConfig = {
     responsibleDrinking: "Evita el exceso.",
     underageNotice: "Prohibida la venta a menores de edad.",
     privacyPath: "/aviso-de-privacidad",
+    termsPath: "/terminos",
     copyrightYear: 2026,
+    business: {
+      legalName: null, // TODO: razón social del cliente
+      rfc: null, // TODO
+      address: null, // TODO: domicilio fiscal
+      privacyEmail: null, // TODO
+    },
+    legalUpdated: "2026-12-04",
   },
 };
 

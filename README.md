@@ -23,7 +23,7 @@ npm run lint
 
 | Ruta | Qué hay |
 |---|---|
-| `app/` | Páginas (`/`, `/tienda`, `/aviso-de-privacidad`) y `api/checkout` (mock) |
+| `app/` | Páginas (`/`, `/tienda`, `/pedido/[token]`, `/admin`, `/terminos`, `/aviso-de-privacidad`) y API de pedidos y pagos (ver `docs/plan/backend-api.md`) |
 | `components/hero/` | Age gate y `PourSequence` (secuencia de frames en canvas controlada por scroll) |
 | `components/sections/` | Historia, ficha técnica, cata, ingredientes, maridaje, tienda, reseñas, pedidos, footer |
 | `components/cart/`, `components/shop/` | Drawer del carrito, modal de pago, tarjetas de producto |

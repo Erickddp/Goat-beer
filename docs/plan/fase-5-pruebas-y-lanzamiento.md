@@ -21,17 +21,17 @@
 - [ ] Probar en dispositivos reales: iPhone (Safari), Android (Chrome), escritorio (Chrome, Safari, Firefox).
 - [ ] Accesibilidad: navegación por teclado completa en tienda y checkout, contraste AA, lector de pantalla en el flujo de compra.
 - [ ] Revisión de seguridad: variables de entorno, políticas RLS, límites de peticiones, validación de entradas, cabeceras (CSP básica), que ninguna ruta exponga datos de otros pedidos.
-- [ ] Páginas 404 y de error con marca.
+- [x] Páginas 404 y de error con marca.
 - [ ] Prueba de carga ligera sobre el checkout (no debe vender de más con peticiones simultáneas: stock atómico).
 
 ### Observabilidad
 - [ ] Registro de errores del servidor (Vercel logs o Sentry).
 - [ ] Analítica respetuosa de privacidad (Vercel Analytics, Plausible o similar) y eventos clave: agregar al carrito, iniciar pago, compra.
-- [ ] Alerta si falla el webhook o si hay pedidos `pendiente` atorados.
+- [x] Alerta de pedidos atorados: resumen diario al Telegram del negocio (pagados > 12 h sin salir y pedidos por revisar).
 - [ ] Copia de seguridad de la base de datos (activar y probar una restauración).
 
 ### SEO y compartir
-- [ ] Metadatos y `og-image` con el diseño final, `sitemap.xml`, `robots.txt`, datos estructurados de producto y negocio local.
+- [ ] Metadatos y `og-image` con el diseño final, `sitemap.xml`, `robots.txt` (hechos, activar con `SITE_INDEXABLE=1`), datos estructurados de producto y negocio local.
 - [ ] Google Business Profile y enlaces desde Instagram/Facebook.
 
 ## Semana 6 (28 dic–3 ene): lanzamiento

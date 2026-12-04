@@ -1,6 +1,7 @@
 # Fase 3 — Checkout y pagos (semana 3: 7–13 dic)
 
-> **2026-12-02:** servidor terminado y probado; ver [backend-api.md](backend-api.md). Las casillas de UI marcadas tienen su validación en servidor; falta la interfaz.
+> **2026-12-02:** servidor terminado y probado; ver [backend-api.md](backend-api.md).
+> **2026-12-04:** interfaz del paso de entrega terminada y probada en navegador. Solo faltan los pagos de prueba con credenciales de sandbox.
 
 **Objetivo:** que una compra se pague de punta a punta (en sandbox) y quede registrada.
 
@@ -15,11 +16,11 @@ Alternativa: Stripe, si el cliente quiere cobrar también en USD a El Paso. Deci
 ## Tareas
 
 ### Flujo de compra (UI)
-- [ ] Reemplazar el modal "Pagos en línea muy pronto" por el paso de datos: nombre, teléfono, correo, dirección, referencias, notas.
+- [x] Reemplazar el modal "Pagos en línea muy pronto" por el paso de datos: nombre, teléfono, correo, dirección, referencias, notas (`CheckoutDetails.tsx`, solo en modos `manual`/`mercadopago`).
 - [x] Selector de zona de entrega (hoy solo Ciudad Juárez) con costo de envío y mínimo de compra tomados de `delivery_zones`.
 - [x] Confirmación de mayoría de edad (casilla explícita, además del age gate).
 - [x] Aceptación de términos y aviso de privacidad (casilla con enlace).
-- [ ] Estados de carga y error claros; el botón no se puede pulsar dos veces.
+- [x] Estados de carga y error claros; el botón no se puede pulsar dos veces.
 
 ### Servidor
 - [x] `app/api/checkout/route.ts`: quitar el mock y quedarse con el contrato `CheckoutRequest` / `CheckoutResult` de `lib/cart/types.ts`.
@@ -39,8 +40,8 @@ Alternativa: Stripe, si el cliente quiere cobrar también en USD a El Paso. Deci
 
 ### Páginas
 - [x] `/pedido/[id]` con estado del pedido (acceso por token no adivinable, no por id secuencial).
-- [ ] Páginas de éxito, pendiente (pago en OXXO/SPEI) y fallo, con salida clara a WhatsApp.
-- [ ] Vaciar el carrito solo cuando el pago se confirma.
+- [x] Páginas de éxito, pendiente (pago en OXXO/SPEI) y fallo, con salida clara a WhatsApp (mensajes por estado en `/pedido/[token]`).
+- [x] Vaciar el carrito solo cuando el pago se confirma (o el pedido manual queda registrado).
 
 ### Pruebas
 - [ ] Tarjetas de prueba de la pasarela: aprobada, rechazada, pendiente.

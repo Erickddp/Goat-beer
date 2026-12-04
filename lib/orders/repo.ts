@@ -91,7 +91,14 @@ export async function getOrderById(id: string): Promise<OrderWithItems | null> {
   return { ...order, items: await itemsOf(sql, order.id) };
 }
 
-export async function listOrders(opts: { status?: OrderStatus; needsReview?: boolean; limit?: number; before?: Date }) {
+export async function listOrders(opts: {
+  status?: OrderStatus;
+  /** Varios estados a la vez (p. ej. "por atender" = paid + preparing). */
+  statuses?: OrderStatus[];
+  needsReview?: boolean;
+  limit?: number;
+  before?: Date;
+}) {
   const sql = db();
   const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
   return sql<(OrderRow & { item_count: number })[]>`
@@ -99,10 +106,25 @@ export async function listOrders(opts: { status?: OrderStatus; needsReview?: boo
     from orders o
     where true
       ${opts.status ? sql`and o.status = ${opts.status}` : sql``}
+      ${opts.statuses?.length ? sql`and o.status = any(${opts.statuses})` : sql``}
       ${opts.needsReview ? sql`and o.needs_review` : sql``}
       ${opts.before ? sql`and o.created_at < ${opts.before}` : sql``}
     order by o.created_at desc
     limit ${limit}`;
+}
+
+/** Quita (o pone) la marca de revisión de un pedido. Devuelve false si no existe. */
+export async function setNeedsReview(orderId: string, value: boolean): Promise<boolean> {
+  const r = await db()`update orders set needs_review = ${value}, updated_at = now() where id = ${orderId}`;
+  return r.count > 0;
+}
+
+/** Conteo por estado y pedidos por revisar, para el panel. */
+export async function orderCounts() {
+  const rows = await db()<{ status: OrderStatus; n: number }[]>`
+    select status, count(*)::int as n from orders group by status`;
+  const [review] = await db()<{ n: number }[]>`select count(*)::int as n from orders where needs_review`;
+  return { byStatus: Object.fromEntries(rows.map((r) => [r.status, r.n])) as Partial<Record<OrderStatus, number>>, review: review.n };
 }
 
 export async function getOrderEvents(orderId: string) {
@@ -465,4 +487,30 @@ export async function ordersPendingNotification(limit = 20) {
 
 function isUniqueViolation(err: unknown) {
   return typeof err === "object" && err !== null && (err as { code?: string }).code === "23505";
+}
+
+// ------------------------------------------------------------------ resumen operativo
+
+export interface OpsDigest {
+  /** Pedidos cobrados en las últimas 24 h (por fecha de pago). */
+  paid24h: { count: number; totalCents: number };
+  /** Pagados o preparando: hay que entregarlos. */
+  toFulfill: number;
+  /** Pagados hace más de `stuckHours` y todavía sin avanzar a "en camino". */
+  stuck: { id: string; customer_name: string; paid_at: Date }[];
+  needsReview: number;
+}
+
+export async function opsDigest(stuckHours = 12): Promise<OpsDigest> {
+  const sql = db();
+  const [p] = await sql<{ count: number; total: number }[]>`
+    select count(*)::int as count, coalesce(sum(total_cents), 0)::int as total
+    from orders where paid_at > now() - interval '24 hours'`;
+  const [f] = await sql<{ n: number }[]>`select count(*)::int as n from orders where status in ('paid', 'preparing')`;
+  const stuck = await sql<{ id: string; customer_name: string; paid_at: Date }[]>`
+    select id, customer_name, paid_at from orders
+    where status in ('paid', 'preparing') and paid_at < now() - make_interval(hours => ${stuckHours})
+    order by paid_at limit 10`;
+  const [r] = await sql<{ n: number }[]>`select count(*)::int as n from orders where needs_review`;
+  return { paid24h: { count: p.count, totalCents: p.total }, toFulfill: f.n, stuck, needsReview: r.n };
 }

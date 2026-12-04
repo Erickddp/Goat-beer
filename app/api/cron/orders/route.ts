@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { hasDatabase } from "@/lib/db";
-import { config } from "@/lib/config";
+import { config, siteUrl } from "@/lib/config";
 import { hasBearer, purgeRateLimits } from "@/lib/security";
-import { expireStaleOrders, getOrderById, ordersPendingNotification } from "@/lib/orders/repo";
+import { expireStaleOrders, getOrderById, opsDigest, ordersPendingNotification } from "@/lib/orders/repo";
 import { notifyOrder } from "@/lib/notify";
+import { sendBusinessText } from "@/lib/notify/telegram";
+import { dailyDigestText } from "@/lib/notify/messages";
 
 /**
  * GET /api/cron/orders — mantenimiento de pedidos.
@@ -14,6 +16,8 @@ import { notifyOrder } from "@/lib/notify";
  * 1. Vence pedidos `pending` con la reserva expirada y suelta su inventario.
  * 2. Reintenta los avisos de pedidos pagados que no se pudieron enviar.
  * 3. Limpia contadores viejos del límite de peticiones.
+ * 4. Con `?digest=1` (el cron diario de vercel.json): resumen al Telegram del negocio con ventas,
+ *    pendientes por entregar, pagados atorados (> 12 h) y pedidos por revisar.
  */
 export async function GET(request: Request) {
   if (!hasBearer(request, config.cronSecret())) return NextResponse.json({ error: "No autorizado." }, { status: 401 });
@@ -27,5 +31,26 @@ export async function GET(request: Request) {
     if (await notifyOrder(id, o.status === "pending" ? "order.created" : "order.paid")) notified++;
   }
   const purged = await purgeRateLimits();
-  return NextResponse.json({ ok: true, expired, notified, purged });
+
+  let digest: "sent" | "empty" | "no-channel" | "error" | undefined;
+  if (new URL(request.url).searchParams.get("digest") === "1") {
+    try {
+      const d = await opsDigest(12);
+      const text = dailyDigestText({
+        ...d,
+        stuck: d.stuck.map((s) => ({
+          number: s.id.replace(/-/g, "").slice(0, 6).toUpperCase(),
+          name: s.customer_name,
+          hours: Math.floor((Date.now() - new Date(s.paid_at).getTime()) / 3_600_000),
+        })),
+        adminUrl: `${siteUrl()}/admin`,
+      });
+      if (!text) digest = "empty";
+      else digest = (await sendBusinessText(text)) ? "sent" : "no-channel";
+    } catch (err) {
+      console.error("[cron] resumen diario:", err);
+      digest = "error";
+    }
+  }
+  return NextResponse.json({ ok: true, expired, notified, purged, digest });
 }

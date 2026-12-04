@@ -12,7 +12,7 @@ import { CloseIcon, MinusIcon, PlusIcon, TrashIcon, ArrowIcon } from "@/componen
 import t from "@/content/i18n/es";
 
 export default function CartDrawer() {
-  const { lines, isOpen, close, setQuantity, remove, checkout, notice, dismissNotice, checkoutError } = useCart();
+  const { lines, isOpen, close, setQuantity, remove, startCheckout, notice, dismissNotice, checkoutError } = useCart();
   const products = useCatalog((s) => s.products);
   const [pending, setPending] = useState(false);
   const totals = useCartTotals();
@@ -21,7 +21,7 @@ export default function CartDrawer() {
   const onCheckout = async () => {
     setPending(true);
     try {
-      await checkout();
+      await startCheckout();
     } finally {
       setPending(false);
     }

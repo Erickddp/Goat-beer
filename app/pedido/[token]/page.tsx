@@ -68,12 +68,30 @@ async function OrderStatus({ params, searchParams }: Pick<PageProps<"/pedido/[to
   const manualPending = o.status === "pending" && o.paymentProvider === "manual";
   const wa = whatsappUrl(`¡Hola! Soy ${o.customerFirstName}. Mi pedido es el #${o.number} 🐐`);
 
-  let lead: string;
-  if (paid) lead = `¡Salud, ${o.customerFirstName}! Tu pago quedó confirmado. La cabra ya está en eso.`;
-  else if (manualPending) lead = "Recibimos tu pedido. Te escribimos por WhatsApp para acordar el pago y la entrega.";
-  else if (o.status === "pending") lead = "Estamos esperando la confirmación de tu pago. Esta página se actualiza sola en cuanto llegue.";
-  else if (o.status === "expired") lead = "El tiempo para pagar este pedido se terminó. Puedes armarlo de nuevo en la tienda.";
-  else lead = `Estado: ${o.statusLabel}.`;
+  const until = o.reservedUntil
+    ? new Date(o.reservedUntil).toLocaleString("es-MX", {
+        timeZone: "America/Ciudad_Juarez",
+        weekday: "long",
+        hour: "numeric",
+        minute: "2-digit",
+      })
+    : null;
+
+  const LEADS: Record<typeof o.status, string> = {
+    pending: manualPending
+      ? "Recibimos tu pedido. Te escribimos por WhatsApp para acordar el pago y la entrega."
+      : `Estamos esperando la confirmación de tu pago. Si pagaste en OXXO o por SPEI puede tardar un poco; esta página se actualiza sola.${until ? ` Tu cerveza queda apartada hasta el ${until}.` : ""}`,
+    paid: `¡Salud, ${o.customerFirstName}! Tu pago quedó confirmado. La cabra ya está en eso; te avisamos por WhatsApp cuando salga a ruta.`,
+    preparing: `${o.customerFirstName}, ya estamos preparando tu pedido. Bien fría, como debe ser.`,
+    shipped: "Tu pedido va en camino. Ten a la mano una identificación oficial para recibirlo.",
+    delivered: "Entregado. Que la disfrutes, y si nos cuentas qué tal, mejor.",
+    rejected: "Tu pago no se aprobó. Puedes intentarlo con otra tarjeta o escribirnos por WhatsApp.",
+    expired: "El tiempo para pagar este pedido se terminó y liberamos la cerveza apartada. Puedes armarlo de nuevo en la tienda.",
+    cancelled: "Este pedido se canceló. Si ya habías pagado, el reembolso va en camino por el mismo medio de pago.",
+    refunded: "Te reembolsamos este pedido. Según tu banco, puede tardar unos días en reflejarse.",
+  };
+  const lead = LEADS[o.status];
+  const retry = o.status === "pending" || o.status === "rejected";
 
   return (
     <>
@@ -119,12 +137,12 @@ async function OrderStatus({ params, searchParams }: Pick<PageProps<"/pedido/[to
       </ul>
 
       <div className="mt-10 flex flex-wrap gap-4">
-        {o.status === "pending" && o.paymentUrl && (
+        {retry && o.paymentUrl && (
           <a
             href={o.paymentUrl}
             className="inline-flex min-h-12 items-center rounded-md bg-gold px-6 font-medium text-ink transition-colors hover:bg-gold-soft"
           >
-            Ir a pagar
+            {o.status === "rejected" ? "Intentar de nuevo" : "Ir a pagar"}
           </a>
         )}
         {wa && (
@@ -138,10 +156,10 @@ async function OrderStatus({ params, searchParams }: Pick<PageProps<"/pedido/[to
           </a>
         )}
         <Link
-          href={o.status === "expired" ? "/tienda" : "/"}
+          href={o.status === "expired" || o.status === "cancelled" ? "/tienda" : "/"}
           className="inline-flex min-h-12 items-center rounded-md border border-foam/20 px-6 text-foam transition-colors hover:border-foam/50"
         >
-          {o.status === "expired" ? "Volver a la tienda" : "Volver al inicio"}
+          {o.status === "expired" || o.status === "cancelled" ? "Volver a la tienda" : "Volver al inicio"}
         </Link>
       </div>
 

@@ -11,6 +11,7 @@ import AgeGate from "@/components/hero/AgeGate";
 import SoundToggle from "@/components/hero/SoundToggle";
 import CatalogSync from "@/components/providers/CatalogSync";
 import { getCatalog } from "@/lib/catalog/server";
+import { indexable } from "@/lib/config";
 import "./globals.css";
 
 // Sin precarga: el preloader cubre el primer segundo, así el cambio de fuente no
@@ -71,8 +72,8 @@ export const metadata: Metadata = {
     description: site.description,
     images: ["/og-image.jpg"],
   },
-  // Preview para el cliente: que no se indexe hasta producción
-  robots: { index: false, follow: false },
+  // Preview para el cliente: que no se indexe hasta producción (SITE_INDEXABLE=1 al lanzar)
+  robots: indexable() ? { index: true, follow: true } : { index: false, follow: false },
 };
 
 export const viewport: Viewport = {

@@ -124,3 +124,28 @@ export function customerText(o: MessageOrder, event: "order.created" | "order.pa
   }
   return `${o.firstName}, tu pedido #${o.number}: ${STATUS_EMOJI[o.status]} ${CUSTOMER_STATUS_TEXT[o.status]} ${o.trackingUrl}`;
 }
+
+/** Resumen diario para el chat del negocio. `null` si no hay nada que contar (no se manda nada). */
+export function dailyDigestText(d: {
+  paid24h: { count: number; totalCents: number };
+  toFulfill: number;
+  stuck: { number: string; name: string; hours: number }[];
+  needsReview: number;
+  adminUrl: string;
+}): string | null {
+  if (d.paid24h.count === 0 && d.toFulfill === 0 && d.needsReview === 0) return null;
+  const lines = [
+    "🐐 <b>Resumen del día</b>",
+    d.paid24h.count > 0
+      ? `💰 Ventas últimas 24 h: <b>${d.paid24h.count}</b> ${d.paid24h.count === 1 ? "pedido" : "pedidos"} · ${mxn(d.paid24h.totalCents)}`
+      : "💤 Sin ventas en las últimas 24 h.",
+    `📦 Por entregar: <b>${d.toFulfill}</b>`,
+  ];
+  if (d.stuck.length > 0) {
+    lines.push("", "⚠️ <b>Pagados que no han salido:</b>");
+    for (const s of d.stuck) lines.push(`• #${s.number} · ${esc(s.name)} · hace ${s.hours} h`);
+  }
+  if (d.needsReview > 0) lines.push("", `🔎 Por revisar: <b>${d.needsReview}</b> (monto distinto, pago tardío o contracargo)`);
+  lines.push("", `Panel: ${esc(d.adminUrl)}`);
+  return lines.join("\n");
+}

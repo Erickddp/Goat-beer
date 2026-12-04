@@ -24,6 +24,9 @@ export function siteUrl(): string {
   return `http://localhost:${process.env.PORT ?? 3000}`;
 }
 
+/** "1" cuando el sitio ya es público: robots permite indexar y se quita el noindex. */
+export const indexable = () => process.env.SITE_INDEXABLE === "1";
+
 export const config = {
   /** Minutos que se aparta el inventario mientras se paga en línea. */
   reservationMinutes: () => int(process.env.RESERVATION_MINUTES, 30),

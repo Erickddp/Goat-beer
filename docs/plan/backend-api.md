@@ -1,8 +1,9 @@
 # Backend de pedidos y pagos: guía para el frontend y la operación
 
-Estado al 2026-12-02: **backend de Fase 3 y la parte de servidor de Fase 4 terminados y probados**
-(pruebas automáticas contra Postgres real + flujo completo con un Mercado Pago simulado).
-Falta: la UI del paso de datos de entrega (frontend), credenciales reales y decisiones del cliente.
+Estado al 2026-12-04: **flujo de compra completo** (paso de datos de entrega, pedido, pago, seguimiento),
+**panel del negocio** en `/admin`, textos legales en borrador y endurecimiento de Fase 5.
+Probado con 33 pruebas automáticas (incluye Postgres real) y compra de punta a punta en navegador (modo `manual`).
+Falta: credenciales reales, datos y decisiones del cliente, y validación legal.
 
 ## Modos (`CHECKOUT_MODE`)
 
@@ -69,17 +70,35 @@ Verifica firma, **consulta el pago real a la API**, compara monto y moneda contr
 
 Repetidos y fuera de orden no duplican nada: un aprobado nunca se pisa con un rechazo posterior.
 
+### Paso de datos de entrega (frontend)
+"Pagar" en el carrito llama a `POST /api/checkout/quote`. Si el modo es `manual` o `mercadopago` y hay zonas activas,
+abre `components/cart/CheckoutDetails.tsx`: nombre, teléfono, correo opcional, zona (selector si hay más de una),
+dirección, referencias, notas, total cotizado en vivo y las dos casillas obligatorias (mayoría de edad, términos y aviso).
+Errores de campo junto a cada input, botón bloqueado mientras se envía, misma `idempotencyKey` por apertura.
+Los datos de contacto se recuerdan en el navegador para la siguiente compra. En modo `preview` sigue el modal "muy pronto".
+
+### Panel del negocio: `/admin`
+Página para el celular que usa la API de admin. Se entra con el `ADMIN_TOKEN` (se guarda solo en la pestaña).
+Pestañas **Por atender** (pagados + preparando), **En camino**, **Esperando pago**, **Revisar** y **Todos**, con contadores;
+se actualiza sola cada 30 s. El detalle trae WhatsApp y teléfono del cliente, dirección con enlace al mapa,
+artículos, total, botones de estado (💵 Ya pagó, 🍺 Preparando, 🛵 En camino, ✅ Entregado, cancelar/reembolsar con
+confirmación), nota para el historial y "Ya lo revisé" para quitar la marca de revisión.
+
 ### Admin: `GET /api/admin/orders`, `GET|PATCH /api/admin/orders/[id]`
-Cabecera `Authorization: Bearer <ADMIN_TOKEN>`. Pensado para n8n, una hoja o el futuro panel.
+Cabecera `Authorization: Bearer <ADMIN_TOKEN>`. La usa `/admin`; también sirve para n8n o una hoja.
+Tokens equivocados cuentan contra la IP: 10 cada 15 min y luego responde 429.
 
 ```bash
-# Pedidos pagados
-curl -H "Authorization: Bearer $ADMIN_TOKEN" "https://<dominio>/api/admin/orders?status=paid"
+# Pedidos por atender (varios estados separados por coma) y conteos por estado
+curl -H "Authorization: Bearer $ADMIN_TOKEN" "https://<dominio>/api/admin/orders?status=paid,preparing&counts=1"
 # Pedidos que necesitan revisión
 curl -H "Authorization: Bearer $ADMIN_TOKEN" "https://<dominio>/api/admin/orders?review=1"
 # Cambiar estado (avisa al cliente por los canales configurados; "notifyCustomer": false para no avisar)
 curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
   -d '{"status":"shipped","note":"Va en camino con Luis"}' "https://<dominio>/api/admin/orders/<id>"
+# Quitar la marca de revisión
+curl -X PATCH -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"reviewed":true}' "https://<dominio>/api/admin/orders/<id>"
 ```
 
 Estados: `pending → paid → preparing → shipped → delivered`; también `cancelled`, `refunded`, `expired`, `rejected`.
@@ -88,8 +107,19 @@ Pedidos manuales: el negocio los pasa a `paid` cuando recibe la transferencia o 
 
 ### `GET /api/cron/orders`
 Vence apartados, reintenta avisos fallidos, limpia el límite de peticiones. Cabecera `Bearer <CRON_SECRET>`.
-`vercel.json` lo agenda una vez al día (límite de Vercel Hobby). El checkout también vence apartados al vuelo.
-Para hacerlo cada 5 min: nodo Schedule en n8n → HTTP GET con la cabecera.
+`vercel.json` lo agenda una vez al día a las 8:07 de Ciudad Juárez (15:07 UTC, límite de Vercel Hobby) con `?digest=1`:
+además manda al Telegram del negocio el **resumen del día** (ventas de 24 h, por entregar, pagados que llevan
+más de 12 h sin salir y pedidos por revisar; si no hay nada, no manda nada). El checkout también vence apartados al vuelo.
+Para hacerlo cada 5 min: nodo Schedule en n8n → HTTP GET **sin** `digest` con la cabecera.
+
+### Textos legales, SEO y seguridad
+- `/terminos` y `/aviso-de-privacidad`: borradores en `content/legal.ts` que describen lo que el sitio hace de verdad
+  con los datos. Toman razón social, RFC, domicilio y correo de `site.legal.business` (hoy "por confirmar").
+  **Los debe validar el abogado o contador del cliente.**
+- `robots.txt`, `sitemap.xml` y la meta `robots`: no se indexa nada hasta poner `SITE_INDEXABLE=1` al lanzar.
+- Cabeceras en `next.config.ts`: `nosniff`, `X-Frame-Options: DENY`, `frame-ancestors 'none'`, HSTS,
+  `Permissions-Policy`, y `/pedido/*` sin caché y sin referer (el token no se filtra a otros sitios).
+- Páginas 404 y de error con la marca.
 
 ### `GET /api/health`
 Estado de base, modo y qué integraciones están configuradas (sin mostrar secretos). Para monitoreo.
@@ -118,8 +148,8 @@ TEST_DATABASE_URL=postgres://…/goat_test npm test   # + integración: concurre
 ```
 
 ## Lo que falta para cobrar de verdad
-1. **Frontend:** paso de datos de entrega en el drawer/modal (usa `quote` y `checkout` de arriba) y diseño de `/pedido`.
+1. ~~Frontend: paso de datos de entrega~~ Hecho (2026-12-04). El diseño de `/pedido` es funcional; se pule con los assets finales.
 2. **Cliente:** cuenta de Mercado Pago aprobada para su giro, precios, costo de envío y mínimo, inventario, WhatsApp.
 3. **Erick:** variables en Vercel (`DATABASE_URL`, `CHECKOUT_MODE`, `MP_*`, `ADMIN_TOKEN`, `CRON_SECRET`, avisos),
    `npm run db:migrate` en producción, registrar el webhook en Mercado Pago, pagos de prueba con tarjetas de sandbox.
-4. **Legal:** aviso de privacidad y términos reales (siguen como placeholder).
+4. **Legal:** validar los borradores de `/terminos` y `/aviso-de-privacidad` y llenar `site.legal.business`.

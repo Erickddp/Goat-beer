@@ -49,6 +49,14 @@ export function telegramKeyboard(orderId: string, o: Pick<MessageOrder, "status"
   };
 }
 
+/** Mensaje de texto suelto al chat del negocio (resúmenes y alertas). `null` si Telegram no está configurado. */
+export async function sendBusinessText(html: string): Promise<boolean | null> {
+  const chatId = config.telegramChatId();
+  if (!config.telegramBotToken() || !chatId) return null;
+  await call("sendMessage", { chat_id: chatId, text: html, parse_mode: "HTML", link_preview_options: { is_disabled: true } });
+  return true;
+}
+
 export async function sendBusinessTelegram(orderId: string, o: MessageOrder, headline: string): Promise<boolean | null> {
   const chatId = config.telegramChatId();
   if (!config.telegramBotToken() || !chatId) return null;

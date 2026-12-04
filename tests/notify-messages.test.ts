@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { businessActions, businessTelegramText, customerText, type MessageOrder } from "../lib/notify/messages.ts";
+import { businessActions, businessTelegramText, customerText, dailyDigestText, type MessageOrder } from "../lib/notify/messages.ts";
 import { decodeAction, encodeAction, telegramKeyboard } from "../lib/notify/telegram.ts";
 import { templateFor } from "../lib/notify/whatsapp.ts";
 
@@ -55,4 +55,25 @@ test("mensajes al comprador personalizados", () => {
     name: "goat_pago_confirmado",
     params: ["Ana", "$750.00", "79D70A", "https://x.mx/pedido/abc"],
   });
+});
+
+test("resumen diario: nada que contar → no se manda", () => {
+  assert.equal(
+    dailyDigestText({ paid24h: { count: 0, totalCents: 0 }, toFulfill: 0, stuck: [], needsReview: 0, adminUrl: "https://x.mx/admin" }),
+    null,
+  );
+});
+
+test("resumen diario: ventas, atorados escapados y revisión", () => {
+  const t = dailyDigestText({
+    paid24h: { count: 3, totalCents: 120000 },
+    toFulfill: 2,
+    stuck: [{ number: "ABC123", name: "Luis <x>", hours: 15 }],
+    needsReview: 1,
+    adminUrl: "https://x.mx/admin",
+  })!;
+  assert.match(t, /3<\/b> pedidos · \$1,200\.00/);
+  assert.match(t, /#ABC123 · Luis &lt;x&gt; · hace 15 h/);
+  assert.match(t, /Por revisar: <b>1<\/b>/);
+  assert.match(t, /x\.mx\/admin/);
 });

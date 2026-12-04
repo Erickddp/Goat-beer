@@ -8,17 +8,17 @@
 > No es asesoría legal: el cliente debe validarlo con su contador o abogado.
 - [ ] Confirmar con el cliente que cuenta con **licencias y permisos** para vender y repartir cerveza a domicilio (federales, estatales y municipales).
 - [ ] Confirmar que la **pasarela elegida permite** vender alcohol y qué condiciones pide (leer sus políticas de uso aceptable).
-- [ ] Aviso de privacidad real (reemplaza la página placeholder `app/aviso-de-privacidad/page.tsx`), conforme a la LFPDPPP: responsable, datos que se recogen, finalidades, derechos ARCO, contacto.
-- [ ] Términos y condiciones de venta: precios, formas de pago, entregas, cambios y devoluciones, zona de cobertura.
+- [ ] Aviso de privacidad real, conforme a la LFPDPPP: responsable, datos que se recogen, finalidades, derechos ARCO, contacto. **Borrador listo** en `content/legal.ts` → `/aviso-de-privacidad`; falta validación legal y datos del negocio.
+- [ ] Términos y condiciones de venta: precios, formas de pago, entregas, cambios y devoluciones, zona de cobertura. **Borrador listo** → `/terminos`; falta validación legal.
 - [ ] Política de envíos: horarios, costos, tiempos, qué pasa si no hay nadie.
 - [ ] Verificación de edad en la entrega: el repartidor pide identificación; dejarlo escrito en términos y en la confirmación del pedido.
 - [ ] Leyendas obligatorias visibles ("Evita el exceso", "Prohibida la venta a menores de edad") en footer y checkout. Confirmar con el cliente si hay leyendas sanitarias adicionales exigidas en publicidad de bebidas alcohólicas.
 - [ ] Datos fiscales del negocio en el pie (razón social, RFC) si el cliente lo desea o lo exige la normativa; definir el flujo de facturación (por WhatsApp/correo al inicio).
 
 ## B. Operación de pedidos
-- [ ] Notificación al negocio por cada pedido pagado: WhatsApp y/o correo con resumen, dirección y teléfono (n8n o servicio de correo transaccional).
-- [ ] Correo o mensaje de confirmación al cliente con número de pedido y enlace a `/pedido/[id]`.
-- [ ] Vista sencilla para el cliente del negocio para ver y cambiar el estado del pedido (`pagado → preparando → en camino → entregado`). Opciones: panel protegido en el sitio, tabla en Supabase o una hoja alimentada por n8n; elegir la más simple que el cliente use de verdad.
+- [x] Notificación al negocio por cada pedido pagado (Telegram con botones, n8n, correo). Falta configurar el canal elegido.
+- [x] Correo o mensaje de confirmación al cliente con número de pedido y enlace a `/pedido/[token]` (WhatsApp Cloud API y correo; activar con las credenciales).
+- [x] Vista sencilla para ver y cambiar el estado del pedido: **panel `/admin`** (además de los botones de Telegram).
 - [ ] Definir quién reparte, horarios, tiempos de entrega y qué pasa con pedidos fuera de zona.
 - [ ] Procedimiento de cancelación y reembolso (quién lo ejecuta en la pasarela y cómo se refleja en el inventario).
 

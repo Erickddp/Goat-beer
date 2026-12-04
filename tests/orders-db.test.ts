@@ -156,3 +156,34 @@ test("productos sin inventario se venden sin tocar stock", { skip }, async () =>
   assert.ok(c.ok);
   assert.equal((await sql`select 1 from inventory where product_id = 't-free'`).length, 0);
 });
+
+test("admin: filtro por varios estados, marca de revisión y resumen diario", { skip }, async () => {
+  const a = await repo.createOrder(input("admin-a", 1, "t-free"), "manual");
+  const b = await repo.createOrder(input("admin-b", 1, "t-free"), "manual");
+  assert.ok(a.ok && b.ok);
+  await repo.transitionOrder(a.order.id, "paid", "admin");
+  await repo.transitionOrder(b.order.id, "paid", "admin");
+  await repo.transitionOrder(b.order.id, "preparing", "admin");
+  // Simula un pagado hace 20 h que no ha salido.
+  await sql`update orders set paid_at = now() - interval '20 hours' where id = ${a.order.id}`;
+
+  const toFulfill = await repo.listOrders({ statuses: ["paid", "preparing"] });
+  const ids = toFulfill.map((o) => o.id);
+  assert.ok(ids.includes(a.order.id) && ids.includes(b.order.id));
+  assert.ok(toFulfill.every((o) => o.status === "paid" || o.status === "preparing"));
+
+  assert.equal(await repo.setNeedsReview(a.order.id, true), true);
+  assert.ok((await repo.listOrders({ needsReview: true })).some((o) => o.id === a.order.id));
+  await repo.setNeedsReview(a.order.id, false);
+  assert.ok(!(await repo.listOrders({ needsReview: true })).some((o) => o.id === a.order.id));
+  assert.equal(await repo.setNeedsReview("00000000-0000-0000-0000-000000000000", false), false);
+
+  const d = await repo.opsDigest(12);
+  assert.ok(d.toFulfill >= 2);
+  assert.ok(d.stuck.some((s) => s.id === a.order.id));
+  assert.ok(!d.stuck.some((s) => s.id === b.order.id));
+  assert.ok(d.paid24h.count >= 1);
+
+  const counts = await repo.orderCounts();
+  assert.ok((counts.byStatus.paid ?? 0) >= 1 && (counts.byStatus.preparing ?? 0) >= 1);
+});
