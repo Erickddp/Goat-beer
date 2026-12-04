@@ -15,6 +15,8 @@ import type {
 export const MAX_LINES = 20;
 /** Tope de unidades por línea (igual que el carrito). */
 export const MAX_LINE_QTY = 48;
+/** Tope de unidades por pedido en línea; más que eso es mayoreo y se arregla por WhatsApp. */
+export const MAX_ORDER_UNITS = 60;
 
 const LIMITS = {
   name: 80,
@@ -41,6 +43,8 @@ export interface ValidOrderInput {
   };
   notes: string | null;
   couponCode: string | null;
+  /** Hash de la IP (lo pone la ruta, no el navegador): limita pedidos abiertos por cliente. */
+  clientHash?: string | null;
   idempotencyKey: string | null;
 }
 
@@ -96,6 +100,13 @@ export function parseCheckoutBody(body: unknown): ParseResult {
   const lines = parseLines(b.lines);
   if (!lines || lines.length === 0) {
     return { kind: "invalid", message: "Tu carrito está vacío.", fieldErrors: { lines: "Agrega al menos un producto." } };
+  }
+  if (lines.reduce((s, l) => s + l.quantity, 0) > MAX_ORDER_UNITS) {
+    return {
+      kind: "invalid",
+      message: `Para más de ${MAX_ORDER_UNITS} piezas en un pedido escríbenos por WhatsApp: te armamos precio de mayoreo.`,
+      fieldErrors: { lines: "Demasiadas piezas para un pedido en línea." },
+    };
   }
   const locale = b.locale === "en" ? "en" : "es";
 

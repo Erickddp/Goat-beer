@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
+import { getBeerById } from "@/content/beers";
 import { gsap, useGSAP } from "@/lib/gsap";
 import { useCart } from "@/lib/cart/store";
 import { maxQtyFor } from "@/lib/cart/logic";
@@ -46,6 +48,7 @@ export default function ProductCard({ product }: { product: Product }) {
   const lowStock = available && !soldOut && product.stock != null && product.stock <= LOW_STOCK ? product.stock : null;
   const price = formatPrice(product.priceCents, product.currency);
   const bottles = layoutFor(product.unitsPerPack);
+  const beer = product.beerId ? getBeerById(product.beerId) : undefined;
 
   useEffect(() => {
     if (!added) return;
@@ -154,7 +157,10 @@ export default function ProductCard({ product }: { product: Product }) {
           )}
 
           {/* Piso con reflejo */}
-          <div aria-hidden className="absolute inset-x-0 bottom-0 h-[14%] bg-gradient-to-t from-ink/80 to-transparent" />
+          <div
+            aria-hidden
+            className="absolute inset-x-0 bottom-0 h-[14%] bg-gradient-to-t from-ink/80 to-transparent"
+          />
 
           <div
             className={`absolute inset-x-0 bottom-[6%] top-[12%] [perspective:700px] ${soldOut ? "opacity-40 grayscale" : ""}`}
@@ -229,6 +235,14 @@ export default function ProductCard({ product }: { product: Product }) {
               {product.specs.abv}% ABV · {product.specs.ibu} IBU · {product.specs.volumeMl} ml
             </p>
           )}
+          {beer && (
+            <Link
+              href={`/tienda/${beer.slug}`}
+              className="mt-3 inline-flex min-h-11 items-center self-start text-sm text-gold underline-offset-4 hover:underline"
+            >
+              {t.shop.beerLink(beer.name)}
+            </Link>
+          )}
 
           <div className="mt-auto flex items-center justify-between gap-4 pt-6">
             <span className={`font-display tabular-nums ${price ? "text-2xl text-foam" : "text-sm text-foam-muted"}`}>
@@ -249,9 +263,7 @@ export default function ProductCard({ product }: { product: Product }) {
                 disabled={atMax && !added}
                 aria-label={atMax && !added ? `${product.name}: ${t.cart.maxReached}` : t.shop.addAria(product.name)}
                 className={`inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-md px-5 font-semibold transition-[background-color,box-shadow,color] duration-200 disabled:cursor-not-allowed disabled:opacity-50 ${
-                  added
-                    ? "bg-foam text-ink"
-                    : "bg-gold text-ink hover:bg-gold-soft hover:shadow-gold-glow"
+                  added ? "bg-foam text-ink" : "bg-gold text-ink hover:bg-gold-soft hover:shadow-gold-glow"
                 }`}
               >
                 {added ? <CheckIcon className="size-4" /> : <PlusIcon className="size-4" />}

@@ -1,3 +1,4 @@
+import { jsonOrNull } from "@/lib/security";
 import { NextResponse, after } from "next/server";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { hasDatabase } from "@/lib/db";
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
   if (!secret || !same(got, secret)) return NextResponse.json({ ok: false }, { status: 401 });
   if (!hasDatabase()) return NextResponse.json({ ok: true });
 
-  const update = (await request.json().catch(() => ({}))) as CallbackUpdate;
+  const update = ((await jsonOrNull(request, 65_536)) ?? {}) as CallbackUpdate;
   const cb = update.callback_query;
   if (!cb?.data || !cb.message) return NextResponse.json({ ok: true });
 

@@ -41,6 +41,7 @@ const ENV: Record<string, string> = {
   NEXT_PUBLIC_SITE_URL: BASE,
   NEXT_DIST_DIR: DIST,
   CHECKOUT_RATE_LIMIT: "1000",
+  OPEN_ORDERS_PER_CLIENT: "1000",
   NEXT_TELEMETRY_DISABLED: "1",
 };
 // Que ningún aviso real salga durante la prueba aunque el entorno tenga llaves.
@@ -298,7 +299,7 @@ test("recoger en la cervecería con cupón: cobra con descuento y el negocio lo 
   await page.getByRole("button", { name: /código de descuento/ }).click();
   await page.getByLabel("Código de descuento").fill("noexiste");
   await page.getByRole("button", { name: "Aplicar" }).click();
-  await page.getByText(/Ese código no existe/).waitFor();
+  await page.getByText(/Ese código no es válido/).waitFor();
   await page.getByRole("button", { name: "Quitar" }).click();
   await page.getByLabel("Código de descuento").fill("e2e10");
   await page.getByLabel("Código de descuento").press("Enter");

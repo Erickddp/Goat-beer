@@ -13,16 +13,16 @@ Revisión del 2026-12-04 sobre lo que ya está construido.
 | Formas de entrega | Zonas a domicilio y puntos de recogida, con su mínimo, costo, envío gratis y detalles. Varias por ciudad. |
 | Cambios de UX | La tienda no conoce ids de producto; los datos vienen de `content/` o de la base con la misma forma (`Product`). El copy vive en `content/i18n/es.ts` y los colores en tokens de Tailwind. El checkout y el panel hablan con la API documentada en `backend-api.md`: se puede rediseñar la UI sin tocar reglas de cobro. |
 | Ilustración del pack | La tarjeta dibuja 1, 3 o 5 botellas según el tamaño (4, 8, 24… usan la más cercana). |
-| Red de seguridad | 54 pruebas automáticas (`npm test`) y `npm run e2e` con 8 escenarios de compra en navegador. Cualquier cambio grande de UX se valida con estas dos. |
+| Ficha por cerveza | `content/beers.ts` (estilo, números, notas, ingredientes, maridajes, imagen) y página `/tienda/[slug]` con datos estructurados de producto, en el sitemap. Cada producto apunta a su cerveza con `beerId` (columna `products.beer_id`). |
+| Red de seguridad | 57 pruebas automáticas (`npm test`) y `npm run e2e` con 8 escenarios de compra en navegador. Cualquier cambio grande de UX se valida con estas dos. |
 
 ## Recomendado antes de tener 3 o más cervezas
 
 1. **Agrupar presentaciones por cerveza.** Con 5 cervezas × 3 presentaciones la tienda tendría 15 tarjetas.
    Propuesta: campo `beer` (familia) en `products` y una tarjeta por cerveza con selector botella / six / caja.
    Es un cambio de datos chico, pero la tarjeta nueva es una decisión de diseño con el cliente.
-2. **Ficha por cerveza en datos.** Las secciones Ficha técnica, Notas de cata, Ingredientes y Maridaje hoy cuentan
-   la historia de la Mezquite Stout con copy fijo. Para más estilos: tabla o archivo `beers` (specs, notas,
-   ingredientes, maridajes, imágenes) y página `/tienda/[slug]` por cerveza (también ayuda al SEO local).
+2. ~~Ficha por cerveza en datos~~ Hecho: `content/beers.ts` + `/tienda/[slug]`. Falta que las secciones del home
+   (Ficha técnica, Notas, Ingredientes, Maridaje) dejen de ser solo de la Stout cuando haya una segunda cerveza.
 3. **Fotos por producto desde el panel.** Hoy todas usan la botella de la Stout. Subida a Vercel Blob y campo `image`.
 
 ## Cuando el cliente lo pida

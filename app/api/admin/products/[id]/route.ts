@@ -1,3 +1,4 @@
+import { jsonOrNull } from "@/lib/security";
 import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { adminGuard } from "@/lib/admin";
@@ -17,7 +18,7 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/admin/prod
   if (denied) return denied;
   const { id } = await ctx.params;
 
-  const parsed = parseProductPatch(await request.json().catch(() => null));
+  const parsed = parseProductPatch(await jsonOrNull(request));
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
 
   const result = await updateProduct(id, parsed.value);

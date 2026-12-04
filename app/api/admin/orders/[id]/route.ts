@@ -1,3 +1,4 @@
+import { readJson } from "@/lib/security";
 import { NextResponse, after } from "next/server";
 import { getOrderById, getOrderEvents, setNeedsReview, transitionOrder } from "@/lib/orders/repo";
 import { adminGuard } from "@/lib/admin";
@@ -33,11 +34,9 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/admin/orde
   const { id } = await ctx.params;
 
   let body: { status?: unknown; note?: unknown; notifyCustomer?: unknown; reviewed?: unknown } = {};
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "JSON inválido." }, { status: 400 });
-  }
+  const read = await readJson(request);
+  if (!read.ok) return NextResponse.json({ error: "JSON inválido." }, { status: read.status });
+  if (typeof read.body === "object" && read.body !== null) body = read.body as typeof body;
   if (body.status === undefined && typeof body.reviewed === "boolean") {
     if (!(await setNeedsReview(id, !body.reviewed))) {
       return NextResponse.json({ error: "Pedido no encontrado." }, { status: 404 });

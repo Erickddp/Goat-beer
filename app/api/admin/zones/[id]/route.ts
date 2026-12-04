@@ -1,3 +1,4 @@
+import { jsonOrNull } from "@/lib/security";
 import { NextResponse } from "next/server";
 import { adminGuard } from "@/lib/admin";
 import { updateZone } from "@/lib/catalog/admin";
@@ -11,7 +12,7 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/admin/zone
   const denied = await adminGuard(request);
   if (denied) return denied;
   const { id } = await ctx.params;
-  const body = await request.json().catch(() => null);
+  const body = (await jsonOrNull(request)) as { note?: unknown } | null;
   const parsed = parseZonePatch(body);
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
   const note = typeof body?.note === "string" ? body.note.slice(0, 300) : null;

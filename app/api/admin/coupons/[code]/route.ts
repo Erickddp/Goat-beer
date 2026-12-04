@@ -1,3 +1,4 @@
+import { jsonOrNull } from "@/lib/security";
 import { NextResponse } from "next/server";
 import { adminGuard } from "@/lib/admin";
 import { updateCoupon } from "@/lib/catalog/admin";
@@ -11,11 +12,17 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/admin/coup
   const denied = await adminGuard(request);
   if (denied) return denied;
   const { code } = await ctx.params;
-  const body = await request.json().catch(() => null);
+  const body = (await jsonOrNull(request)) as { note?: unknown } | null;
   const parsed = parseCouponPatch(body);
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
   const note = typeof body?.note === "string" ? body.note.slice(0, 300) : null;
-  const coupon = await updateCoupon(decodeURIComponent(code).toUpperCase(), parsed.value, note);
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(code).toUpperCase();
+  } catch {
+    return NextResponse.json({ error: "Cupón no encontrado." }, { status: 404 });
+  }
+  const coupon = await updateCoupon(decoded, parsed.value, note);
   if (!coupon) return NextResponse.json({ error: "Cupón no encontrado." }, { status: 404 });
   return NextResponse.json({ coupon });
 }

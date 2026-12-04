@@ -36,9 +36,10 @@ try {
         specs: p.specs ? tx.json(p.specs as unknown as postgres.JSONValue) : null,
         image: p.image ? tx.json(p.image as unknown as postgres.JSONValue) : null,
         sku: p.sku ?? null,
+        beer_id: p.beerId ?? null,
         sort_order: i,
       };
-      const always = ["slug", "name", "style", "short_description", "units_per_pack", "specs", "image", "sku"] as const;
+      const always = ["slug", "name", "style", "short_description", "units_per_pack", "specs", "image", "sku", "beer_id"] as const;
       const commercial = ["price_cents", "status", "featured", "sort_order"] as const;
       const update = force ? [...always, ...commercial] : always;
       await tx`

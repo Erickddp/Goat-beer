@@ -4,7 +4,7 @@ import { checkoutMode } from "@/lib/config";
 import { parseLines } from "@/lib/orders/validate";
 import { normalizeCouponCode, quoteErrorMessage } from "@/lib/orders/pricing";
 import { listActiveZones, quote } from "@/lib/orders/repo";
-import { rateLimit } from "@/lib/security";
+import { rateLimit, readJson } from "@/lib/security";
 
 /**
  * POST /api/checkout/quote — total antes de pagar (para el paso de datos de entrega).
@@ -20,11 +20,9 @@ export async function POST(request: Request) {
   if (!limit.ok) return NextResponse.json({ error: "Demasiados intentos." }, { status: 429 });
 
   let body: { lines?: unknown; zoneId?: unknown; couponCode?: unknown } = {};
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Solicitud inválida." }, { status: 400 });
-  }
+  const read = await readJson(request);
+  if (!read.ok) return NextResponse.json({ error: "Solicitud inválida." }, { status: read.status });
+  if (typeof read.body === "object" && read.body !== null) body = read.body as typeof body;
 
   try {
     const zones = (await listActiveZones()).map((z) => ({

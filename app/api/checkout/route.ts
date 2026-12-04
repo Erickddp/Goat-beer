@@ -10,7 +10,7 @@ import { createOrder, expireStaleOrders, getOrderById, setPaymentUrl, transition
 import { isPaidLike } from "@/lib/orders/status";
 import { createPreference } from "@/lib/payments/mercadopago";
 import { notifyOrder } from "@/lib/notify";
-import { rateLimit } from "@/lib/security";
+import { clientHash, rateLimit } from "@/lib/security";
 
 const MAX_BODY_BYTES = 16_000;
 
@@ -64,7 +64,7 @@ export async function POST(request: Request) {
 
   let created;
   try {
-    created = await createOrder(parsed.input, mode === "manual" ? "manual" : "mercadopago");
+    created = await createOrder({ ...parsed.input, clientHash: clientHash(request) }, mode === "manual" ? "manual" : "mercadopago");
   } catch (err) {
     console.error("[checkout] createOrder:", err);
     return error("No pudimos crear tu pedido. Intenta de nuevo en un momento.", 503);

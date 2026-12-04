@@ -26,6 +26,7 @@ interface ProductRow {
   specs: Product["specs"] | null;
   image: Product["image"] | null;
   sku: string | null;
+  beer_id: string | null;
   available: number | null;
 }
 
@@ -43,13 +44,14 @@ const toProduct = (r: ProductRow): Product => ({
   ...(r.specs && { specs: r.specs }),
   ...(r.image && { image: r.image }),
   ...(r.sku && { sku: r.sku }),
+  ...(r.beer_id && { beerId: r.beer_id }),
   stock: r.available,
 });
 
 async function queryCatalog(): Promise<Product[]> {
   const rows = await db()<ProductRow[]>`
     select p.id, p.slug, p.name, p.style, p.short_description, p.units_per_pack,
-           p.price_cents, p.currency, p.status, p.featured, p.specs, p.image, p.sku,
+           p.price_cents, p.currency, p.status, p.featured, p.specs, p.image, p.sku, p.beer_id,
            -- Unidades vendibles: la pieza más escasa manda (null = sin control de stock).
            (select greatest(min(floor((i.stock - i.reserved)::numeric / c.quantity)), 0)::int
             from product_components c join inventory_items i on i.id = c.item_id

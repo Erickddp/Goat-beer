@@ -19,11 +19,11 @@ const input = (
   key: string | null,
   qty = 1,
   productId = "t-six",
-  extra: { couponCode?: string | null; phone?: string; zoneId?: string; method?: "delivery" | "pickup" } = {},
+  extra: { couponCode?: string | null; phone?: string; clientHash?: string; zoneId?: string; method?: "delivery" | "pickup" } = {},
 ) => ({
   lines: [{ productId, quantity: qty }],
   locale: "es" as const,
-  customer: { name: "Prueba Automática", phone: extra.phone ?? "526560000000", email: null },
+  customer: { name: "Prueba Automática", phone: extra.phone ?? `5265${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`, email: null },
   delivery: {
     method: extra.method ?? ("delivery" as const),
     zoneId: extra.zoneId ?? "t-zone",
@@ -35,6 +35,7 @@ const input = (
   notes: null,
   couponCode: extra.couponCode ?? null,
   idempotencyKey: key,
+  clientHash: extra.clientHash ?? null,
 });
 
 const stock = async (id = "t-six") =>
@@ -416,4 +417,35 @@ test("inventario por pieza: botella, six y surtido comparten existencias; cambia
   // Reembolso: regresan las 4 botellas.
   await repo.transitionOrder(c.ok ? c.order.id : "", "refunded", "admin");
   assert.deepEqual(await stock("t-botella"), { stock: 10, reserved: 0 });
+});
+
+test("abuso: máximo de pedidos esperando pago por cliente y por teléfono", { skip }, async () => {
+  const opened = [];
+  for (let i = 0; i < 3; i++) {
+    const r = await repo.createOrder(input(`abuse-${i}`, 1, "t-free", { clientHash: "hash-abuso" }), "mercadopago");
+    assert.equal(r.ok, true);
+    opened.push(r);
+  }
+  const blocked = await repo.createOrder(input("abuse-3", 1, "t-free", { clientHash: "hash-abuso" }), "mercadopago");
+  assert.equal(blocked.ok, false);
+  assert.deepEqual(!blocked.ok && blocked.errors, [{ code: "too_many_open" }]);
+  // Otro cliente no se ve afectado
+  assert.equal((await repo.createOrder(input("abuse-other", 1, "t-free", { clientHash: "otro" }), "mercadopago")).ok, true);
+
+  // Por teléfono, aunque cambie la IP
+  const phone = "526569999999";
+  for (let i = 0; i < 3; i++) {
+    assert.equal((await repo.createOrder(input(`ph-${i}`, 1, "t-free", { phone, clientHash: `ip-${i}` }), "manual")).ok, true);
+  }
+  const byPhone = await repo.createOrder(input("ph-3", 1, "t-free", { phone, clientHash: "ip-9" }), "manual");
+  assert.equal(byPhone.ok, false);
+
+  // Al pagar o cancelar uno, se libera el lugar
+  const first = opened[0];
+  assert.ok(first.ok);
+  await sql`update orders set status = 'cancelled' where id = ${first.order.id}`;
+  assert.equal((await repo.createOrder(input("abuse-4", 1, "t-free", { clientHash: "hash-abuso" }), "mercadopago")).ok, true);
+
+  // Un id que no es uuid no truena
+  assert.equal(await repo.setNeedsReview("no-es-uuid", true), false);
 });

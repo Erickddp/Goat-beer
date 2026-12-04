@@ -257,3 +257,20 @@ test("inventario por pieza: líneas que comparten botella se cuentan juntas", ()
   const over = quoteOrder([lines[0], { productId: "uno", quantity: 5 }], catalog, zone, null, { components, free });
   assert.ok(!over.ok && over.errors.every((e) => e.code === "out_of_stock"));
 });
+
+test("pedido en línea con demasiadas piezas se manda a mayoreo; cupón sin pistas", async () => {
+  const { MAX_ORDER_UNITS } = await import("../lib/orders/validate.ts");
+  const { quoteErrorMessage } = await import("../lib/orders/pricing.ts");
+  const lines = [
+    { productId: "a", quantity: MAX_LINE_QTY },
+    { productId: "b", quantity: MAX_ORDER_UNITS - MAX_LINE_QTY + 1 },
+  ];
+  const r = parseCheckoutBody({ ...goodBody, lines });
+  assert.equal(r.kind, "invalid");
+  assert.match(r.kind === "invalid" ? r.message : "", /WhatsApp/);
+  // Sin distinguir si el código existe, está pausado o vencido
+  const msgs = (["not_found", "inactive", "expired", "not_started"] as const).map((reason) =>
+    quoteErrorMessage([{ code: "coupon_invalid", reason }]),
+  );
+  assert.equal(new Set(msgs).size, 1);
+});

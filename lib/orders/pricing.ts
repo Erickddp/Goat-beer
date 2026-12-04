@@ -89,7 +89,8 @@ export type QuoteError =
   | { code: "zone_unavailable" }
   | { code: "shipping_pending"; zone: string }
   | { code: "below_minimum"; minOrderCents: number; subtotalCents: number }
-  | { code: "coupon_invalid"; reason: CouponRejection; minSubtotalCents?: number };
+  | { code: "coupon_invalid"; reason: CouponRejection; minSubtotalCents?: number }
+  | { code: "too_many_open" };
 
 export type CouponRejection = "not_found" | "inactive" | "not_started" | "expired" | "exhausted" | "already_used" | "min_subtotal";
 
@@ -234,18 +235,19 @@ export function quoteErrorMessage(errors: readonly QuoteError[]): string {
       return `El pedido mínimo es de ${mxn(e.minOrderCents)}. Llevas ${mxn(e.subtotalCents)}.`;
     case "coupon_invalid":
       return couponErrorMessage(e.reason, e.minSubtotalCents);
+    case "too_many_open":
+      return "Ya tienes pedidos esperando pago. Termina de pagarlos o espera a que venzan para hacer otro.";
   }
 }
 
 export function couponErrorMessage(reason: CouponRejection, minSubtotalCents?: number): string {
   switch (reason) {
+    // Mismo mensaje para "no existe", "pausado", "vencido" y "aún no empieza": no ayuda a adivinar códigos.
     case "not_found":
-      return "Ese código no existe. Revisa que esté bien escrito.";
     case "inactive":
     case "expired":
-      return "Ese código ya no está vigente.";
     case "not_started":
-      return "Ese código todavía no está activo.";
+      return "Ese código no es válido o ya no está vigente. Revisa que esté bien escrito.";
     case "exhausted":
       return "Ese código ya se agotó. Llegaste tarde a la fiesta.";
     case "already_used":

@@ -5,7 +5,7 @@ import { applyMercadoPagoPayment, getOrderByToken } from "@/lib/orders/repo";
 import { publicOrder } from "@/lib/orders/public";
 import { getPayment } from "@/lib/payments/mercadopago";
 import { notifyOrder } from "@/lib/notify";
-import { rateLimit } from "@/lib/security";
+import { jsonOrNull, rateLimit } from "@/lib/security";
 
 /** GET /api/orders/[token] — estado público de un pedido (sin datos de contacto completos). */
 export async function GET(_request: Request, ctx: RouteContext<"/api/orders/[token]">) {
@@ -28,7 +28,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/orders/[tok
   if (!limit.ok) return NextResponse.json({ error: "Demasiados intentos." }, { status: 429 });
 
   const { token } = await ctx.params;
-  const body = (await request.json().catch(() => ({}))) as { paymentId?: unknown };
+  const body = ((await jsonOrNull(request, 2_048)) ?? {}) as { paymentId?: unknown };
   const paymentId = typeof body.paymentId === "string" || typeof body.paymentId === "number" ? String(body.paymentId) : "";
 
   let order = await getOrderByToken(token);

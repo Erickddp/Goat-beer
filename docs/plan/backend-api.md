@@ -160,8 +160,29 @@ Para hacerlo cada 5 min: nodo Schedule en n8n → HTTP GET **sin** `digest` con 
   `Permissions-Policy`, y `/pedido/*` sin caché y sin referer (el token no se filtra a otros sitios).
 - Páginas 404 y de error con la marca.
 
+### Revisión de seguridad (2026-12-04)
+Revisado: SQL (sin concatenar valores), comparaciones de claves en tiempo constante, firma de Mercado Pago y de
+Telegram, precios siempre calculados en el servidor, tokens de pedido, escape de HTML en avisos, RLS en todas las
+tablas, `npm audit` sin vulnerabilidades y sin secretos en el repo. Corregido:
+
+| Riesgo | Corrección |
+|---|---|
+| Apartar inventario con pedidos falsos | Máximo `OPEN_ORDERS_PER_CLIENT` (3) pedidos esperando pago por cliente (hash de IP, `orders.client_hash`) y por teléfono; máximo 60 piezas por pedido en línea (más = mayoreo por WhatsApp). |
+| Mandar mensajes a correos o teléfonos ajenos | Al crear el pedido solo se avisa al negocio; el cliente recibe mensajes cuando hay pago o cambio confirmado. |
+| IP falsificable en los límites | En Vercel se usa `x-real-ip`; fuera, el último salto de `x-forwarded-for` o `TRUSTED_IP_HEADER`. |
+| Fuerza bruta a `/admin` | Bloqueo real de 15 min tras 10 claves equivocadas por IP; si la base falla, el bloqueo falla cerrado. |
+| Webhook sin firma | En producción (`VERCEL_ENV=production`) sin `MP_WEBHOOK_SECRET` se rechaza; el pago se recupera por la página del pedido y el cron. |
+| Adivinar cupones | Un solo mensaje para "no existe / pausado / vencido / aún no empieza"; la cotización ya tiene tope de 60 por 10 min. |
+| Cuerpos enormes | Todas las rutas leen JSON con tope (16 KB; 2 KB en `/api/orders/[token]`, 64 KB Telegram). |
+| `/api/health` revelaba la configuración | Público: solo `ok` y base. Detalle con `Authorization: Bearer <CRON_SECRET>`. |
+| Ids raros daban error 500 | Validación de uuid y de `decodeURIComponent` en rutas del panel. |
+
+Pendiente consciente: no hay `script-src` en la CSP (los nonces obligan a renderizar todo dinámico y se pierde el
+prerender). "Una vez por cliente" en cupones se basa en el teléfono, que no se verifica: es de mejor esfuerzo.
+La frescura del `ts` de la firma de Mercado Pago no se valida (reenviar un aviso solo vuelve a consultar el pago).
+
 ### `GET /api/health`
-Estado de base, modo y qué integraciones están configuradas (sin mostrar secretos). Para monitoreo.
+Público: `{ ok, database }`. Con `Authorization: Bearer <CRON_SECRET>`: modo e integraciones configuradas (sin valores).
 
 ## Avisos de pedido
 

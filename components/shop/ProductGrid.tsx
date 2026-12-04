@@ -11,11 +11,13 @@ import ProductCard from "./ProductCard";
  * Rejilla de productos. Entrada "vitrina": cada tarjeta se descubre de abajo
  * hacia arriba (clip-path) mientras sube, en lotes según van entrando.
  */
-export default function ProductGrid({ products: initial }: { products?: Product[] }) {
+export default function ProductGrid({ products: initial, beerId }: { products?: Product[]; beerId?: string }) {
   const root = useRef<HTMLUListElement>(null);
   // El servidor manda el catálogo en el HTML; después se sigue el del store (mismo origen).
   const synced = useCatalog((s) => (s.synced ? s.products : null));
-  const products = synced ?? initial ?? [];
+  const all = synced ?? initial ?? [];
+  // En la página de una cerveza solo van sus presentaciones (también cuando llega el catálogo del store).
+  const products = beerId ? all.filter((p) => p.beerId === beerId) : all;
 
   useSectionMotion(root, (q) => {
         const items = q("[data-grid-item]");

@@ -43,6 +43,7 @@ export interface OrderRow {
   public_token: string;
   status: OrderStatus;
   inventory_state: InventoryState;
+  client_hash: string | null;
   subtotal_cents: number;
   shipping_cents: number;
   total_cents: number;
@@ -131,6 +132,7 @@ export async function listOrders(opts: {
 
 /** Quita (o pone) la marca de revisión de un pedido. Devuelve false si no existe. */
 export async function setNeedsReview(orderId: string, value: boolean): Promise<boolean> {
+  if (!UUID_RE.test(orderId)) return false; // la columna es uuid: un id raro daría error 500
   const r = await db()`update orders set needs_review = ${value}, updated_at = now() where id = ${orderId}`;
   return r.count > 0;
 }
@@ -271,6 +273,8 @@ export async function quote(lines: readonly CartLine[], zoneId: string, couponCo
 
 // ------------------------------------------------------------------ creación
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export type CreateOrderResult =
   | { ok: true; order: OrderRow; reused: boolean }
   | { ok: false; errors: QuoteError[] };
@@ -291,6 +295,16 @@ export async function createOrder(input: ValidOrderInput, provider: PaymentProvi
 
   try {
     return await sql.begin(async (tx) => {
+      // Pedidos de mentira que apartan inventario: máximo OPEN_ORDERS_PER_CLIENT (3) esperando pago por cliente (IP) y por teléfono.
+      const [open] = await tx<{ by_client: number; by_phone: number }[]>`
+        select
+          count(*) filter (where ${input.clientHash ?? null}::text is not null and client_hash = ${input.clientHash ?? null})::int as by_client,
+          count(*) filter (where customer_phone = ${input.customer.phone})::int as by_phone
+        from orders where status = 'pending'`;
+      const maxOpen = config.openOrdersPerClient();
+      if (open.by_client >= maxOpen || open.by_phone >= maxOpen) {
+        return { ok: false as const, errors: [{ code: "too_many_open" as const }] };
+      }
       const { catalog, zone, stock } = await loadForQuote(tx, input.lines, input.delivery.zoneId, true);
       // La forma de entrega que eligió la persona debe ser la de la zona (no se puede "recoger" en una zona a domicilio).
       if (zone && zone.kind !== input.delivery.method) return { ok: false as const, errors: [{ code: "zone_unavailable" as const }] };
@@ -310,6 +324,7 @@ export async function createOrder(input: ValidOrderInput, provider: PaymentProvi
         insert into orders ${tx({
           public_token: newPublicToken(),
           idempotency_key: input.idempotencyKey,
+          client_hash: input.clientHash ?? null,
           status: "pending",
           inventory_state: "reserved",
           subtotal_cents: q.subtotalCents,

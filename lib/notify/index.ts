@@ -186,23 +186,19 @@ async function sendEmails(event: OrderEvent, o: OrderWithItems): Promise<boolean
     sent = true;
   }
 
-  if (o.customer_email) {
+  if (o.customer_email && event !== "order.created") {
     const subject =
       event === "order.paid"
         ? `¡Pago recibido! Tu pedido #${num} de ${site.brand}`
-        : event === "order.created"
-          ? `Recibimos tu pedido #${num} de ${site.brand}`
-          : `Tu pedido #${num}: ${STATUS_LABEL_ES[o.status]}`;
+        : `Tu pedido #${num}: ${STATUS_LABEL_ES[o.status]}`;
     await resend(
       [o.customer_email],
       subject,
       `<h2>${esc(subject)}</h2>
        <p>Hola, ${esc(o.customer_name.split(" ")[0])}. ${
-         event === "order.created"
-           ? "Te escribimos por WhatsApp para acordar el pago y la entrega."
-           : event === "order.paid"
-             ? "La cabra ya está preparando tu pedido."
-             : `Tu pedido ahora está: <b>${STATUS_LABEL_ES[o.status]}</b>.`
+         event === "order.paid"
+           ? "La cabra ya está preparando tu pedido."
+           : `Tu pedido ahora está: <b>${STATUS_LABEL_ES[o.status]}</b>.`
        }</p>
        ${itemsHtml(o)}
        <p><a href="${url}">Ver mi pedido</a></p>
@@ -231,7 +227,9 @@ export async function notifyOrder(
     const skip = new Set(opts.skip ?? []);
     const results = await Promise.allSettled([
       skip.has("telegram") ? Promise.resolve(null) : sendBusinessTelegram(order.id, msg, HEADLINE[event]),
-      skip.has("whatsapp") ? Promise.resolve(null) : sendCustomerWhatsApp(event, msg),
+      // Al crear el pedido el teléfono y el correo no están verificados: escribirles serviría para mandar
+      // mensajes de la marca a cualquiera. Al comprador se le escribe cuando paga o cuando el negocio avanza el pedido.
+      skip.has("whatsapp") || event === "order.created" ? Promise.resolve(null) : sendCustomerWhatsApp(event, msg),
       skip.has("n8n") ? Promise.resolve(null) : sendN8n(payload),
       skip.has("email") ? Promise.resolve(null) : sendEmails(event, order),
     ]);

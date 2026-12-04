@@ -42,6 +42,8 @@ export interface Product {
   featured?: boolean;
   specs?: BeerSpecs;
   image?: ProductImage;
+  /** Cerveza a la que pertenece (`content/beers.ts`). Sin valor = surtido, mercancía o próximamente. */
+  beerId?: string;
   /** SKU para la futura integración de pagos/inventario */
   sku?: string;
   /**
@@ -76,6 +78,7 @@ export const products: Product[] = [
     specs: mezquiteStoutSpecs,
     image: bottleImage,
     sku: "DG-MS-355-1",
+    beerId: "mezquite-stout",
   },
   {
     id: "mezquite-stout-6",
@@ -90,6 +93,7 @@ export const products: Product[] = [
     specs: mezquiteStoutSpecs,
     image: bottleImage,
     sku: "DG-MS-355-6",
+    beerId: "mezquite-stout",
   },
   {
     id: "mezquite-stout-12",
@@ -104,6 +108,7 @@ export const products: Product[] = [
     specs: mezquiteStoutSpecs,
     image: bottleImage,
     sku: "DG-MS-355-12",
+    beerId: "mezquite-stout",
   },
   {
     id: "proximamente",

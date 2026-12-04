@@ -34,6 +34,8 @@ export const config = {
   manualReservationHours: () => int(process.env.MANUAL_RESERVATION_HOURS, 24),
   /** Intentos de checkout por IP en la ventana. */
   checkoutRateLimit: () => int(process.env.CHECKOUT_RATE_LIMIT, 20),
+  /** Pedidos esperando pago que puede tener a la vez un mismo cliente (IP) o teléfono. */
+  openOrdersPerClient: () => int(process.env.OPEN_ORDERS_PER_CLIENT, 3),
   checkoutRateWindowSeconds: () => int(process.env.CHECKOUT_RATE_WINDOW_SECONDS, 600),
 
   mpAccessToken: () => process.env.MP_ACCESS_TOKEN ?? null,

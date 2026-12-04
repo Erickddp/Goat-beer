@@ -1,3 +1,4 @@
+import { jsonOrNull } from "@/lib/security";
 import { NextResponse } from "next/server";
 import { adminGuard } from "@/lib/admin";
 import { createZone } from "@/lib/catalog/admin";
@@ -7,7 +8,7 @@ import { parseZonePatch } from "@/lib/catalog/admin-validate";
 export async function POST(request: Request) {
   const denied = await adminGuard(request);
   if (denied) return denied;
-  const parsed = parseZonePatch(await request.json().catch(() => null), true);
+  const parsed = parseZonePatch(await jsonOrNull(request), true);
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
   const { id, name, ...rest } = parsed.value;
   const zone = await createZone({ id: id!, name: name!, ...rest });

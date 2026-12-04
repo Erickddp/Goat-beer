@@ -1,3 +1,4 @@
+import { jsonOrNull } from "@/lib/security";
 import { NextResponse } from "next/server";
 import { adminGuard } from "@/lib/admin";
 import { createCoupon, listCoupons } from "@/lib/catalog/admin";
@@ -18,7 +19,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const denied = await adminGuard(request);
   if (denied) return denied;
-  const parsed = parseCouponInput(await request.json().catch(() => null));
+  const parsed = parseCouponInput(await jsonOrNull(request));
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
   const coupon = await createCoupon(parsed.value);
   if (!coupon) return NextResponse.json({ error: "Ya existe un cupón con ese código." }, { status: 409 });

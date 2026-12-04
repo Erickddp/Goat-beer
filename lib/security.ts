@@ -6,24 +6,38 @@ import "server-only";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { db, hasDatabase } from "./db/index.ts";
 
-/** IP del cliente detrás del proxy de Vercel/Railway. */
+/**
+ * IP del cliente para los límites. Solo se confía en cabeceras que pone el proxy, no el navegador:
+ * - En Vercel, `x-real-ip` (Vercel la reescribe siempre).
+ * - Fuera de Vercel, la cabecera de `TRUSTED_IP_HEADER` (p. ej. `cf-connecting-ip` detrás de Cloudflare), o el
+ *   último salto de `x-forwarded-for` (lo agrega el proxy propio; los primeros los puede inventar el cliente).
+ */
 export function clientIp(request: Request): string {
   const h = request.headers;
-  return (
-    h.get("x-real-ip") ??
-    h.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    h.get("cf-connecting-ip") ??
-    "unknown"
-  );
+  if (process.env.VERCEL) return h.get("x-real-ip") ?? "unknown";
+  const trusted = process.env.TRUSTED_IP_HEADER;
+  if (trusted) return h.get(trusted)?.split(",").pop()?.trim() || "unknown";
+  return h.get("x-forwarded-for")?.split(",").pop()?.trim() || "unknown";
 }
 
 /**
  * Suma un intento a `bucket` para la IP y dice si se pasó del límite.
  * Guarda un hash, no la IP. Si la base falla, deja pasar (no se bloquea a nadie por un error nuestro).
  */
-export async function rateLimit(request: Request, bucket: string, limit: number, windowSeconds: number) {
-  if (!hasDatabase()) return { ok: true, remaining: limit };
-  const key = `${bucket}:${createHash("sha256").update(clientIp(request)).digest("base64url").slice(0, 22)}`;
+/** Hash corto de la IP: identifica al cliente para límites sin guardar la IP. */
+export const clientHash = (request: Request) =>
+  createHash("sha256").update(clientIp(request)).digest("base64url").slice(0, 22);
+
+export async function rateLimit(
+  request: Request,
+  bucket: string,
+  limit: number,
+  windowSeconds: number,
+  /** `closed`: si la base falla, se niega (para candados como el de admin). */
+  onError: "open" | "closed" = "open",
+) {
+  if (!hasDatabase()) return { ok: onError === "open", remaining: limit };
+  const key = `${bucket}:${clientHash(request)}`;
   try {
     const [row] = await db()<{ hits: number }[]>`
       insert into rate_limits (key, window_start, hits) values (${key}, now(), 1)
@@ -36,7 +50,7 @@ export async function rateLimit(request: Request, bucket: string, limit: number,
     return { ok: row.hits <= limit, remaining: Math.max(0, limit - row.hits) };
   } catch (err) {
     console.error("[rate-limit]", err);
-    return { ok: true, remaining: limit };
+    return { ok: onError === "open", remaining: onError === "open" ? limit : 0 };
   }
 }
 
@@ -58,4 +72,28 @@ export function hasBearer(request: Request, secret: string | null): boolean {
   const auth = request.headers.get("authorization") ?? "";
   const m = /^Bearer\s+(.+)$/i.exec(auth);
   return Boolean(m && safeEqual(m[1].trim(), secret));
+}
+
+/** Igual que `readJson`, pero `null` si el cuerpo falta, es muy grande o no es JSON (las validaciones lo rechazan). */
+export async function jsonOrNull(request: Request, maxBytes = 16_384): Promise<unknown> {
+  const r = await readJson(request, maxBytes);
+  return r.ok ? r.body : null;
+}
+
+/** Lee un cuerpo JSON con tope de tamaño (sin tope, `request.json()` lee lo que le manden). */
+export async function readJson(request: Request, maxBytes = 16_384): Promise<{ ok: true; body: unknown } | { ok: false; status: 400 | 413 }> {
+  const len = Number(request.headers.get("content-length") ?? 0);
+  if (len > maxBytes) return { ok: false, status: 413 };
+  let text: string;
+  try {
+    text = await request.text();
+  } catch {
+    return { ok: false, status: 400 };
+  }
+  if (Buffer.byteLength(text) > maxBytes) return { ok: false, status: 413 };
+  try {
+    return { ok: true, body: JSON.parse(text) };
+  } catch {
+    return { ok: false, status: 400 };
+  }
 }

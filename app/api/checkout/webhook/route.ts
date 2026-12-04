@@ -1,3 +1,4 @@
+import { readJson } from "@/lib/security";
 import { NextResponse, after } from "next/server";
 import { hasDatabase } from "@/lib/db";
 import { config } from "@/lib/config";
@@ -22,11 +23,10 @@ export async function POST(request: Request) {
 
   const url = new URL(request.url);
   let body: { type?: string; action?: string; data?: { id?: string | number } } = {};
-  try {
-    body = await request.json();
-  } catch {
-    /* IPN antiguo: todo viene en la query */
-  }
+  // IPN antiguo: todo viene en la query y el cuerpo puede no ser JSON.
+  const read = await readJson(request);
+  if (!read.ok && read.status === 413) return NextResponse.json({ ok: false }, { status: 413 });
+  if (read.ok && typeof read.body === "object" && read.body !== null) body = read.body as typeof body;
 
   const type = body.type ?? url.searchParams.get("type") ?? url.searchParams.get("topic");
   const dataId = String(url.searchParams.get("data.id") ?? body.data?.id ?? url.searchParams.get("id") ?? "");
@@ -44,6 +44,11 @@ export async function POST(request: Request) {
       console.warn("[webhook] firma inválida", { dataId });
       return NextResponse.json({ ok: false, reason: "firma inválida" }, { status: 401 });
     }
+  } else if (process.env.VERCEL_ENV === "production") {
+    // En producción no se aceptan avisos sin firma: cualquiera podría forzar consultas a la API de Mercado Pago.
+    // Los pagos no se pierden: la página del pedido y el cron los vuelven a consultar.
+    console.error("[webhook] MP_WEBHOOK_SECRET no configurada: aviso rechazado. Configúrala en Vercel.");
+    return NextResponse.json({ ok: false, reason: "firma no configurada" }, { status: 401 });
   } else if (process.env.NODE_ENV === "production") {
     console.warn("[webhook] MP_WEBHOOK_SECRET no configurada: no se verifica la firma (el pago sí se consulta a la API).");
   }

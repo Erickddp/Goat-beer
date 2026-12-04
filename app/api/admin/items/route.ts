@@ -1,3 +1,4 @@
+import { jsonOrNull } from "@/lib/security";
 import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { adminGuard } from "@/lib/admin";
@@ -13,7 +14,7 @@ import { CATALOG_TAG } from "@/lib/catalog/server";
 export async function POST(request: Request) {
   const denied = await adminGuard(request);
   if (denied) return denied;
-  const parsed = parseItemInput(await request.json().catch(() => null));
+  const parsed = parseItemInput(await jsonOrNull(request));
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
   const item = await createItem(parsed.value);
   if (!item) return NextResponse.json({ error: "Ya existe una pieza con ese id." }, { status: 409 });
