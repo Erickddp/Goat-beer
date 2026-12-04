@@ -3,7 +3,11 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // `npm run e2e` compila en su propia carpeta para no pisar el build normal ni la URL con la que se compiló.
   distDir: process.env.NEXT_DIST_DIR || ".next",
-  images: { qualities: [60, 75, 92] },
+  images: {
+    qualities: [60, 75, 92],
+    // Fotos subidas desde el panel (Vercel Blob).
+    remotePatterns: [{ protocol: "https", hostname: "*.public.blob.vercel-storage.com" }],
+  },
   poweredByHeader: false,
   async headers() {
     const security = [

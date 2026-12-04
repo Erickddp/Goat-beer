@@ -235,7 +235,8 @@ function Orders({ token, onLogout }: { token: string; onLogout: () => void }) {
         ...init,
         headers: {
           Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
+          // Con FormData (fotos) el navegador pone el Content-Type con su separador.
+          ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
           ...init?.headers,
         },
         cache: "no-store",

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useState } from "react";
 import { pesosToCents } from "@/lib/catalog/admin-validate";
 import { input, saveBtn, slug, type Api } from "./styles";
 import BeersPanel, { type Beer } from "./BeersPanel";
+import ImageUpload, { type UploadedImage } from "./ImageUpload";
 
 /**
  * Pestaña "Tienda" del panel: precios, disponibilidad, existencias, zonas de entrega / recogida y cupones.
@@ -23,6 +24,7 @@ export interface Product {
   beer_id: string | null;
   presentation: string | null;
   featured: boolean;
+  image: UploadedImage | null;
   units_per_pack: number;
   price_cents: number | null;
   status: ProductStatus;
@@ -181,7 +183,7 @@ export default function CatalogPanel({ api }: { api: Api }) {
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           {data.products.map((p) => (
             <ProductEditor
-              key={`${p.id}-${p.price_cents}-${p.status}-${p.beer_id}-${p.presentation}-${p.featured}-${JSON.stringify(p.components)}`}
+              key={`${p.id}-${p.price_cents}-${p.status}-${p.beer_id}-${p.presentation}-${p.featured}-${p.image?.src}-${JSON.stringify(p.components)}`}
               product={p}
               beers={data.beers}
               items={data.items}
@@ -306,6 +308,8 @@ function ProductEditor({
   const [beerId, setBeerId] = useState(p.beer_id ?? "");
   const [label, setLabel] = useState(p.presentation ?? "");
   const [featured, setFeatured] = useState(p.featured);
+  const [image, setImage] = useState<UploadedImage | null>(p.image);
+  const imageDirty = JSON.stringify(image) !== JSON.stringify(p.image);
   /** Receta editable: cantidades como texto para poder borrar y reescribir. */
   const [recipe, setRecipe] = useState(p.components.map((c) => ({ item_id: c.item_id, qty: String(c.quantity) })));
   const [note, setNote] = useState("");
@@ -318,7 +322,7 @@ function ProductEditor({
     parsed.some((r) => r.quantity < 1 || !r.item_id) || new Set(parsed.map((r) => r.item_id)).size !== parsed.length;
   const recipeDirty = !sameComponents(parsed, p.components);
   const shopDirty = (beerId || null) !== p.beer_id || (label.trim() || null) !== p.presentation || featured !== p.featured;
-  const dirty = priceCents !== p.price_cents || status !== p.status || recipeDirty || shopDirty;
+  const dirty = priceCents !== p.price_cents || status !== p.status || recipeDirty || shopDirty || imageDirty;
   const invalid = priceCents === undefined || recipeInvalid;
   const unused = items.filter((it) => !recipe.some((r) => r.item_id === it.id));
 
@@ -332,6 +336,7 @@ function ProductEditor({
     if ((beerId || null) !== p.beer_id) body.beerId = beerId || null;
     if ((label.trim() || null) !== p.presentation) body.presentation = label.trim() || null;
     if (featured !== p.featured) body.featured = featured;
+    if (imageDirty) body.image = image && { ...image, alt: image.alt.trim() || p.name };
     if (note.trim()) body.note = note.trim();
     try {
       await api(`/api/admin/products/${p.id}`, { method: "PATCH", body: JSON.stringify(body) });
@@ -413,6 +418,18 @@ function ProductEditor({
           La que se muestra primero en la tarjeta de su cerveza
         </label>
       )}
+
+      <div className="mt-4">
+        <ImageUpload
+          api={api}
+          folder="products"
+          name={p.id}
+          value={image}
+          defaultAlt={p.name}
+          onChange={setImage}
+          inheritedLabel={p.beer_id ? "Usa la foto de la cerveza" : "Sin foto"}
+        />
+      </div>
 
       <fieldset className="mt-4">
         <legend className="text-sm text-foam-muted">Qué lleva cada unidad</legend>

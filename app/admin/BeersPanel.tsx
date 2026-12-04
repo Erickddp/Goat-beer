@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { pesosToCents } from "@/lib/catalog/admin-validate";
 import { input, saveBtn, slug, type Api } from "./styles";
 import type { Item, Product } from "./CatalogPanel";
+import ImageUpload, { type UploadedImage } from "./ImageUpload";
 
 /**
  * Cervezas y presentaciones en el panel. Habla con /api/admin/beers[/id] y POST /api/admin/products.
@@ -125,12 +126,11 @@ function BeerEditor({
     ibu: String(b.specs?.ibu ?? ""),
     srm: String(b.specs?.srm ?? ""),
     volumeMl: String(b.specs?.volumeMl ?? "355"),
-    imageSrc: b.image?.src ?? "",
-    imageAlt: b.image?.alt ?? "",
     notes: notesToText(b.notes),
     ingredients: notesToText(b.ingredients),
     pairings: notesToText(b.pairings),
   });
+  const [image, setImage] = useState<UploadedImage | null>(b.image);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
@@ -149,11 +149,7 @@ function BeerEditor({
   if (f.status !== b.status) body.status = f.status;
   if (Number(f.sortOrder) !== b.sort_order && /^-?\d+$/.test(f.sortOrder)) body.sortOrder = Number(f.sortOrder);
   if (specsDirty) body.specs = specs;
-  if (f.imageSrc.trim() !== (b.image?.src ?? "") || f.imageAlt.trim() !== (b.image?.alt ?? "")) {
-    body.image = f.imageSrc.trim()
-      ? { src: f.imageSrc.trim(), alt: f.imageAlt.trim(), width: b.image?.width ?? 500, height: b.image?.height ?? 1500 }
-      : null;
-  }
+  if (JSON.stringify(image) !== JSON.stringify(b.image)) body.image = image && { ...image, alt: image.alt.trim() || `Botella de ${b.name}` };
   for (const k of ["notes", "ingredients", "pairings"] as const) if (!sameNotes(b[k], f[k])) body[k] = textToNotes(f[k]);
   const dirty = Object.keys(body).length > 0;
 
@@ -206,6 +202,19 @@ function BeerEditor({
         </label>
       </div>
 
+      <h4 className="mt-4 text-sm text-foam-muted">Foto</h4>
+      <div className="mt-2">
+        <ImageUpload
+          api={api}
+          folder="beers"
+          name={b.id}
+          value={image}
+          defaultAlt={`Botella de ${b.name}`}
+          onChange={setImage}
+          inheritedLabel="Sin foto: se usa la de la Stout"
+        />
+      </div>
+
       <h4 className="mt-4 text-sm text-foam-muted">Presentaciones</h4>
       {products.length === 0 ? (
         <p className="mt-1 text-xs text-gold-soft">Sin presentaciones: no aparece en la tienda mientras esté a la venta.</p>
@@ -229,7 +238,7 @@ function BeerEditor({
         aria-expanded={open}
         className="mt-4 block min-h-11 cursor-pointer text-sm text-gold underline-offset-4 hover:underline"
       >
-        {open ? "Ocultar ficha" : "Editar ficha (textos, números, notas, imagen)"}
+        {open ? "Ocultar ficha" : "Editar ficha (textos, números, notas)"}
       </button>
       {open && (
         <div className="mt-2 space-y-3">
@@ -278,16 +287,6 @@ function BeerEditor({
             Cómo servirla
             <input className={input} maxLength={300} value={f.serving} onChange={set("serving")} />
           </label>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="text-sm text-foam-muted">
-              Imagen (ruta /media/… o https)
-              <input className={input} maxLength={300} value={f.imageSrc} onChange={set("imageSrc")} />
-            </label>
-            <label className="text-sm text-foam-muted">
-              Texto alternativo
-              <input className={input} maxLength={200} value={f.imageAlt} onChange={set("imageAlt")} />
-            </label>
-          </div>
         </div>
       )}
 

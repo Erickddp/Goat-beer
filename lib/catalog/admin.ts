@@ -37,6 +37,8 @@ export interface AdminProduct {
   presentation: string | null;
   featured: boolean;
   short_description: string;
+  /** Foto propia (null = la de su cerveza). */
+  image: { src: string; alt: string; width: number; height: number } | null;
   units_per_pack: number;
   price_cents: number | null;
   status: AdminProductStatus;
@@ -81,7 +83,7 @@ const PAID = "('paid', 'preparing', 'shipped', 'delivered')";
 
 async function listProducts(sql: postgres.Sql | Tx): Promise<AdminProduct[]> {
   return sql<AdminProduct[]>`
-    select p.id, p.name, p.beer_id, p.presentation, p.featured, p.short_description,
+    select p.id, p.name, p.beer_id, p.presentation, p.featured, p.short_description, p.image,
       p.units_per_pack, p.price_cents, p.status, p.sort_order,
       coalesce((select json_agg(json_build_object('item_id', c.item_id, 'quantity', c.quantity) order by c.item_id)
                 from product_components c where c.product_id = p.id), '[]'::json) as components,
@@ -176,6 +178,13 @@ export async function updateProduct(id: string, patch: ProductPatch): Promise<Up
     const productChanges: Record<string, { from: unknown; to: unknown }> = {};
     for (const k of Object.keys(next) as (keyof ProductCols)[]) {
       if (next[k] !== p[k]) productChanges[k] = { from: p[k], to: next[k] };
+    }
+    if (patch.image !== undefined) {
+      const [cur] = await tx<{ image: AdminProduct["image"] }[]>`select image from products where id = ${id}`;
+      if (!same(cur.image, patch.image)) {
+        productChanges.image = { from: cur.image?.src ?? null, to: patch.image?.src ?? null };
+        await tx`update products set image = ${patch.image ? tx.json(patch.image as never) : null} where id = ${id}`;
+      }
     }
     if (Object.keys(productChanges).length > 0) {
       await tx`update products set ${tx(next as unknown as Record<string, postgres.ParameterOrJSON<never>>)}, updated_at = now() where id = ${id}`;
@@ -541,6 +550,7 @@ export async function createProduct(input: ProductInput): Promise<CreateProductR
       beer_id: input.beerId ?? null,
       presentation: input.presentation ?? null,
       sort_order: input.sortOrder ?? input.unitsPerPack,
+      image: input.image ? tx.json(input.image as never) : null,
     };
     await tx`insert into products ${tx(row)}`;
     for (const c of comps) {

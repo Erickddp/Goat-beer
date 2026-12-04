@@ -148,7 +148,13 @@ test("validación de cervezas: id, notas, ficha e imagen segura", () => {
   for (const src of ["javascript:alert(1)", "//evil.com/x.png", "/media/../../etc", "data:image/png;base64,AAA", "http://x.com/a.png"]) {
     assert.equal(parseBeerPatch({ image: { src, alt: "a", width: 1, height: 1 } }).ok, false, src);
   }
-  assert.equal(parseBeerPatch({ image: { src: "https://cdn.example.com/a.png", alt: "a", width: 1, height: 1 } }).ok, true);
+  assert.equal(parseBeerPatch({ image: { src: "https://cdn.example.com/a.png", alt: "a", width: 1, height: 1 } }).ok, false, "solo Vercel Blob");
+  assert.equal(
+    parseBeerPatch({ image: { src: "https://abc123.public.blob.vercel-storage.com/catalogo/beers/x-1a2b.webp", alt: "a", width: 1, height: 1 } }).ok,
+    true,
+  );
+  assert.equal(parseProductPatch({ image: { src: "/media/uploads/products/six-1.webp", alt: "Six", width: 800, height: 800 } }).ok, true);
+  assert.deepEqual(parseProductPatch({ image: null }), { ok: true, value: { image: null } });
   assert.equal(parseBeerPatch({ specs: { abv: 99, ibu: 1, srm: 1, volumeMl: 355 } }).ok, false);
   assert.equal(parseBeerPatch({ notes: Array.from({ length: 13 }, (_, i) => ({ title: `n${i}` })) }).ok, false);
   assert.equal(parseBeerPatch({ note: "solo nota" }).ok, false, "nada que cambiar");

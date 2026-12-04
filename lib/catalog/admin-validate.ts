@@ -23,6 +23,8 @@ export interface ProductPatch {
   shortDescription?: string;
   featured?: boolean;
   sortOrder?: number;
+  /** Foto propia de la presentación (null = usar la de su cerveza). */
+  image?: ImageInput | null;
   note?: string | null;
 }
 
@@ -131,6 +133,11 @@ function parseProductExtras(b: Record<string, unknown>, out: ProductPatch): stri
   if (has(b, "sortOrder")) {
     if (!isInt(b.sortOrder, -10_000, 10_000)) return "Orden inválido.";
     out.sortOrder = b.sortOrder as number;
+  }
+  if (has(b, "image")) {
+    const img = parseImage(b.image);
+    if (typeof img === "string") return img;
+    out.image = img;
   }
   return null;
 }
@@ -415,13 +422,16 @@ function parseSpecs(v: unknown): BeerSpecsInput | null | string {
   return { abv: Math.round((r.abv as number) * 10) / 10, ibu: Math.round(r.ibu as number), srm: Math.round(r.srm as number), volumeMl: r.volumeMl as number };
 }
 
-/** Imagen: ruta del propio sitio (/media/…) o https. Nada de `javascript:` ni `data:`. */
+/**
+ * Imagen: ruta del propio sitio (/media/…) o una foto de Vercel Blob (lo que devuelve /api/admin/uploads).
+ * Otros dominios no: `next/image` solo optimiza los permitidos en next.config. Nada de `javascript:` ni `data:`.
+ */
 function parseImage(v: unknown): ImageInput | null | string {
   if (v === null) return null;
   const r = (v ?? {}) as Record<string, unknown>;
   const src = typeof r.src === "string" ? r.src.trim() : "";
-  const okSrc = (/^\/(?!\/)[\w\-./]+$/.test(src) && !src.includes("..")) || /^https:\/\/[\w.-]+\/\S+$/.test(src);
-  if (!okSrc || src.length > 300) return "Imagen inválida: ruta /media/… o una URL https.";
+  const okSrc = (/^\/(?!\/)[\w\-./]+$/.test(src) && !src.includes("..")) || /^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\/[\w\-./%]+$/i.test(src);
+  if (!okSrc || src.length > 300) return "Imagen inválida: ruta /media/… o una foto subida desde el panel.";
   if (!isInt(r.width, 1, 10_000) || !isInt(r.height, 1, 10_000)) return "Tamaño de imagen inválido.";
   const alt = cleanText(r.alt, 200);
   if (!alt) return "La imagen necesita texto alternativo.";

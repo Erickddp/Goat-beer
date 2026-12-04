@@ -2,9 +2,9 @@
  * Carga el catálogo de content/products.ts y las zonas de content/site.ts en la base de datos.
  *   DATABASE_URL=postgres://… npm run db:seed
  *
- * Por defecto NO pisa lo comercial que ya se haya editado en la base (precio, estado, orden):
- * solo inserta lo que falta y actualiza textos, imagen y specs.
- * Con `-- --force` sobrescribe también precio y estado con lo que diga content/products.ts.
+ * Por defecto NO pisa nada que se pueda editar en el panel (precios, estado, textos, fotos, fichas):
+ * solo inserta cervezas, productos, piezas y zonas que falten, y corrige datos estructurales (slug, botellas, SKU).
+ * Con `-- --force` sobrescribe todo con lo que diga content/ (borra lo editado en el panel: cuidado).
  * Inventario: crea las piezas de `inventoryItems` sin control de stock (null) y la receta de cada producto
  * solo si ese producto todavía no tiene una (las que se editen en el panel se respetan).
  */
@@ -43,9 +43,11 @@ try {
         status: b.status,
         sort_order: i,
       };
-      const always = ["slug", "name", "style", "line", "flavor", "tagline", "description", "specs", "notes", "ingredients", "pairings", "serving", "image"] as const;
-      const update = force ? [...always, "status", "sort_order"] as const : always;
-      await tx`insert into beers ${tx(row)} on conflict (id) do update set ${tx(row, ...update)}, updated_at = now()`;
+      if (force) {
+        await tx`insert into beers ${tx(row)} on conflict (id) do update set ${tx(row, ...(Object.keys(row).filter((k) => k !== "id") as (keyof typeof row)[]))}, updated_at = now()`;
+      } else {
+        await tx`insert into beers ${tx(row)} on conflict (id) do nothing`;
+      }
     }
 
     for (const [i, p] of products.entries()) {
@@ -61,15 +63,16 @@ try {
         status: p.status,
         featured: p.featured ?? false,
         specs: p.specs ? tx.json(p.specs as unknown as postgres.JSONValue) : null,
-        image: p.image ? tx.json(p.image as unknown as postgres.JSONValue) : null,
+        // Las presentaciones de una cerveza heredan su foto (así una foto nueva de la cerveza se ve en todas).
+        image: p.image && !p.beerId ? tx.json(p.image as unknown as postgres.JSONValue) : null,
         sku: p.sku ?? null,
         beer_id: p.beerId ?? null,
         presentation: p.presentation ?? null,
         sort_order: i,
       };
-      const always = ["slug", "name", "style", "short_description", "units_per_pack", "specs", "image", "sku", "beer_id", "presentation"] as const;
-      const commercial = ["price_cents", "status", "featured", "sort_order"] as const;
-      const update = force ? [...always, ...commercial] : always;
+      const always = ["slug", "units_per_pack", "sku"] as const;
+      const editable = ["name", "style", "short_description", "specs", "image", "beer_id", "presentation", "price_cents", "status", "featured", "sort_order"] as const;
+      const update = force ? [...always, ...editable] : always;
       await tx`
         insert into products ${tx(row)}
         on conflict (id) do update set ${tx(row, ...update)}`;

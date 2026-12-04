@@ -40,7 +40,11 @@ La UI actual es una capa delgada encima de eso: `components/shop/BeerCard.tsx` (
 - `POST /api/admin/products`: alta de presentación (nace oculta). `PATCH /api/admin/products/[id]`: además de precio, estado y
   receta, `beerId`, `presentation`, `name`, `shortDescription`, `featured` (la que la tarjeta muestra primero) y `sortOrder`.
 - Todo queda en la bitácora (`admin_audit`, entidad `beer`/`product`) y refresca la tienda al guardar.
-- Imágenes: ruta del sitio (`/media/…`) o `https://`. Subir fotos desde el panel (Vercel Blob) sigue pendiente.
+- **Fotos**: en el panel, "Subir foto" en cada cerveza (y opcional por presentación: si no tiene, usa la de su
+  cerveza). El navegador la reduce a WebP de 2000 px; `POST /api/admin/uploads` revisa el contenido real
+  (PNG/JPG/WebP, 100–8000 px, ≤ 4 MB) y la guarda en Vercel Blob (`BLOB_READ_WRITE_TOKEN`); sin token, en local
+  va a `public/media/uploads/`. Solo se aceptan imágenes de `/media/…` o de Vercel Blob. Las fotos reemplazadas
+  no se borran del Blob (quedan como historial).
 
 ## Pendiente de diseño (no de backend)
 

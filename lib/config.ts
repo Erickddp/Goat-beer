@@ -59,6 +59,8 @@ export const config = {
   whatsappApiVersion: () => process.env.WHATSAPP_API_VERSION ?? "v21.0",
   whatsappTemplateLang: () => process.env.WHATSAPP_TEMPLATE_LANG ?? "es_MX",
 
+  /** Vercel Blob para fotos del catálogo (Vercel lo pone solo al conectar el store). */
+  blobToken: () => process.env.BLOB_READ_WRITE_TOKEN?.trim() || null,
   resendApiKey: () => process.env.RESEND_API_KEY ?? null,
   emailFrom: () => process.env.EMAIL_FROM ?? null,
   /** Correo(s) del negocio que reciben el aviso de pedido, separados por coma. */
