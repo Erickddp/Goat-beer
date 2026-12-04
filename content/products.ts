@@ -5,6 +5,8 @@
  * Precios: `null` = por confirmar con el cliente (la UI muestra "Precio por confirmar").
  */
 
+import type { PriceTier } from "../lib/catalog/tiers.ts";
+
 export type ProductStatus = "available" | "coming-soon";
 
 export type Currency = "MXN";
@@ -53,6 +55,27 @@ export interface Product {
    * `undefined`/`null` = sin control de stock. Viene de la base de datos; aquí no se llena.
    */
   stock?: number | null;
+  /** Precios por volumen (desde N unidades, $X c/u). Ver lib/catalog/tiers.ts. */
+  priceTiers?: PriceTier[];
+  /** Paquete armable ("arma tu six"): la persona elige las botellas. Ver lib/cart/mix.ts. */
+  mix?: MixSpec;
+}
+
+export interface MixOption {
+  /** Pieza de inventario (botella de cada cerveza). */
+  id: string;
+  /** Lo que ve la persona ("Mezquite Stout"). */
+  label: string;
+  /** Cerveza de la opción, para foto y ficha. */
+  beerId?: string;
+  /** Botellas libres de esa pieza. `null` = sin control. */
+  available: number | null;
+}
+
+export interface MixSpec {
+  /** Botellas por paquete (6 en un six). */
+  size: number;
+  options: MixOption[];
 }
 
 const mezquiteStoutSpecs: BeerSpecs = { abv: 6, ibu: 25, srm: 30, volumeMl: 355 };

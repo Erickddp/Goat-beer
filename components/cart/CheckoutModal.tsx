@@ -1,5 +1,6 @@
 "use client";
 
+import { lineLabel } from "@/lib/cart/logic";
 import { useCart } from "@/lib/cart/store";
 import { whatsappUrl } from "@/content/site";
 import { findProduct, useCatalog } from "@/lib/catalog/store";
@@ -14,7 +15,7 @@ export default function CheckoutModal() {
 
   const orderText = [
     "¡Hola! Quiero pedir:",
-    ...lines.map((l) => `• ${l.quantity} × ${findProduct(products, l.productId)?.name ?? l.productId}`),
+    ...lines.map((l) => `• ${l.quantity} × ${lineLabel(l, findProduct(products, l.productId))}`),
   ].join("\n");
   const wa = whatsappUrl(orderText);
 

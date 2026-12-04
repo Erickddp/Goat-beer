@@ -580,7 +580,7 @@ function Detail({
 
       <ul className="mt-5 divide-y divide-foam/10 border-y border-foam/10 text-sm">
         {o.items.map((i) => (
-          <li key={i.product_id} className="flex justify-between py-2">
+          <li key={`${i.product_id}-${i.product_name}`} className="flex justify-between py-2">
             <span>
               {i.quantity} × {i.product_name}
             </span>

@@ -1,5 +1,7 @@
 "use client";
 
+import { lineLabel } from "@/lib/cart/logic";
+import { lineKey } from "@/lib/cart/mix";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useCart } from "@/lib/cart/store";
@@ -503,8 +505,8 @@ function DetailsForm() {
           </h3>
           <ul className="mt-3 space-y-1 text-sm text-foam-muted">
             {lines.map((l) => (
-              <li key={l.productId}>
-                {l.quantity} × {findProduct(products, l.productId)?.name ?? l.productId}
+              <li key={lineKey(l)}>
+                {l.quantity} × {lineLabel(l, findProduct(products, l.productId))}
               </li>
             ))}
           </ul>

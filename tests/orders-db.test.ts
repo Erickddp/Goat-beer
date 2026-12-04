@@ -608,3 +608,60 @@ test("resumen del dueño: ventas, pendientes e inventario ordenado por urgencia"
   const row = o.stock.find((s) => s.id === "t-alert");
   assert.ok(row && row.products.some((p) => p.id === "t-alert-1"));
 });
+
+test("arma tu six y volumen: aparta por botella elegida, guarda la mezcla, volumen entre mezclas; el panel valida", { skip }, async () => {
+  const admin = await import("../lib/catalog/admin.ts");
+  await sql`insert into inventory_items (id, name, stock) values ('t-mez', 'Mezquite 355', 20), ('t-cafe', 'Café 355', 4)`;
+  await sql`insert into products (id, slug, name, style, short_description, price_cents, status, units_per_pack)
+            values ('t-arma', 't-arma', 'Arma tu six', 'Stout', '', 36000, 'available', 1)`;
+  const set = await admin.updateProduct("t-arma", {
+    mixSize: 6,
+    priceTiers: [{ minQty: 2, priceCents: 34000 }],
+    mixOptions: [
+      { itemId: "t-mez", label: "Mezquite", beerId: null },
+      { itemId: "t-cafe", label: "Café", beerId: null },
+    ],
+  });
+  assert.ok(set.ok && set.changed);
+  assert.equal(set.ok && set.product.units_per_pack, 6, "el tamaño del paquete fija las botellas por unidad");
+  assert.equal(set.ok && set.product.mix_options.length, 2);
+
+  const lines: import("../lib/cart/types.ts").CartLine[] = [
+    { productId: "t-arma", quantity: 1, mix: { "t-mez": 6 } },
+    { productId: "t-arma", quantity: 1, mix: { "t-cafe": 3, "t-mez": 3 } },
+  ];
+  const order = await repo.createOrder({ ...input("mix-1", 1, "t-arma"), lines }, "manual");
+  assert.ok(order.ok, JSON.stringify(!order.ok && order.errors));
+  if (!order.ok) return;
+  assert.equal(order.order.subtotal_cents, 2 * 34000);
+  const items = await sql<{ line_no: number; product_name: string; unit_price_cents: number; list_price_cents: number; mix: unknown }[]>`
+    select line_no, product_name, unit_price_cents, list_price_cents, mix from order_items where order_id = ${order.order.id} order by line_no`;
+  assert.deepEqual(items.map((i) => i.line_no), [1, 2]);
+  assert.equal(items[1].product_name, "Arma tu six (3 Café + 3 Mezquite)");
+  assert.deepEqual(items[1].mix, { "t-cafe": 3, "t-mez": 3 });
+  assert.equal(items[0].list_price_cents, 36000);
+  assert.deepEqual(await stock("t-mez"), { stock: 20, reserved: 9 });
+  assert.deepEqual(await stock("t-cafe"), { stock: 4, reserved: 3 });
+
+  // Solo queda 1 café libre: otra mezcla con 3 cafés ya no entra.
+  const short = await repo.createOrder({ ...input("mix-2", 1, "t-arma"), lines: [{ productId: "t-arma", quantity: 1, mix: { "t-cafe": 3, "t-mez": 3 } }] }, "manual");
+  assert.equal(!short.ok && short.errors[0].code, "out_of_stock");
+  // Mezcla con una cerveza que no está en el paquete: se rechaza.
+  const odd = await repo.createOrder({ ...input("mix-3", 1, "t-arma"), lines: [{ productId: "t-arma", quantity: 1, mix: { "t-six": 6 } }] }, "manual");
+  assert.equal(!odd.ok && odd.errors[0].code, "mix_invalid");
+
+  // Cancelar suelta exactamente lo apartado por botella.
+  await repo.transitionOrder(order.order.id, "cancelled", "admin", "prueba");
+  assert.deepEqual(await stock("t-cafe"), { stock: 4, reserved: 0 });
+
+  // Panel: escalón más caro que el precio y receta fija en un armable se rechazan sin guardar nada a medias.
+  const bad = await admin.updateProduct("t-arma", { priceCents: 33000, name: "No debe guardarse" });
+  assert.deepEqual(bad, { ok: false, reason: "bad_tiers" });
+  const [still] = await sql`select price_cents, name from products where id = 't-arma'`;
+  assert.deepEqual({ ...still }, { price_cents: 36000, name: "Arma tu six" });
+  assert.deepEqual(await admin.updateProduct("t-arma", { components: [{ itemId: "t-mez", quantity: 6 }] }), { ok: false, reason: "mix_has_recipe" });
+  assert.deepEqual(
+    await admin.updateProduct("t-arma", { mixOptions: [{ itemId: "t-nada", label: "X", beerId: null }] }),
+    { ok: false, reason: "unknown_item", itemId: "t-nada" },
+  );
+});

@@ -5,6 +5,10 @@ import { pesosToCents } from "@/lib/catalog/admin-validate";
 import { input, saveBtn, slug, type Api } from "./styles";
 import BeersPanel, { type Beer } from "./BeersPanel";
 import ImageUpload, { type UploadedImage } from "./ImageUpload";
+import ProductVolumeMix, {
+  initialVolumeMix,
+  volumeMixBody,
+} from "./ProductVolumeMix";
 
 /**
  * Pestaña "Tienda" del panel: precios, disponibilidad, existencias, zonas de entrega / recogida y cupones.
@@ -32,6 +36,9 @@ export interface Product {
   /** Unidades vendibles según la pieza más escasa. null = sin límite. */
   available: number | null;
   sold_30d: number;
+  price_tiers: { minQty: number; priceCents: number }[];
+  mix_size: number | null;
+  mix_options: { item_id: string; label: string; beer_id: string | null }[];
 }
 
 export interface Item {
@@ -116,8 +123,10 @@ const FIELD_LABEL: Record<string, string> = {
 
 const LOW_STOCK = 5;
 
-const centsToPesos = (c: number | null) => (c === null ? "" : (c / 100).toFixed(2));
-const money = (c: number) => (c / 100).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
+const centsToPesos = (c: number | null) =>
+  c === null ? "" : (c / 100).toFixed(2);
+const money = (c: number) =>
+  (c / 100).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 const when = (iso: string) =>
   new Date(iso).toLocaleString("es-MX", {
     timeZone: "America/Ciudad_Juarez",
@@ -128,17 +137,17 @@ const when = (iso: string) =>
   });
 
 function describe(field: string, v: unknown): string {
-  if (v === null || v === undefined) return field === "stock" ? "sin control" : "por confirmar";
+  if (v === null || v === undefined)
+    return field === "stock" ? "sin control" : "por confirmar";
   if (field === "components" && typeof v === "string") return v;
   if (field.endsWith("_cents") && typeof v === "number") return money(v);
-  if (field === "status" && typeof v === "string") return STATUS_LABEL[v as ProductStatus] ?? v;
+  if (field === "status" && typeof v === "string")
+    return STATUS_LABEL[v as ProductStatus] ?? v;
   if (typeof v === "boolean") return v ? "sí" : "no";
   if (field === "free_shipping_from_cents" && v === null) return "nunca";
   if (typeof v === "object") return "—";
   return String(v);
 }
-
-
 
 export default function CatalogPanel({ api }: { api: Api }) {
   const [data, setData] = useState<CatalogData | null>(null);
@@ -167,18 +176,28 @@ export default function CatalogPanel({ api }: { api: Api }) {
     };
   }, [api]);
 
-  if (!data) return <p className="mt-8 text-foam-muted">{error ?? "Cargando la tienda…"}</p>;
+  if (!data)
+    return (
+      <p className="mt-8 text-foam-muted">{error ?? "Cargando la tienda…"}</p>
+    );
 
   return (
     <div className="mt-8 space-y-12">
-      <BeersPanel beers={data.beers} products={data.products} items={data.items} api={api} onSaved={reload} />
+      <BeersPanel
+        beers={data.beers}
+        products={data.products}
+        items={data.items}
+        api={api}
+        onSaved={reload}
+      />
 
       <section aria-labelledby="cat-products">
         <h2 id="cat-products" className="font-display text-2xl font-light">
           Productos
         </h2>
         <p className="mt-1 text-sm text-foam-muted">
-          Los cambios se ven en la tienda en la siguiente visita. Lo que se cobra siempre sale de aquí.
+          Los cambios se ven en la tienda en la siguiente visita. Lo que se
+          cobra siempre sale de aquí.
         </p>
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           {data.products.map((p) => (
@@ -199,7 +218,8 @@ export default function CatalogPanel({ api }: { api: Api }) {
           Inventario
         </h2>
         <p className="mt-1 text-sm text-foam-muted">
-          Existencias por pieza física. La botella suelta, el six, la caja y los surtidos que la usan se ajustan solos.
+          Existencias por pieza física. La botella suelta, el six, la caja y los
+          surtidos que la usan se ajustan solos.
         </p>
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           {data.items.map((it) => (
@@ -220,7 +240,8 @@ export default function CatalogPanel({ api }: { api: Api }) {
           Zonas de entrega
         </h2>
         <p className="mt-1 text-sm text-foam-muted">
-          Una zona a domicilio sin costo de envío no acepta pedidos. Los puntos de recogida no cobran envío.
+          Una zona a domicilio sin costo de envío no acepta pedidos. Los puntos
+          de recogida no cobran envío.
         </p>
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           {data.zones.map((z) => (
@@ -240,11 +261,17 @@ export default function CatalogPanel({ api }: { api: Api }) {
           Cupones
         </h2>
         <p className="mt-1 text-sm text-foam-muted">
-          El descuento se valida en el servidor al cobrar. Un uso se devuelve si el pedido vence sin pagarse.
+          El descuento se valida en el servidor al cobrar. Un uso se devuelve si
+          el pedido vence sin pagarse.
         </p>
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           {data.coupons.map((c) => (
-            <CouponCard key={`${c.code}-${c.active}-${c.uses}`} coupon={c} api={api} onSaved={reload} />
+            <CouponCard
+              key={`${c.code}-${c.active}-${c.uses}`}
+              coupon={c}
+              api={api}
+              onSaved={reload}
+            />
           ))}
           <NewCoupon api={api} onSaved={reload} />
         </div>
@@ -311,19 +338,36 @@ function ProductEditor({
   const [image, setImage] = useState<UploadedImage | null>(p.image);
   const imageDirty = JSON.stringify(image) !== JSON.stringify(p.image);
   /** Receta editable: cantidades como texto para poder borrar y reescribir. */
-  const [recipe, setRecipe] = useState(p.components.map((c) => ({ item_id: c.item_id, qty: String(c.quantity) })));
+  const [recipe, setRecipe] = useState(
+    p.components.map((c) => ({ item_id: c.item_id, qty: String(c.quantity) })),
+  );
+  const [volumeMix, setVolumeMix] = useState(() => initialVolumeMix(p));
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const priceCents = pesosToCents(price);
-  const parsed = recipe.map((r) => ({ item_id: r.item_id, quantity: /^\d{1,4}$/.test(r.qty) ? Number(r.qty) : 0 }));
+  const vm = volumeMixBody(volumeMix, p);
+  const parsed = recipe.map((r) => ({
+    item_id: r.item_id,
+    quantity: /^\d{1,4}$/.test(r.qty) ? Number(r.qty) : 0,
+  }));
   const recipeInvalid =
-    parsed.some((r) => r.quantity < 1 || !r.item_id) || new Set(parsed.map((r) => r.item_id)).size !== parsed.length;
+    parsed.some((r) => r.quantity < 1 || !r.item_id) ||
+    new Set(parsed.map((r) => r.item_id)).size !== parsed.length;
   const recipeDirty = !sameComponents(parsed, p.components);
-  const shopDirty = (beerId || null) !== p.beer_id || (label.trim() || null) !== p.presentation || featured !== p.featured;
-  const dirty = priceCents !== p.price_cents || status !== p.status || recipeDirty || shopDirty || imageDirty;
-  const invalid = priceCents === undefined || recipeInvalid;
+  const shopDirty =
+    (beerId || null) !== p.beer_id ||
+    (label.trim() || null) !== p.presentation ||
+    featured !== p.featured;
+  const dirty =
+    priceCents !== p.price_cents ||
+    status !== p.status ||
+    recipeDirty ||
+    shopDirty ||
+    imageDirty ||
+    Object.keys(vm.body).length > 0;
+  const invalid = priceCents === undefined || recipeInvalid || vm.invalid;
   const unused = items.filter((it) => !recipe.some((r) => r.item_id === it.id));
 
   const save = async () => {
@@ -332,14 +376,24 @@ function ProductEditor({
     const body: Record<string, unknown> = {};
     if (priceCents !== p.price_cents) body.priceCents = priceCents;
     if (status !== p.status) body.status = status;
-    if (recipeDirty) body.components = parsed.map((c) => ({ itemId: c.item_id, quantity: c.quantity }));
+    if (recipeDirty)
+      body.components = parsed.map((c) => ({
+        itemId: c.item_id,
+        quantity: c.quantity,
+      }));
     if ((beerId || null) !== p.beer_id) body.beerId = beerId || null;
-    if ((label.trim() || null) !== p.presentation) body.presentation = label.trim() || null;
+    if ((label.trim() || null) !== p.presentation)
+      body.presentation = label.trim() || null;
     if (featured !== p.featured) body.featured = featured;
-    if (imageDirty) body.image = image && { ...image, alt: image.alt.trim() || p.name };
+    if (imageDirty)
+      body.image = image && { ...image, alt: image.alt.trim() || p.name };
+    Object.assign(body, vm.body);
     if (note.trim()) body.note = note.trim();
     try {
-      await api(`/api/admin/products/${p.id}`, { method: "PATCH", body: JSON.stringify(body) });
+      await api(`/api/admin/products/${p.id}`, {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      });
       setMsg({ ok: true, text: "Guardado." });
       onSaved();
     } catch (e) {
@@ -349,20 +403,27 @@ function ProductEditor({
   };
 
   return (
-    <article className="rounded-md border border-foam/10 bg-stout/60 p-4" aria-labelledby={`${id}-name`}>
+    <article
+      className="rounded-md border border-foam/10 bg-stout/60 p-4"
+      aria-labelledby={`${id}-name`}
+    >
       <div className="flex items-start justify-between gap-3">
         <h3 id={`${id}-name`} className="font-display text-lg leading-tight">
           {p.name}
         </h3>
-        {p.available !== null && p.available <= LOW_STOCK && p.status === "available" && (
-          <span className="shrink-0 rounded-pill bg-ruby/50 px-2 py-0.5 text-xs">
-            {p.available === 0 ? "Agotado" : `Quedan ${p.available}`}
-          </span>
-        )}
+        {p.available !== null &&
+          p.available <= LOW_STOCK &&
+          p.status === "available" && (
+            <span className="shrink-0 rounded-pill bg-ruby/50 px-2 py-0.5 text-xs">
+              {p.available === 0 ? "Agotado" : `Quedan ${p.available}`}
+            </span>
+          )}
       </div>
       <p className="mt-1 text-xs text-foam-faint">
         Vendidos en 30 días: {p.sold_30d} ·{" "}
-        {p.available === null ? "sin límite de stock" : `se pueden vender ${p.available}`}
+        {p.available === null
+          ? "sin límite de stock"
+          : `se pueden vender ${p.available}`}
       </p>
 
       <div className="mt-4 grid grid-cols-2 gap-3">
@@ -379,7 +440,11 @@ function ProductEditor({
         </label>
         <label className="text-sm text-foam-muted">
           En la tienda
-          <select className={input} value={status} onChange={(e) => setStatus(e.target.value as ProductStatus)}>
+          <select
+            className={input}
+            value={status}
+            onChange={(e) => setStatus(e.target.value as ProductStatus)}
+          >
             {(Object.keys(STATUS_LABEL) as ProductStatus[]).map((s) => (
               <option key={s} value={s}>
                 {STATUS_LABEL[s]}
@@ -392,7 +457,11 @@ function ProductEditor({
       <div className="mt-3 grid grid-cols-2 gap-3">
         <label className="text-sm text-foam-muted">
           Cerveza
-          <select className={input} value={beerId} onChange={(e) => setBeerId(e.target.value)}>
+          <select
+            className={input}
+            value={beerId}
+            onChange={(e) => setBeerId(e.target.value)}
+          >
             <option value="">Suelto (surtido, otro)</option>
             {beers.map((b) => (
               <option key={b.id} value={b.id}>
@@ -407,14 +476,24 @@ function ProductEditor({
             className={input}
             maxLength={40}
             value={label}
-            placeholder={p.units_per_pack === 1 ? "Botella" : p.units_per_pack === 6 ? "Six" : `Caja de ${p.units_per_pack}`}
+            placeholder={
+              p.units_per_pack === 1
+                ? "Botella"
+                : p.units_per_pack === 6
+                  ? "Six"
+                  : `Caja de ${p.units_per_pack}`
+            }
             onChange={(e) => setLabel(e.target.value)}
           />
         </label>
       </div>
       {beerId && (
         <label className="mt-2 flex items-center gap-2 text-sm text-foam-muted">
-          <input type="checkbox" checked={featured} onChange={(e) => setFeatured(e.target.checked)} />
+          <input
+            type="checkbox"
+            checked={featured}
+            onChange={(e) => setFeatured(e.target.checked)}
+          />
           La que se muestra primero en la tarjeta de su cerveza
         </label>
       )}
@@ -431,53 +510,81 @@ function ProductEditor({
         />
       </div>
 
-      <fieldset className="mt-4">
-        <legend className="text-sm text-foam-muted">Qué lleva cada unidad</legend>
-        {recipe.length === 0 && (
-          <p className="mt-1 text-xs text-foam-faint">Sin receta: se vende sin límite de stock.</p>
-        )}
-        <ul className="mt-2 space-y-2">
-          {recipe.map((r, i) => (
-            <li key={r.item_id || i} className="flex items-center gap-2">
-              <input
-                className={`${input} mt-0 w-20`}
-                inputMode="numeric"
-                aria-label="Cantidad"
-                value={r.qty}
-                onChange={(e) => setRecipe((rs) => rs.map((x, k) => (k === i ? { ...x, qty: e.target.value } : x)))}
-                aria-invalid={!/^\d{1,4}$/.test(r.qty) || r.qty === "0"}
-              />
-              <span className="text-foam-faint">×</span>
-              <span className="flex-1 truncate text-sm text-foam">
-                {items.find((it) => it.id === r.item_id)?.name ?? r.item_id}
-              </span>
-              <button
-                type="button"
-                onClick={() => setRecipe((rs) => rs.filter((_, k) => k !== i))}
-                className="min-h-9 cursor-pointer rounded px-2 text-sm text-foam-muted hover:text-ruby-bright"
-                aria-label={`Quitar ${r.item_id}`}
-              >
-                Quitar
-              </button>
-            </li>
-          ))}
-        </ul>
-        {unused.length > 0 && (
-          <select
-            className={`${input} mt-2`}
-            value=""
-            aria-label="Agregar pieza a la receta"
-            onChange={(e) => e.target.value && setRecipe((rs) => [...rs, { item_id: e.target.value, qty: "1" }])}
-          >
-            <option value="">+ Agregar pieza…</option>
-            {unused.map((it) => (
-              <option key={it.id} value={it.id}>
-                {it.name}
-              </option>
+      <ProductVolumeMix
+        value={volumeMix}
+        onChange={setVolumeMix}
+        items={items}
+        beers={beers}
+        hasRecipe={recipe.length > 0}
+      />
+
+      {!volumeMix.mixOn && (
+        <fieldset className="mt-4">
+          <legend className="text-sm text-foam-muted">
+            Qué lleva cada unidad
+          </legend>
+          {recipe.length === 0 && (
+            <p className="mt-1 text-xs text-foam-faint">
+              Sin receta: se vende sin límite de stock.
+            </p>
+          )}
+          <ul className="mt-2 space-y-2">
+            {recipe.map((r, i) => (
+              <li key={r.item_id || i} className="flex items-center gap-2">
+                <input
+                  className={`${input} mt-0 w-20`}
+                  inputMode="numeric"
+                  aria-label="Cantidad"
+                  value={r.qty}
+                  onChange={(e) =>
+                    setRecipe((rs) =>
+                      rs.map((x, k) =>
+                        k === i ? { ...x, qty: e.target.value } : x,
+                      ),
+                    )
+                  }
+                  aria-invalid={!/^\d{1,4}$/.test(r.qty) || r.qty === "0"}
+                />
+                <span className="text-foam-faint">×</span>
+                <span className="flex-1 truncate text-sm text-foam">
+                  {items.find((it) => it.id === r.item_id)?.name ?? r.item_id}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setRecipe((rs) => rs.filter((_, k) => k !== i))
+                  }
+                  className="min-h-9 cursor-pointer rounded px-2 text-sm text-foam-muted hover:text-ruby-bright"
+                  aria-label={`Quitar ${r.item_id}`}
+                >
+                  Quitar
+                </button>
+              </li>
             ))}
-          </select>
-        )}
-      </fieldset>
+          </ul>
+          {unused.length > 0 && (
+            <select
+              className={`${input} mt-2`}
+              value=""
+              aria-label="Agregar pieza a la receta"
+              onChange={(e) =>
+                e.target.value &&
+                setRecipe((rs) => [
+                  ...rs,
+                  { item_id: e.target.value, qty: "1" },
+                ])
+              }
+            >
+              <option value="">+ Agregar pieza…</option>
+              {unused.map((it) => (
+                <option key={it.id} value={it.id}>
+                  {it.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </fieldset>
+      )}
 
       {dirty && (
         <label className="mt-3 block text-sm text-foam-muted">
@@ -492,7 +599,9 @@ function ProductEditor({
         </label>
       )}
       {status === "available" && priceCents === null && (
-        <p className="mt-2 text-xs text-gold-soft">Sin precio se muestra pero no se puede cobrar.</p>
+        <p className="mt-2 text-xs text-gold-soft">
+          Sin precio se muestra pero no se puede cobrar.
+        </p>
       )}
       {msg && (
         <p
@@ -502,7 +611,12 @@ function ProductEditor({
           {msg.text}
         </p>
       )}
-      <button type="button" onClick={save} disabled={!dirty || invalid || busy} className={saveBtn}>
+      <button
+        type="button"
+        onClick={save}
+        disabled={!dirty || invalid || busy}
+        className={saveBtn}
+      >
         {busy ? "Guardando…" : "Guardar"}
       </button>
     </article>
@@ -525,10 +639,17 @@ function ItemEditor({
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const stockValue = stock.trim() === "" ? null : /^\d+$/.test(stock.trim()) ? Number(stock.trim()) : undefined;
+  const stockValue =
+    stock.trim() === ""
+      ? null
+      : /^\d+$/.test(stock.trim())
+        ? Number(stock.trim())
+        : undefined;
   const dirty = stockValue !== it.stock;
   const free = it.stock === null ? null : it.stock - it.reserved;
-  const names = it.used_by.map((pid) => products.find((p) => p.id === pid)?.name ?? pid);
+  const names = it.used_by.map(
+    (pid) => products.find((p) => p.id === pid)?.name ?? pid,
+  );
 
   const save = async () => {
     setBusy(true);
@@ -536,7 +657,10 @@ function ItemEditor({
     try {
       await api(`/api/admin/items/${it.id}`, {
         method: "PATCH",
-        body: JSON.stringify({ stock: stockValue, ...(note.trim() && { note: note.trim() }) }),
+        body: JSON.stringify({
+          stock: stockValue,
+          ...(note.trim() && { note: note.trim() }),
+        }),
       });
       setMsg({ ok: true, text: "Guardado." });
       onSaved();
@@ -547,7 +671,10 @@ function ItemEditor({
   };
 
   return (
-    <article className="rounded-md border border-foam/10 bg-stout/60 p-4" aria-labelledby={`${id}-name`}>
+    <article
+      className="rounded-md border border-foam/10 bg-stout/60 p-4"
+      aria-labelledby={`${id}-name`}
+    >
       <div className="flex items-start justify-between gap-3">
         <h3 id={`${id}-name`} className="font-display text-lg leading-tight">
           {it.name}
@@ -559,10 +686,13 @@ function ItemEditor({
         )}
       </div>
       <p className="mt-1 text-xs text-foam-faint">
-        Salieron en 30 días: {it.sold_30d} {it.unit}s{it.reserved ? ` · apartadas ahora: ${it.reserved}` : ""}
+        Salieron en 30 días: {it.sold_30d} {it.unit}s
+        {it.reserved ? ` · apartadas ahora: ${it.reserved}` : ""}
       </p>
       <p className="mt-1 text-xs text-foam-faint">
-        {names.length ? `La usan: ${names.join(", ")}` : "Ningún producto la usa todavía."}
+        {names.length
+          ? `La usan: ${names.join(", ")}`
+          : "Ningún producto la usa todavía."}
       </p>
       <label className="mt-4 block text-sm text-foam-muted">
         Existencias ({it.unit}s)
@@ -599,7 +729,12 @@ function ItemEditor({
           {msg.text}
         </p>
       )}
-      <button type="button" onClick={save} disabled={!dirty || stockValue === undefined || busy} className={saveBtn}>
+      <button
+        type="button"
+        onClick={save}
+        disabled={!dirty || stockValue === undefined || busy}
+        className={saveBtn}
+      >
         {busy ? "Guardando…" : "Guardar"}
       </button>
     </article>
@@ -632,7 +767,11 @@ function NewItem({ api, onSaved }: { api: Api; onSaved: () => void }) {
     try {
       await api("/api/admin/items", {
         method: "POST",
-        body: JSON.stringify({ id: slug(name), name: name.trim(), unit: unit.trim() || "botella" }),
+        body: JSON.stringify({
+          id: slug(name),
+          name: name.trim(),
+          unit: unit.trim() || "botella",
+        }),
       });
       setOpen(false);
       setName("");
@@ -659,25 +798,44 @@ function NewItem({ api, onSaved }: { api: Api; onSaved: () => void }) {
         </label>
         <label className="text-sm text-foam-muted">
           Unidad
-          <input className={input} value={unit} maxLength={20} onChange={(e) => setUnit(e.target.value)} />
+          <input
+            className={input}
+            value={unit}
+            maxLength={20}
+            onChange={(e) => setUnit(e.target.value)}
+          />
         </label>
       </div>
       <p className="mt-2 text-xs text-foam-faint">
-        Nace sin control de stock. Pon existencias y agrégala a la receta de cada producto que la use.
+        Nace sin control de stock. Pon existencias y agrégala a la receta de
+        cada producto que la use.
       </p>
       {msg && (
         <p role="alert" className="mt-3 text-sm text-ruby-bright">
           {msg}
         </p>
       )}
-      <button type="button" onClick={create} disabled={busy || slug(name).length < 2} className={saveBtn}>
+      <button
+        type="button"
+        onClick={create}
+        disabled={busy || slug(name).length < 2}
+        className={saveBtn}
+      >
         {busy ? "Creando…" : "Crear pieza"}
       </button>
     </article>
   );
 }
 
-function ZoneEditor({ zone: z, api, onSaved }: { zone: Zone; api: Api; onSaved: () => void }) {
+function ZoneEditor({
+  zone: z,
+  api,
+  onSaved,
+}: {
+  zone: Zone;
+  api: Api;
+  onSaved: () => void;
+}) {
   const pickup = z.kind === "pickup";
   const [shipping, setShipping] = useState(centsToPesos(z.shipping_cents));
   const [min, setMin] = useState(centsToPesos(z.min_order_cents));
@@ -697,7 +855,10 @@ function ZoneEditor({ zone: z, api, onSaved }: { zone: Zone; api: Api; onSaved: 
     (!pickup && freeCents !== z.free_shipping_from_cents) ||
     detailsValue !== z.details ||
     active !== z.active;
-  const invalid = shippingCents === undefined || minCents === undefined || freeCents === undefined;
+  const invalid =
+    shippingCents === undefined ||
+    minCents === undefined ||
+    freeCents === undefined;
 
   const save = async () => {
     setBusy(true);
@@ -737,7 +898,9 @@ function ZoneEditor({ zone: z, api, onSaved }: { zone: Zone; api: Api; onSaved: 
           Activa
         </label>
       </div>
-      <p className="text-xs text-foam-faint">{pickup ? "Recoger en punto" : "A domicilio"}</p>
+      <p className="text-xs text-foam-faint">
+        {pickup ? "Recoger en punto" : "A domicilio"}
+      </p>
       <div className="mt-4 grid grid-cols-2 gap-3">
         {!pickup && (
           <label className="text-sm text-foam-muted">
@@ -782,13 +945,21 @@ function ZoneEditor({ zone: z, api, onSaved }: { zone: Zone; api: Api; onSaved: 
             className={input}
             rows={2}
             maxLength={400}
-            placeholder={pickup ? "Av. … #123, Centro · Lun–Sáb 12 a 20 h" : "Entregamos de 2 a 9 pm"}
+            placeholder={
+              pickup
+                ? "Av. … #123, Centro · Lun–Sáb 12 a 20 h"
+                : "Entregamos de 2 a 9 pm"
+            }
             value={details}
             onChange={(e) => setDetails(e.target.value)}
           />
         </label>
       </div>
-      {!pickup && <p className="mt-2 text-xs text-foam-faint">Envío en 0 = siempre gratis.</p>}
+      {!pickup && (
+        <p className="mt-2 text-xs text-foam-faint">
+          Envío en 0 = siempre gratis.
+        </p>
+      )}
       {msg && (
         <p
           role={msg.ok ? "status" : "alert"}
@@ -797,13 +968,17 @@ function ZoneEditor({ zone: z, api, onSaved }: { zone: Zone; api: Api; onSaved: 
           {msg.text}
         </p>
       )}
-      <button type="button" onClick={save} disabled={!dirty || invalid || busy} className={saveBtn}>
+      <button
+        type="button"
+        onClick={save}
+        disabled={!dirty || invalid || busy}
+        className={saveBtn}
+      >
         {busy ? "Guardando…" : "Guardar"}
       </button>
     </article>
   );
 }
-
 
 /** Alta de zona o punto de recogida. Nace inactiva para revisarla antes de abrirla. */
 function NewZone({ api, onSaved }: { api: Api; onSaved: () => void }) {
@@ -870,25 +1045,44 @@ function NewZone({ api, onSaved }: { api: Api; onSaved: () => void }) {
           </label>
         ))}
       </fieldset>
-      <p className="mt-2 text-xs text-foam-faint">Se crea apagada; complétala y actívala cuando esté lista.</p>
+      <p className="mt-2 text-xs text-foam-faint">
+        Se crea apagada; complétala y actívala cuando esté lista.
+      </p>
       {msg && (
         <p role="alert" className="mt-3 text-sm text-ruby-bright">
           {msg}
         </p>
       )}
-      <button type="button" onClick={create} disabled={busy || slug(name).length < 2} className={saveBtn}>
+      <button
+        type="button"
+        onClick={create}
+        disabled={busy || slug(name).length < 2}
+        className={saveBtn}
+      >
         {busy ? "Creando…" : "Crear"}
       </button>
     </article>
   );
 }
 
-const couponSummary = (c: Pick<Coupon, "kind" | "value" | "min_subtotal_cents">) =>
+const couponSummary = (
+  c: Pick<Coupon, "kind" | "value" | "min_subtotal_cents">,
+) =>
   `${c.kind === "percent" ? `${c.value}% de descuento` : c.kind === "fixed" ? `${money(c.value)} de descuento` : "Envío gratis"}${
-    c.min_subtotal_cents > 0 ? ` en compras desde ${money(c.min_subtotal_cents)}` : ""
+    c.min_subtotal_cents > 0
+      ? ` en compras desde ${money(c.min_subtotal_cents)}`
+      : ""
   }`;
 
-function CouponCard({ coupon: c, api, onSaved }: { coupon: Coupon; api: Api; onSaved: () => void }) {
+function CouponCard({
+  coupon: c,
+  api,
+  onSaved,
+}: {
+  coupon: Coupon;
+  api: Api;
+  onSaved: () => void;
+}) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const expired = c.ends_at !== null && new Date(c.ends_at) < new Date();
@@ -916,11 +1110,19 @@ function CouponCard({ coupon: c, api, onSaved }: { coupon: Coupon; api: Api; onS
       <div className="flex items-center justify-between gap-3">
         <h3 className="font-mono text-lg tracking-wider text-gold">{c.code}</h3>
         <span className="text-xs text-foam-faint">
-          {!c.active ? "Pausado" : expired ? "Vencido" : exhausted ? "Agotado" : "Activo"}
+          {!c.active
+            ? "Pausado"
+            : expired
+              ? "Vencido"
+              : exhausted
+                ? "Agotado"
+                : "Activo"}
         </span>
       </div>
       <p className="mt-1 text-sm text-foam">{couponSummary(c)}</p>
-      {c.description && <p className="text-sm text-foam-muted">{c.description}</p>}
+      {c.description && (
+        <p className="text-sm text-foam-muted">{c.description}</p>
+      )}
       <dl className="mt-3 grid grid-cols-3 gap-2 text-xs text-foam-muted">
         <div>
           <dt className="text-foam-faint">Usos</dt>
@@ -935,7 +1137,9 @@ function CouponCard({ coupon: c, api, onSaved }: { coupon: Coupon; api: Api; onS
         </div>
         <div>
           <dt className="text-foam-faint">Descontado</dt>
-          <dd className="tabular-nums text-foam">{money(c.discount_given_cents)}</dd>
+          <dd className="tabular-nums text-foam">
+            {money(c.discount_given_cents)}
+          </dd>
         </div>
       </dl>
       <p className="mt-2 text-xs text-foam-faint">
@@ -992,7 +1196,12 @@ function NewCoupon({ api, onSaved }: { api: Api; onSaved: () => void }) {
       : kind === "fixed"
         ? pesosToCents(value)
         : 0;
-  const usesNum = maxUses.trim() === "" ? null : /^\d+$/.test(maxUses.trim()) ? Number(maxUses.trim()) : undefined;
+  const usesNum =
+    maxUses.trim() === ""
+      ? null
+      : /^\d+$/.test(maxUses.trim())
+        ? Number(maxUses.trim())
+        : undefined;
   const invalid =
     minCents === undefined ||
     valueNum === undefined ||
@@ -1037,7 +1246,9 @@ function NewCoupon({ api, onSaved }: { api: Api; onSaved: () => void }) {
             value={code}
             maxLength={30}
             placeholder="CABRA10"
-            onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))}
+            onChange={(e) =>
+              setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))
+            }
           />
         </label>
         <label className="text-sm text-foam-muted">
@@ -1094,7 +1305,12 @@ function NewCoupon({ api, onSaved }: { api: Api; onSaved: () => void }) {
         </label>
         <label className="text-sm text-foam-muted">
           Vence (opcional)
-          <input className={input} type="date" value={ends} onChange={(e) => setEnds(e.target.value)} />
+          <input
+            className={input}
+            type="date"
+            value={ends}
+            onChange={(e) => setEnds(e.target.value)}
+          />
         </label>
         <label className="flex cursor-pointer items-end gap-2 pb-2 text-sm text-foam-muted">
           <input
@@ -1111,7 +1327,12 @@ function NewCoupon({ api, onSaved }: { api: Api; onSaved: () => void }) {
           {msg}
         </p>
       )}
-      <button type="button" onClick={create} disabled={busy || invalid} className={saveBtn}>
+      <button
+        type="button"
+        onClick={create}
+        disabled={busy || invalid}
+        className={saveBtn}
+      >
         {busy ? "Creando…" : "Crear cupón"}
       </button>
     </article>

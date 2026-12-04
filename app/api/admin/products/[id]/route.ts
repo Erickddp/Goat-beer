@@ -27,7 +27,14 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/admin/prod
   const result = await updateProduct(id, parsed.value);
   if (!result.ok) {
     if (result.reason === "not_found") return NextResponse.json({ error: "Producto no encontrado." }, { status: 404 });
-    const msg = result.reason === "unknown_beer" ? "No existe esa cerveza." : `No existe la pieza de inventario "${result.itemId}".`;
+    const msg =
+      result.reason === "unknown_beer"
+        ? "No existe esa cerveza."
+        : result.reason === "bad_tiers"
+          ? "Cada precio por volumen debe ser menor al precio de lista."
+          : result.reason === "mix_has_recipe"
+            ? "Un paquete armable no lleva receta fija: quita la receta (las botellas salen de lo que elija el cliente)."
+            : `No existe la pieza de inventario "${result.itemId}".`;
     return NextResponse.json({ error: msg }, { status: 409 });
   }
   if (result.changed) {

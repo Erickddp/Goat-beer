@@ -8,6 +8,7 @@ import type postgres from "postgres";
 import { db } from "../db/index.ts";
 import { presentationLabel } from "./listing.ts";
 import { AVAILABLE_UNITS } from "./sql.ts";
+import type { PriceTier } from "./tiers.ts";
 import type {
   AdminProductStatus,
   BeerInput,
@@ -49,6 +50,11 @@ export interface AdminProduct {
   available: number | null;
   /** Unidades vendidas (pagadas) en los últimos 30 días. */
   sold_30d: number;
+  /** Precios por volumen. */
+  price_tiers: PriceTier[];
+  /** Paquete armable: botellas por paquete (null = receta fija). */
+  mix_size: number | null;
+  mix_options: { item_id: string; label: string; beer_id: string | null }[];
 }
 
 export interface AdminItem {
@@ -88,9 +94,11 @@ const PAID = "('paid', 'preparing', 'shipped', 'delivered')";
 async function listProducts(sql: postgres.Sql | Tx): Promise<AdminProduct[]> {
   return sql<AdminProduct[]>`
     select p.id, p.name, p.beer_id, p.presentation, p.featured, p.short_description, p.image,
-      p.units_per_pack, p.price_cents, p.status, p.sort_order,
+      p.units_per_pack, p.price_cents, p.status, p.sort_order, p.price_tiers, p.mix_size,
       coalesce((select json_agg(json_build_object('item_id', c.item_id, 'quantity', c.quantity) order by c.item_id)
                 from product_components c where c.product_id = p.id), '[]'::json) as components,
+      coalesce((select json_agg(json_build_object('item_id', m.item_id, 'label', m.label, 'beer_id', m.beer_id) order by m.sort_order, m.label)
+                from product_mix_options m where m.product_id = p.id), '[]'::json) as mix_options,
       ${sql.unsafe(AVAILABLE_UNITS)} as available,
       coalesce((
         select sum(oi.quantity) from order_items oi join orders o on o.id = oi.order_id
@@ -139,7 +147,11 @@ export type UpdateProductResult =
   | { ok: true; product: AdminProduct; changed: boolean }
   | { ok: false; reason: "not_found" }
   | { ok: false; reason: "unknown_item"; itemId: string }
-  | { ok: false; reason: "unknown_beer" };
+  | { ok: false; reason: "unknown_beer" }
+  /** Escalón igual o más caro que el precio de lista. */
+  | { ok: false; reason: "bad_tiers" }
+  /** Un paquete armable no lleva receta fija (y viceversa). */
+  | { ok: false; reason: "mix_has_recipe" };
 
 interface ProductCols {
   price_cents: number | null;
@@ -162,12 +174,23 @@ const describeComponents = (c: readonly { itemId?: string; item_id?: string; qua
  * Cambia precio, estado y/o la receta de inventario de un producto, en una transacción.
  * Cambiar la receta no toca pedidos abiertos: cada uno guarda lo que apartó.
  */
+/** Rechazo dentro de una transacción del panel: deshace todo y se devuelve como resultado. */
+class Rollback<T> extends Error {
+  readonly result: T;
+  constructor(result: T) {
+    super("rollback");
+    this.result = result;
+  }
+}
+
 export async function updateProduct(id: string, patch: ProductPatch): Promise<UpdateProductResult> {
   type TxResult = Exclude<UpdateProductResult, { ok: true }> | { ok: true; changed: boolean };
-  const result = await db().begin(async (tx): Promise<TxResult> => {
+  // Un rechazo a la mitad lanza Rollback: así no queda guardada la parte que ya se escribió.
+  const result = await db()
+    .begin(async (tx): Promise<TxResult> => {
     const [p] = await tx<ProductCols[]>`select ${tx.unsafe(PRODUCT_COLS)} from products where id = ${id} for update`;
     if (!p) return { ok: false, reason: "not_found" };
-    if (patch.beerId && !(await beerExists(tx, patch.beerId))) return { ok: false, reason: "unknown_beer" };
+    if (patch.beerId && !(await beerExists(tx, patch.beerId))) throw new Rollback({ ok: false, reason: "unknown_beer" });
 
     const next: ProductCols = {
       price_cents: patch.priceCents !== undefined ? patch.priceCents : p.price_cents,
@@ -182,6 +205,41 @@ export async function updateProduct(id: string, patch: ProductPatch): Promise<Up
     const productChanges: Record<string, { from: unknown; to: unknown }> = {};
     for (const k of Object.keys(next) as (keyof ProductCols)[]) {
       if (next[k] !== p[k]) productChanges[k] = { from: p[k], to: next[k] };
+    }
+    // Precio por volumen, paquete armable: columnas aparte (jsonb y tamaño ligado a las botellas por unidad).
+    const [extra] = await tx<{ price_tiers: PriceTier[]; mix_size: number | null }[]>`
+      select price_tiers, mix_size from products where id = ${id}`;
+    const tiers = patch.priceTiers ?? extra.price_tiers;
+    if (next.price_cents !== null && tiers.some((t) => t.priceCents >= next.price_cents!)) throw new Rollback({ ok: false, reason: "bad_tiers" });
+    if (patch.priceTiers !== undefined && !same(extra.price_tiers, patch.priceTiers)) {
+      productChanges.price_tiers = { from: extra.price_tiers, to: patch.priceTiers };
+      await tx`update products set price_tiers = ${tx.json(patch.priceTiers as never)} where id = ${id}`;
+    }
+    const mixSize = patch.mixSize !== undefined ? patch.mixSize : extra.mix_size;
+    if (mixSize !== null) {
+      const recipe = patch.components ?? (await tx<AdminComponent[]>`select item_id, quantity from product_components where product_id = ${id}`);
+      if (recipe.length > 0) throw new Rollback({ ok: false, reason: "mix_has_recipe" });
+    }
+    if (patch.mixSize !== undefined && patch.mixSize !== extra.mix_size) {
+      productChanges.mix_size = { from: extra.mix_size, to: patch.mixSize };
+      // Un six armable dibuja y cuenta 6 botellas como cualquier six.
+      await tx`update products set mix_size = ${patch.mixSize}, units_per_pack = coalesce(${patch.mixSize}, units_per_pack) where id = ${id}`;
+    }
+    if (patch.mixOptions !== undefined) {
+      const current = await tx<{ item_id: string; label: string; beer_id: string | null }[]>`
+        select item_id, label, beer_id from product_mix_options where product_id = ${id} order by sort_order, label`;
+      const want = patch.mixOptions.map((o) => ({ item_id: o.itemId, label: o.label, beer_id: o.beerId }));
+      if (!same(current, want)) {
+        const ids = want.map((o) => o.item_id);
+        const known = await tx<{ id: string }[]>`select id from inventory_items where id = any(${ids})`;
+        const missing = ids.find((x) => !known.some((k) => k.id === x));
+        if (missing) throw new Rollback({ ok: false, reason: "unknown_item", itemId: missing });
+        for (const o of want) if (o.beer_id && !(await beerExists(tx, o.beer_id))) throw new Rollback({ ok: false, reason: "unknown_beer" });
+        await tx`delete from product_mix_options where product_id = ${id}`;
+        for (const [i, o] of want.entries()) await tx`insert into product_mix_options ${tx({ product_id: id, ...o, sort_order: i })}`;
+        await audit(tx, "component", id, { mix_options: { from: current, to: want } }, patch.note ?? null);
+        productChanges.mix_options = { from: current.length, to: want.length };
+      }
     }
     if (patch.image !== undefined) {
       const [cur] = await tx<{ image: AdminProduct["image"] }[]>`select image from products where id = ${id}`;
@@ -204,7 +262,7 @@ export async function updateProduct(id: string, patch: ProductPatch): Promise<Up
         const ids = patch.components.map((c) => c.itemId);
         const known = await tx<{ id: string }[]>`select id from inventory_items where id = any(${ids})`;
         const missing = ids.find((x) => !known.some((k) => k.id === x));
-        if (missing) return { ok: false, reason: "unknown_item", itemId: missing };
+        if (missing) throw new Rollback({ ok: false, reason: "unknown_item", itemId: missing });
         await tx`delete from product_components where product_id = ${id}`;
         for (const c of patch.components) {
           await tx`insert into product_components ${tx({ product_id: id, item_id: c.itemId, quantity: c.quantity })}`;
@@ -215,7 +273,11 @@ export async function updateProduct(id: string, patch: ProductPatch): Promise<Up
     }
 
     return { ok: true, changed: Object.keys(productChanges).length > 0 || componentsChanged };
-  });
+  })
+    .catch((err: unknown) => {
+      if (err instanceof Rollback) return err.result;
+      throw err;
+    });
   if (!result.ok) return result;
   // Después del commit, para leer lo que quedó guardado.
   const product = (await listProducts(db())).find((x) => x.id === id)!;

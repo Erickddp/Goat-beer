@@ -6,6 +6,7 @@ import type { Beer } from "@/content/beers";
 import { useListing } from "@/lib/catalog/use-listing";
 import BeerCard from "./BeerCard";
 import ProductCard from "./ProductCard";
+import MixPackCard from "./MixPackCard";
 import { useGridReveal } from "./ProductGrid";
 import StorePausedNotice from "./StorePausedNotice";
 
@@ -34,6 +35,8 @@ export default function ShopGrid({
           >
             {l.kind === "beer" ? (
               <BeerCard listing={l} />
+            ) : l.kind === "mix" ? (
+              <MixPackCard listing={l} />
             ) : (
               <ProductCard product={l.product} />
             )}

@@ -3,7 +3,8 @@
 import { create } from "zustand";
 import { persist, createJSONStorage, type StateStorage } from "zustand/middleware";
 import { findProduct, useCatalog } from "@/lib/catalog/store";
-import { clampQty, computeTotals, maxQtyFor, reconcileLines } from "./logic";
+import { clampQty, computeTotals, maxQtyForLine, reconcileLines } from "./logic";
+import { checkMix, lineKey, normalizeMix } from "./mix";
 import type { CartLine, CartProvider, CartTotals, CheckoutResult } from "./types";
 
 /** localStorage envuelto en try/catch: modo privado, cuota llena o almacenamiento bloqueado. */
@@ -97,31 +98,38 @@ export const useCart = create<CartStore>()(
       bump: 0,
       notice: null,
 
-      add: (productId, quantity = 1) => {
+      add: (productId, quantity = 1, rawMix) => {
         const product = findProduct(catalog(), productId);
         if (!product || product.status !== "available") return;
-        const max = maxQtyFor(product);
+        const mix = rawMix ? normalizeMix(rawMix) : null;
+        // Un paquete armable solo entra con una mezcla completa; uno normal, sin mezcla.
+        const spec = product.mix ? { size: product.mix.size, options: product.mix.options.map((o) => o.id) } : null;
+        if (checkMix(mix ?? undefined, spec)) return;
+        const line = { productId, ...(mix && { mix }) };
+        const key = lineKey(line);
+        const max = maxQtyForLine(product, line);
         if (max === 0) return;
         set((s) => {
-          const existing = s.lines.find((l) => l.productId === productId);
+          const existing = s.lines.find((l) => lineKey(l) === key);
           const lines = existing
-            ? s.lines.map((l) =>
-                l.productId === productId ? { ...l, quantity: Math.min(max, clampQty(l.quantity + quantity)) } : l,
-              )
-            : [...s.lines, { productId, quantity: Math.min(max, clampQty(quantity)) }];
+            ? s.lines.map((l) => (lineKey(l) === key ? { ...l, quantity: Math.min(max, clampQty(l.quantity + quantity)) } : l))
+            : [...s.lines, { ...line, quantity: Math.min(max, clampQty(quantity)) }];
           return { lines, bump: s.bump + 1 };
         });
       },
-      setQuantity: (productId, quantity) => {
-        const product = findProduct(catalog(), productId);
-        const max = product ? maxQtyFor(product) : 0;
+      setQuantity: (key, quantity) => {
         set((s) => ({
           lines: s.lines
-            .map((l) => (l.productId === productId ? { ...l, quantity: Math.min(max, clampQty(quantity)) } : l))
+            .map((l) => {
+              if (lineKey(l) !== key) return l;
+              const product = findProduct(catalog(), l.productId);
+              const max = product ? maxQtyForLine(product, l) : 0;
+              return { ...l, quantity: Math.min(max, clampQty(quantity)) };
+            })
             .filter((l) => l.quantity > 0),
         }));
       },
-      remove: (productId) => set((s) => ({ lines: s.lines.filter((l) => l.productId !== productId) })),
+      remove: (key) => set((s) => ({ lines: s.lines.filter((l) => lineKey(l) !== key) })),
       clear: () => set({ lines: [] }),
 
       reconcile: () => {

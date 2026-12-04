@@ -91,9 +91,9 @@ export async function ownerOverview(): Promise<OwnerOverview> {
       from inventory_items i
       order by i.name`,
     sql<{ product_id: string; name: string; units: number; revenue: number }[]>`
-      select oi.product_id, max(oi.product_name) as name, sum(oi.quantity)::int as units,
+      select oi.product_id, coalesce(max(p.name), max(oi.product_name)) as name, sum(oi.quantity)::int as units,
              sum(oi.quantity * oi.unit_price_cents)::int as revenue
-      from order_items oi join orders o on o.id = oi.order_id
+      from order_items oi join orders o on o.id = oi.order_id left join products p on p.id = oi.product_id
       where o.status in ${sql.unsafe(PAID)} and o.paid_at > now() - interval '30 days'
       group by oi.product_id order by units desc limit 5`,
   ]);

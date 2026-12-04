@@ -2,6 +2,7 @@
  * Validación de los cambios de catálogo que llegan del panel. Pura, para probarse con `node --test`.
  * Montos en centavos enteros; `null` en precio o envío = "por confirmar".
  */
+import { parseTiers, type PriceTier } from "./tiers.ts";
 
 export const PRODUCT_STATUSES = ["available", "coming-soon", "hidden"] as const;
 export type AdminProductStatus = (typeof PRODUCT_STATUSES)[number];
@@ -25,7 +26,19 @@ export interface ProductPatch {
   sortOrder?: number;
   /** Foto propia de la presentación (null = usar la de su cerveza). */
   image?: ImageInput | null;
+  /** Precios por volumen. [] = sin escalones. Cada uno debe ser más barato que el precio de lista. */
+  priceTiers?: PriceTier[];
+  /** Paquete armable: botellas por paquete (null = presentación normal con receta fija). */
+  mixSize?: number | null;
+  /** Opciones del paquete armable (reemplaza las anteriores). */
+  mixOptions?: MixOptionInput[];
   note?: string | null;
+}
+
+export interface MixOptionInput {
+  itemId: string;
+  label: string;
+  beerId: string | null;
 }
 
 export interface ItemPatch {
@@ -142,6 +155,31 @@ function parseProductExtras(b: Record<string, unknown>, out: ProductPatch): stri
     const img = parseImage(b.image);
     if (typeof img === "string") return img;
     out.image = img;
+  }
+  if (has(b, "priceTiers")) {
+    // Contra el precio se revisa al guardar (puede cambiar en el mismo PATCH).
+    const tiers = parseTiers(b.priceTiers, null);
+    if (!tiers) return "Precios por volumen inválidos: desde 2 piezas, cada escalón más barato que el anterior (máx. 6).";
+    out.priceTiers = tiers;
+  }
+  if (has(b, "mixSize")) {
+    if (b.mixSize !== null && !isInt(b.mixSize, 2, 48)) return "Tamaño del paquete inválido (2 a 48).";
+    out.mixSize = b.mixSize as number | null;
+  }
+  if (has(b, "mixOptions")) {
+    if (!Array.isArray(b.mixOptions) || b.mixOptions.length > 24) return "Opciones del paquete inválidas.";
+    const seen = new Set<string>();
+    const opts: MixOptionInput[] = [];
+    for (const o of b.mixOptions as unknown[]) {
+      const r = (o ?? {}) as Record<string, unknown>;
+      if (typeof r.itemId !== "string" || !ITEM_ID.test(r.itemId) || seen.has(r.itemId)) return "Pieza del paquete inválida o repetida.";
+      const label = cleanText(r.label, 80);
+      if (!label) return "Escribe cómo se llama cada opción del paquete.";
+      if (r.beerId !== undefined && r.beerId !== null && !(typeof r.beerId === "string" && ITEM_ID.test(r.beerId))) return "Cerveza inválida.";
+      seen.add(r.itemId);
+      opts.push({ itemId: r.itemId, label, beerId: (r.beerId as string | null | undefined) ?? null });
+    }
+    out.mixOptions = opts;
   }
   return null;
 }

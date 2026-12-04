@@ -4,6 +4,7 @@
  * se resuelven después en servidor.
  */
 import { normalizeCouponCode } from "./pricing.ts";
+import { lineKey, normalizeMix } from "../cart/mix.ts";
 import type {
   CartLine,
   CheckoutCustomer,
@@ -82,15 +83,25 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export function parseLines(raw: unknown): CartLine[] | null {
   if (!Array.isArray(raw)) return null;
-  const merged = new Map<string, number>();
+  // Misma línea = mismo producto y misma mezcla ("arma tu six" con otra mezcla es otra línea).
+  const merged = new Map<string, CartLine>();
   for (const l of raw.slice(0, MAX_LINES)) {
     if (typeof l !== "object" || l === null) continue;
-    const { productId, quantity } = l as Record<string, unknown>;
+    const { productId, quantity, mix: rawMix } = l as Record<string, unknown>;
     if (typeof productId !== "string" || productId.length > 64) continue;
     if (typeof quantity !== "number" || !Number.isInteger(quantity) || quantity <= 0) continue;
-    merged.set(productId, Math.min(MAX_LINE_QTY, (merged.get(productId) ?? 0) + quantity));
+    let mix: CartLine["mix"];
+    if (rawMix !== undefined && rawMix !== null) {
+      const m = normalizeMix(rawMix);
+      if (!m) continue;
+      mix = m;
+    }
+    const line: CartLine = { productId, quantity, ...(mix && { mix }) };
+    const key = lineKey(line);
+    const prev = merged.get(key);
+    merged.set(key, { ...line, quantity: Math.min(MAX_LINE_QTY, (prev?.quantity ?? 0) + quantity) });
   }
-  return [...merged].map(([productId, quantity]) => ({ productId, quantity }));
+  return [...merged.values()];
 }
 
 export function parseCheckoutBody(body: unknown): ParseResult {

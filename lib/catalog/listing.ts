@@ -5,7 +5,8 @@
  * Imports relativos con extensión .ts para poder probarse con `node --test`.
  */
 import type { Beer } from "../../content/beers.ts";
-import type { Product } from "../../content/products.ts";
+import type { MixOption, Product } from "../../content/products.ts";
+import type { PriceTier } from "./tiers.ts";
 
 export interface PresentationOption {
   productId: string;
@@ -21,6 +22,8 @@ export interface PresentationOption {
   stock: number | null;
   soldOut: boolean;
   status: Product["status"];
+  /** Precios por volumen de esta presentación ("desde 2: $330 c/u"). */
+  tiers: PriceTier[];
 }
 
 export type ListingStatus = "available" | "sold-out" | "coming-soon";
@@ -44,7 +47,18 @@ export interface ProductListing {
   status: ListingStatus;
 }
 
-export type Listing = BeerListing | ProductListing;
+/** Paquete armable ("arma tu six"): se elige cuántas de cada cerveza hasta llenar `size`. */
+export interface MixListing {
+  kind: "mix";
+  product: Product;
+  size: number;
+  /** Opciones a la venta, con botellas libres (null = sin control) y si ya no alcanza ni una. */
+  options: (MixOption & { soldOut: boolean })[];
+  tiers: PriceTier[];
+  status: ListingStatus;
+}
+
+export type Listing = BeerListing | ProductListing | MixListing;
 
 /** Etiqueta por defecto según cuántas botellas trae. */
 export function presentationLabel(p: Pick<Product, "presentation" | "unitsPerPack">): string {
@@ -73,6 +87,7 @@ function toOption(p: Product, baseUnitPrice: number | null): PresentationOption 
     stock: p.stock ?? null,
     soldOut: p.status === "available" && p.stock != null && p.stock < 1,
     status: p.status,
+    tiers: p.priceTiers ?? [],
   };
 }
 
@@ -123,14 +138,22 @@ export function buildListing(beers: readonly Beer[], products: readonly Product[
   const beerListings = beers
     .map((b) => buildBeerListing(b, products))
     .filter((l) => l.options.length > 0 || l.beer.status === "coming-soon");
-  const loose: ProductListing[] = products
+  const loose: (ProductListing | MixListing)[] = products
     .filter((p) => !p.beerId || !known.has(p.beerId))
-    .map((p) => ({
-      kind: "product",
-      product: p,
-      status: p.status !== "available" ? "coming-soon" : purchasable(p) ? "available" : "sold-out",
-    }));
-  const rank = (l: Listing) => (l.status === "coming-soon" ? 2 : l.kind === "product" ? 1 : 0);
+    .map((p): ProductListing | MixListing => {
+      const status: ListingStatus = p.status !== "available" ? "coming-soon" : purchasable(p) ? "available" : "sold-out";
+      if (!p.mix) return { kind: "product", product: p, status };
+      return {
+        kind: "mix",
+        product: p,
+        size: p.mix.size,
+        options: p.mix.options.map((o) => ({ ...o, soldOut: o.available !== null && o.available < 1 })),
+        tiers: p.priceTiers ?? [],
+        // Sin opciones que vender (o sin botellas para llenar uno) no se puede armar.
+        status: status === "available" && p.mix.options.length === 0 ? "sold-out" : status,
+      };
+    });
+  const rank = (l: Listing) => (l.status === "coming-soon" ? 2 : l.kind === "beer" ? 0 : 1);
   return [...beerListings, ...loose]
     .map((l, i) => ({ l, i }))
     .sort((a, b) => rank(a.l) - rank(b.l) || a.i - b.i)

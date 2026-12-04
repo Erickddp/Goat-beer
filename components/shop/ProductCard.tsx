@@ -6,7 +6,8 @@ import Link from "next/link";
 import { gsap, useGSAP } from "@/lib/gsap";
 import { useCart } from "@/lib/cart/store";
 import { useCatalog } from "@/lib/catalog/store";
-import { maxQtyFor } from "@/lib/cart/logic";
+import { maxQtyFor, maxQtyForLine } from "@/lib/cart/logic";
+import { lineKey, mixCount, type MixSelection } from "@/lib/cart/mix";
 import { formatPrice, type Product } from "@/content/products";
 import { CheckIcon, PlusIcon } from "@/components/ui/Icons";
 import t from "@/content/i18n/es";
@@ -45,17 +46,25 @@ interface ProductCardProps {
   picker?: ReactNode;
   /** Mostrar el enlace a la página de la cerveza (no hace falta dentro de esa página). */
   beerLink?: boolean;
+  /** Paquete armable: la mezcla elegida. "Agregar" se habilita cuando está completa. */
+  mix?: MixSelection | null;
+  /** Después de agregar (p. ej. limpiar la mezcla). */
+  onAdded?: () => void;
 }
 
-export default function ProductCard({ product, title, description, picker, beerLink = true }: ProductCardProps) {
+export default function ProductCard({ product, title, description, picker, beerLink = true, mix, onAdded }: ProductCardProps) {
   const root = useRef<HTMLElement>(null);
   const add = useCart((s) => s.add);
-  const inCart = useCart((s) => s.lines.find((l) => l.productId === product.id)?.quantity ?? 0);
+  const key = lineKey({ productId: product.id, ...(mix && { mix }) });
+  const inCart = useCart((s) => s.lines.find((l) => lineKey(l) === key)?.quantity ?? 0);
   const [added, setAdded] = useState(false);
   const available = product.status === "available";
   const max = maxQtyFor(product);
   const soldOut = available && max === 0;
-  const atMax = available && !soldOut && inCart >= max;
+  // Paquete armable: falta completar la mezcla, o la mezcla elegida ya no alcanza.
+  const mixIncomplete = !!product.mix && (!mix || mixCount(mix) !== product.mix.size);
+  const lineMax = product.mix && mix ? maxQtyForLine(product, { mix }) : max;
+  const atMax = available && !soldOut && (mixIncomplete || inCart >= lineMax);
   const lowStock = available && !soldOut && product.stock != null && product.stock <= LOW_STOCK ? product.stock : null;
   const price = formatPrice(product.priceCents, product.currency);
   const bottles = layoutFor(product.unitsPerPack);
@@ -243,6 +252,13 @@ export default function ProductCard({ product, title, description, picker, beerL
           <p className="mt-2 text-foam-muted">{description ?? product.shortDescription}</p>
           {picker}
 
+          {available && product.priceCents !== null && (product.priceTiers?.length ?? 0) > 0 && (
+            <ul className="mt-4 space-y-1 text-sm text-gold" aria-label="Precios por volumen">
+              {product.priceTiers!.map((tier) => (
+                <li key={tier.minQty}>{t.shop.tierLine(tier.minQty, formatPrice(tier.priceCents) ?? "")}</li>
+              ))}
+            </ul>
+          )}
           {product.specs && (
             <p className="mt-4 font-display text-sm tabular-nums text-foam-faint">
               {product.specs.abv}% ABV · {product.specs.ibu} IBU · {product.specs.volumeMl} ml
@@ -270,11 +286,18 @@ export default function ProductCard({ product, title, description, picker, beerL
                 data-magnetic
                 type="button"
                 onClick={() => {
-                  add(product.id);
+                  add(product.id, 1, mix ?? undefined);
                   setAdded(true);
+                  onAdded?.();
                 }}
                 disabled={atMax && !added}
-                aria-label={atMax && !added ? `${product.name}: ${t.cart.maxReached}` : t.shop.addAria(product.name)}
+                aria-label={
+                  mixIncomplete && !added
+                    ? `${product.name}: ${t.shop.mix.missing(product.mix!.size - (mix ? mixCount(mix) : 0))}`
+                    : atMax && !added
+                      ? `${product.name}: ${t.cart.maxReached}`
+                      : t.shop.addAria(product.name)
+                }
                 className={`inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-md px-5 font-semibold transition-[background-color,box-shadow,color] duration-200 disabled:cursor-not-allowed disabled:opacity-50 ${
                   added ? "bg-foam text-ink" : "bg-gold text-ink hover:bg-gold-soft hover:shadow-gold-glow"
                 }`}

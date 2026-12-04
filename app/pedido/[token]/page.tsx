@@ -108,7 +108,7 @@ async function OrderStatus({ params, searchParams }: Pick<PageProps<"/pedido/[to
 
       <ul className="mt-10 divide-y divide-foam/10 border-y border-foam/10">
         {o.items.map((i) => (
-          <li key={i.productId} className="flex justify-between gap-4 py-3">
+          <li key={`${i.productId}-${i.name}`} className="flex justify-between gap-4 py-3">
             <span>
               {i.quantity} × {i.name}
             </span>

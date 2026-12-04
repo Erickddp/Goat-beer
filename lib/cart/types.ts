@@ -3,6 +3,8 @@ import type { Currency } from "@/content/products";
 export interface CartLine {
   productId: string;
   quantity: number;
+  /** Solo en paquetes armables ("arma tu six"): opción → cuántas por paquete. Ver lib/cart/mix.ts. */
+  mix?: Readonly<Record<string, number>>;
 }
 
 export interface CheckoutCustomer {
@@ -87,9 +89,11 @@ export interface CartTotals {
  */
 export interface CartProvider {
   lines: CartLine[];
-  add(productId: string, quantity?: number): void;
-  setQuantity(productId: string, quantity: number): void;
-  remove(productId: string): void;
+  /** `mix` solo para paquetes armables (opción → botellas por paquete). */
+  add(productId: string, quantity?: number, mix?: Readonly<Record<string, number>>): void;
+  /** `key` = `lineKey(line)` de lib/cart/mix.ts (en líneas normales es el productId). */
+  setQuantity(key: string, quantity: number): void;
+  remove(key: string): void;
   clear(): void;
   checkout(): Promise<CheckoutResult>;
 }

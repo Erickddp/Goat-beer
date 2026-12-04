@@ -46,6 +46,28 @@ La UI actual es una capa delgada encima de eso: `components/shop/BeerCard.tsx` (
   va a `public/media/uploads/`. Solo se aceptan imágenes de `/media/…` o de Vercel Blob. Las fotos reemplazadas
   no se borran del Blob (quedan como historial).
 
+## Precios por volumen
+
+- Cada presentación puede tener hasta 6 escalones: "desde 2 six, $330 c/u; desde 4, $310 c/u"
+  (`products.price_tiers`, panel → Tienda → producto → "Precio por volumen").
+- Se cuenta todo lo que lleva de ese producto en el carrito (dos six de distinta mezcla suman).
+- Lo cobra el servidor (`lib/catalog/tiers.ts → unitPriceFor`, usado en `quoteOrder`); el pedido guarda el precio
+  aplicado y el de lista (`order_items.list_price_cents`). Cupones y envío gratis se calculan sobre el subtotal ya con volumen.
+- La UI recibe `product.priceTiers` / `option.tiers`; `nextTier()` da el "lleva 1 más y paga $X" si el diseño lo quiere.
+
+## Arma tu six (paquetes armables)
+
+- Es un producto suelto con `mixSize` (6) y opciones (`product_mix_options`: pieza de inventario + nombre + cerveza).
+  No lleva receta fija: las botellas salen de lo que elige el cliente. En el panel: casilla "Paquete armable".
+- La línea del carrito lleva la mezcla: `{ productId: "arma-tu-six", quantity: 1, mix: { "mezquite-stout-355": 3, "cafe-355": 3 } }`.
+  Misma mezcla = misma línea; otra mezcla = otra línea (`lineKey`).
+- El servidor revisa que sumen el tamaño, que cada opción siga a la venta (una cerveza oculta o próximamente
+  desaparece de las opciones) y aparta **por botella elegida**. El pedido guarda la mezcla (`order_items.mix`) y el
+  nombre con el detalle ("Arma tu six (3 Mezquite Stout + 3 Café de olla)") para Telegram, correo y Mercado Pago.
+- Vitrina: `buildListing` devuelve `{ kind: "mix", size, options (con botellas libres), tiers }`;
+  `components/shop/MixPackCard.tsx` es la tarjeta actual (contadores por cerveza). Rediseñar = reemplazar ese archivo.
+- Sirve igual para "arma tu caja de 12" o un four pack armable: solo cambia `mixSize`.
+
 ## Pendiente de diseño (no de backend)
 
 - Cómo se ve el selector de sabor por línea (los datos ya están: `groupByLine`).

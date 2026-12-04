@@ -5,7 +5,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCart, useCartTotals } from "@/lib/cart/store";
 import { findProduct, useCatalog } from "@/lib/catalog/store";
-import { maxQtyFor } from "@/lib/cart/logic";
+import { maxQtyForLine, productQuantities } from "@/lib/cart/logic";
+import { lineKey, mixSummary } from "@/lib/cart/mix";
+import { unitPriceFor } from "@/lib/catalog/tiers";
 import { formatPrice } from "@/content/products";
 import Dialog from "@/components/ui/Dialog";
 import { CloseIcon, MinusIcon, PlusIcon, TrashIcon, ArrowIcon } from "@/components/ui/Icons";
@@ -18,6 +20,7 @@ export default function CartDrawer() {
   const paused = useCatalog((s) => s.store.paused);
   const [pending, setPending] = useState(false);
   const totals = useCartTotals();
+  const qtyByProduct = productQuantities(lines);
   const subtotal = formatPrice(totals.subtotalCents);
 
   const onCheckout = async () => {
@@ -86,11 +89,19 @@ export default function CartDrawer() {
               {lines.map((line) => {
                 const product = findProduct(products, line.productId);
                 if (!product) return null;
-                const lineTotal = formatPrice(
-                  product.priceCents === null ? null : product.priceCents * line.quantity,
-                );
+                const key = lineKey(line);
+                const max = maxQtyForLine(product, line);
+                const unit =
+                  product.priceCents === null
+                    ? null
+                    : unitPriceFor(product.priceCents, product.priceTiers, qtyByProduct.get(product.id) ?? line.quantity);
+                const lineTotal = formatPrice(unit === null ? null : unit * line.quantity);
+                const volume = unit !== null && product.priceCents !== null && unit < product.priceCents;
+                const detail = line.mix
+                  ? mixSummary(line.mix, Object.fromEntries((product.mix?.options ?? []).map((o) => [o.id, o.label])))
+                  : t.shop.bottles(product.unitsPerPack);
                 return (
-                  <li key={line.productId} className="flex gap-4 py-5">
+                  <li key={key} className="flex gap-4 py-5">
                     <div className="relative h-24 w-14 shrink-0 overflow-hidden rounded-sm bg-ink">
                       {product.image && (
                         <Image
@@ -106,11 +117,16 @@ export default function CartDrawer() {
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="font-display text-lg leading-tight">{product.name}</p>
-                          <p className="mt-1 text-sm text-foam-faint">{t.shop.bottles(product.unitsPerPack)}</p>
+                          <p className="mt-1 text-sm text-foam-faint">{detail}</p>
+                          {volume && (
+                            <p className="mt-1 text-xs text-gold">
+                              {t.shop.volumePrice(formatPrice(unit) ?? "")}
+                            </p>
+                          )}
                         </div>
                         <button
                           type="button"
-                          onClick={() => remove(product.id)}
+                          onClick={() => remove(key)}
                           aria-label={`${t.cart.remove} ${product.name}`}
                           className="-mr-2 -mt-2 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-foam-faint transition-colors duration-200 hover:text-ruby-bright"
                         >
@@ -125,7 +141,7 @@ export default function CartDrawer() {
                         >
                           <button
                             type="button"
-                            onClick={() => setQuantity(product.id, line.quantity - 1)}
+                            onClick={() => setQuantity(key, line.quantity - 1)}
                             aria-label={t.cart.decrease}
                             className="grid size-10 cursor-pointer place-items-center rounded-full text-foam-muted transition-colors hover:text-gold"
                           >
@@ -136,9 +152,9 @@ export default function CartDrawer() {
                           </span>
                           <button
                             type="button"
-                            onClick={() => setQuantity(product.id, line.quantity + 1)}
-                            disabled={line.quantity >= maxQtyFor(product)}
-                            aria-label={line.quantity >= maxQtyFor(product) ? t.cart.maxReached : t.cart.increase}
+                            onClick={() => setQuantity(key, line.quantity + 1)}
+                            disabled={line.quantity >= max}
+                            aria-label={line.quantity >= max ? t.cart.maxReached : t.cart.increase}
                             className="grid size-10 cursor-pointer place-items-center rounded-full text-foam-muted transition-colors hover:text-gold disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:text-foam-muted"
                           >
                             <PlusIcon className="size-4" />

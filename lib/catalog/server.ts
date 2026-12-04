@@ -32,6 +32,26 @@ interface ProductRow {
   beer_id: string | null;
   presentation: string | null;
   available: number | null;
+  price_tiers: NonNullable<Product["priceTiers"]>;
+  mix_size: number | null;
+  mix_options: { id: string; label: string; beerId: string | null; available: number | null }[] | null;
+}
+
+/** Paquetes armables: cuántos se podrían armar como máximo con lo libre de todas las opciones. */
+function mixOf(r: ProductRow): Pick<Product, "mix" | "stock"> {
+  if (!r.mix_size) return { stock: r.available };
+  const options = (r.mix_options ?? []).map((o) => ({
+    id: o.id,
+    label: o.label,
+    ...(o.beerId && { beerId: o.beerId }),
+    available: o.available,
+  }));
+  const unlimited = options.some((o) => o.available === null);
+  const total = options.reduce((s, o) => s + Math.max(0, o.available ?? 0), 0);
+  return {
+    mix: { size: r.mix_size, options },
+    stock: options.length === 0 ? 0 : unlimited ? null : Math.floor(total / r.mix_size),
+  };
 }
 
 const toProduct = (r: ProductRow): Product => ({
@@ -50,7 +70,8 @@ const toProduct = (r: ProductRow): Product => ({
   ...(r.sku && { sku: r.sku }),
   ...(r.beer_id && { beerId: r.beer_id }),
   ...(r.presentation && { presentation: r.presentation }),
-  stock: r.available,
+  ...(r.price_tiers?.length && { priceTiers: r.price_tiers }),
+  ...mixOf(r),
 });
 
 async function queryCatalog(): Promise<Product[]> {
@@ -61,7 +82,16 @@ async function queryCatalog(): Promise<Product[]> {
       select p.id, p.slug, p.name, coalesce(nullif(p.style, ''), b.style, '') as style, p.short_description,
              p.units_per_pack, p.price_cents, p.currency, ${sql.unsafe(EFFECTIVE_STATUS)} as status, p.featured,
              coalesce(p.specs, b.specs) as specs, coalesce(p.image, b.image) as image, p.sku, p.beer_id, p.presentation,
-             ${sql.unsafe(AVAILABLE_UNITS)} as available,
+             ${sql.unsafe(AVAILABLE_UNITS)} as available, p.price_tiers, p.mix_size,
+             case when p.mix_size is null then null else coalesce((
+               select json_agg(json_build_object(
+                        'id', m.item_id, 'label', m.label, 'beerId', m.beer_id,
+                        'available', case when i.stock is null then null else greatest(i.stock - i.reserved, 0) end)
+                      order by m.sort_order, m.label)
+               from product_mix_options m join inventory_items i on i.id = m.item_id
+               left join beers mb on mb.id = m.beer_id
+               where m.product_id = p.id and coalesce(mb.status, 'available') = 'available'
+             ), '[]'::json) end as mix_options,
              coalesce(b.sort_order, 1000000) as beer_order, p.sort_order
       from products p left join beers b on b.id = p.beer_id
     ) x

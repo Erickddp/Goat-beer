@@ -11,6 +11,7 @@ import type postgres from "postgres";
 import { db } from "../db/index.ts";
 import { config } from "../config.ts";
 import type { CartLine } from "../cart/types.ts";
+import type { PriceTier } from "../catalog/tiers.ts";
 import type { ValidOrderInput } from "./validate.ts";
 import {
   quoteOrder,
@@ -91,7 +92,7 @@ export const newPublicToken = () => randomBytes(24).toString("base64url");
 async function itemsOf(sql: postgres.Sql | Tx, orderId: string) {
   return sql<OrderItemRow[]>`
     select product_id, product_name, unit_price_cents, quantity
-    from order_items where order_id = ${orderId} order by product_name`;
+    from order_items where order_id = ${orderId} order by line_no`;
 }
 
 export async function getOrderByToken(token: string): Promise<OrderWithItems | null> {
@@ -240,7 +241,13 @@ async function loadForQuote(tx: Tx, lines: readonly CartLine[], zoneId: string, 
     list.push({ itemId: r.item_id, quantity: r.quantity });
     components.set(r.product_id, list);
   }
-  const itemIds = [...new Set(compRows.map((r) => r.item_id))].sort();
+  // Paquetes armables: opciones permitidas; las piezas elegidas también se bloquean.
+  const mixRows = await tx<{ product_id: string; item_id: string; label: string }[]>`
+    select m.product_id, m.item_id, m.label from product_mix_options m left join beers b on b.id = m.beer_id
+    where m.product_id = any(${ids}) and coalesce(b.status, 'available') = 'available'
+    order by m.sort_order, m.label`;
+  const chosen = lines.flatMap((l) => (l.mix ? Object.keys(l.mix) : []));
+  const itemIds = [...new Set([...compRows.map((r) => r.item_id), ...chosen])].sort();
   const items = lock
     ? await tx<{ id: string; stock: number | null; reserved: number }[]>`
         select id, stock, reserved from inventory_items where id = any(${itemIds}) order by id for update`
@@ -248,15 +255,19 @@ async function loadForQuote(tx: Tx, lines: readonly CartLine[], zoneId: string, 
         select id, stock, reserved from inventory_items where id = any(${itemIds})`;
   const free = new Map(items.map((r) => [r.id, r.stock === null ? null : r.stock - r.reserved]));
 
-  const prods = await tx<{ id: string; name: string; price_cents: number | null; status: string }[]>`
-    select p.id, p.name, p.price_cents, ${tx.unsafe(EFFECTIVE_STATUS)} as status
+  const prods = await tx<{ id: string; name: string; price_cents: number | null; status: string; price_tiers: PriceTier[]; mix_size: number | null }[]>`
+    select p.id, p.name, p.price_cents, ${tx.unsafe(EFFECTIVE_STATUS)} as status, p.price_tiers, p.mix_size
     from products p left join beers b on b.id = p.beer_id where p.id = any(${ids})`;
   const catalog: PricedProduct[] = prods.map((p) => ({
     id: p.id,
     name: p.name,
     priceCents: p.price_cents,
     status: p.status,
-    available: unitsAvailable(components.get(p.id), free),
+    available: p.mix_size ? null : unitsAvailable(components.get(p.id), free),
+    priceTiers: p.price_tiers,
+    mix: p.mix_size
+      ? { size: p.mix_size, options: mixRows.filter((m) => m.product_id === p.id).map((m) => ({ id: m.item_id, label: m.label })) }
+      : null,
   }));
 
   const [z] = await tx<ZoneRow[]>`
@@ -357,14 +368,17 @@ export async function createOrder(input: ValidOrderInput, provider: PaymentProvi
       await tx`update orders set reserved_until = now() + make_interval(mins => ${minutes}) where id = ${order.id}`;
       if (q.coupon) await tx`update coupons set uses = uses + 1 where code = ${q.coupon.code}`;
 
-      for (const l of q.lines) {
+      for (const [i, l] of q.lines.entries()) {
         await tx`
           insert into order_items ${tx({
             order_id: order.id,
+            line_no: i + 1,
             product_id: l.productId,
             product_name: l.name,
             unit_price_cents: l.unitPriceCents,
+            list_price_cents: l.listPriceCents,
             quantity: l.quantity,
+            mix: l.mix ? tx.json(l.mix as never) : null,
           })}`;
       }
       // Aparta por pieza y guarda la foto de lo apartado (lo que se suelta o descuenta después).

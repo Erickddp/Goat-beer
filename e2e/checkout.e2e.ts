@@ -361,7 +361,7 @@ test("panel: clave incorrecta, alta y pausa de cupón", { skip }, async () => {
   await page.getByText("No autorizado.").waitFor();
   await page.getByLabel("Clave de acceso").fill(ADMIN_TOKEN);
   await page.keyboard.press("Enter");
-  await page.getByRole("button", { name: "Tienda" }).click();
+  await page.getByRole("button", { name: "Tienda", exact: true }).click();
   await page.getByRole("heading", { name: "Cupones" }).waitFor();
   await page.getByRole("button", { name: "+ Nuevo cupón" }).click();
   await page.getByLabel("Código").fill("panel 50");

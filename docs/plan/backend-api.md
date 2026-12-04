@@ -22,7 +22,7 @@ Contrato en `lib/cart/types.ts` (`CheckoutRequest` → `CheckoutResult`).
 
 ```jsonc
 {
-  "lines": [{ "productId": "mezquite-stout-6", "quantity": 2 }],
+  "lines": [{ "productId": "mezquite-stout-6", "quantity": 2 }],   // paquete armable: + "mix": { "<pieza>": 3, … }
   "locale": "es",
   "customer": { "name": "Ana Pérez", "phone": "656 123 4567", "email": "ana@correo.mx" },
   "delivery": { "method": "delivery", "zoneId": "cd-juarez", "street": "Av. Juárez 123",
@@ -144,7 +144,8 @@ API: `GET /api/admin/overview`, `GET|PATCH /api/admin/settings` (`{ "paused": tr
 - **Cupones:** alta (código, tipo, valor, compra mínima, usos, vence, una vez por cliente), pausar/reactivar,
   con usos, pedidos pagados y monto descontado.
 Cada cambio queda en `admin_audit` y se ve en "Últimos cambios" con su nota. La tienda pública lo muestra en la siguiente visita.
-API: `GET /api/admin/catalog`, `PATCH /api/admin/products/[id]` (`priceCents`, `status`, `components`, `note`),
+API: `GET /api/admin/catalog`, `PATCH /api/admin/products/[id]` (`priceCents`, `status`, `components`, `priceTiers`,
+`mixSize`, `mixOptions`, `note`; ver `catalogo-cervezas.md` para volumen y "arma tu six"),
 `POST /api/admin/items`, `PATCH /api/admin/items/[id]` (`stock`, `addStock`, `lowStockAt`, `name`, `unit`, `note`),
 `POST /api/admin/zones`, `PATCH /api/admin/zones/[id]`, `GET|POST /api/admin/coupons`, `PATCH /api/admin/coupons/[code]`.
 
