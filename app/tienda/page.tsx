@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import ProductGrid from "@/components/shop/ProductGrid";
+import ShopGrid from "@/components/shop/ShopGrid";
 import Order from "@/components/sections/Order";
 import { BarrelIcon, SnowIcon, TruckIcon } from "@/components/ui/Icons";
 import { site } from "@/content/site";
 import t from "@/content/i18n/es";
-import { getCatalog } from "@/lib/catalog/server";
+import { getStorefront } from "@/lib/catalog/server";
 
 export const metadata: Metadata = {
   title: `${t.shop.eyebrow} · ${site.brand}`,
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 const PERK_ICONS = [TruckIcon, SnowIcon, BarrelIcon];
 
 export default async function TiendaPage() {
-  const products = await getCatalog();
+  const { beers, products } = await getStorefront();
   return (
     <main id="contenido" className="flex-1">
       <section aria-labelledby="tienda-title" className="relative overflow-hidden pb-section pt-32 md:pt-44">
@@ -51,7 +51,7 @@ export default async function TiendaPage() {
 
           <div className="mt-14">
             <h2 className="sr-only">Productos</h2>
-            <ProductGrid products={products} />
+            <ShopGrid beers={beers} products={products} />
           </div>
         </div>
       </section>

@@ -10,6 +10,8 @@ import { CATALOG_TAG } from "@/lib/catalog/server";
  * PATCH /api/admin/products/[id] — { "priceCents": 35000, "status": "available",
  *   "components": [{ "itemId": "mezquite-stout-355", "quantity": 6 }], "note": "…" }
  * `priceCents: null` = precio por confirmar · `components: []` = sin control de stock.
+ * También: `beerId` (null = suelto), `presentation` ("Six"; null = según botellas), `name`, `shortDescription`,
+ * `featured` (la que se muestra primero en la tarjeta de su cerveza) y `sortOrder`.
  * Las existencias se cambian por pieza en /api/admin/items/[id].
  * La tienda muestra el cambio en la siguiente visita; el checkout siempre lee el valor al momento.
  */
@@ -24,7 +26,7 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/admin/prod
   const result = await updateProduct(id, parsed.value);
   if (!result.ok) {
     if (result.reason === "not_found") return NextResponse.json({ error: "Producto no encontrado." }, { status: 404 });
-    const msg = `No existe la pieza de inventario "${result.itemId}".`;
+    const msg = result.reason === "unknown_beer" ? "No existe esa cerveza." : `No existe la pieza de inventario "${result.itemId}".`;
     return NextResponse.json({ error: msg }, { status: 409 });
   }
   if (result.changed) revalidateTag(CATALOG_TAG, { expire: 0 });

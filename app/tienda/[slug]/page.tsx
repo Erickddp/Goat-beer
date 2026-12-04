@@ -1,23 +1,25 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import ProductGrid from "@/components/shop/ProductGrid";
 import Order from "@/components/sections/Order";
-import { beers, getBeer, type BeerNote } from "@/content/beers";
+import type { BeerNote } from "@/content/beers";
 import { site } from "@/content/site";
 import t from "@/content/i18n/es";
-import { getCatalog } from "@/lib/catalog/server";
+import { getBeerBySlug, getBeers, getCatalog } from "@/lib/catalog/server";
 import { siteUrl } from "@/lib/config";
 
 /** Una página por cerveza: ficha, notas, maridajes y sus presentaciones a la venta. */
 
-export function generateStaticParams() {
-  return beers.map((b) => ({ slug: b.slug }));
+export async function generateStaticParams() {
+  // Las cervezas nuevas del panel se generan en su primera visita.
+  return (await getBeers()).map((b) => ({ slug: b.slug }));
 }
 
 export async function generateMetadata({ params }: PageProps<"/tienda/[slug]">): Promise<Metadata> {
-  const beer = getBeer((await params).slug);
+  const beer = await getBeerBySlug((await params).slug);
   if (!beer) return {};
   return {
     title: `${beer.name} · ${site.brand}`,
@@ -29,8 +31,33 @@ export async function generateMetadata({ params }: PageProps<"/tienda/[slug]">):
 
 const p = t.shop.beerPage;
 
-export default async function BeerPage({ params }: PageProps<"/tienda/[slug]">) {
-  const beer = getBeer((await params).slug);
+/**
+ * `params` se lee dentro de <Suspense>: una cerveza dada de alta en el panel después del build se sirve al
+ * instante con el esqueleto y se completa en el servidor (ISR con Cache Components); las del build salen completas.
+ */
+export default function BeerPage({ params }: PageProps<"/tienda/[slug]">) {
+  return (
+    <main id="contenido" className="flex-1">
+      <Suspense fallback={<BeerSkeleton />}>
+        <BeerContent params={params} />
+      </Suspense>
+      <Order />
+    </main>
+  );
+}
+
+function BeerSkeleton() {
+  return (
+    <div aria-busy="true" className="mx-auto max-w-site animate-pulse px-gutter pb-section pt-32 md:pt-44">
+      <div className="h-4 w-40 rounded bg-foam/10" />
+      <div className="mt-6 h-16 w-2/3 rounded bg-foam/10" />
+      <div className="mt-6 h-24 w-full max-w-xl rounded bg-foam/5" />
+    </div>
+  );
+}
+
+async function BeerContent({ params }: Pick<PageProps<"/tienda/[slug]">, "params">) {
+  const beer = await getBeerBySlug((await params).slug);
   if (!beer) notFound();
   const products = (await getCatalog()).filter((x) => x.beerId === beer.id);
   const prices = products
@@ -68,7 +95,7 @@ export default async function BeerPage({ params }: PageProps<"/tienda/[slug]">) 
   ];
 
   return (
-    <main id="contenido" className="flex-1">
+    <>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
@@ -155,8 +182,7 @@ export default async function BeerPage({ params }: PageProps<"/tienda/[slug]">) 
         </section>
       )}
 
-      <Order />
-    </main>
+    </>
   );
 }
 

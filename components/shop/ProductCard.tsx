@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { getBeerById } from "@/content/beers";
 import { gsap, useGSAP } from "@/lib/gsap";
 import { useCart } from "@/lib/cart/store";
+import { useCatalog } from "@/lib/catalog/store";
 import { maxQtyFor } from "@/lib/cart/logic";
 import { formatPrice, type Product } from "@/content/products";
 import { CheckIcon, PlusIcon } from "@/components/ui/Icons";
@@ -36,7 +36,18 @@ const LOW_STOCK = 6;
 
 const FINE_POINTER = "(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)";
 
-export default function ProductCard({ product }: { product: Product }) {
+interface ProductCardProps {
+  product: Product;
+  /** Título de la tarjeta (por defecto el nombre del producto; en la tarjeta por cerveza, el de la cerveza). */
+  title?: string;
+  description?: string;
+  /** Selector de presentación u otro control, debajo de la descripción. */
+  picker?: ReactNode;
+  /** Mostrar el enlace a la página de la cerveza (no hace falta dentro de esa página). */
+  beerLink?: boolean;
+}
+
+export default function ProductCard({ product, title, description, picker, beerLink = true }: ProductCardProps) {
   const root = useRef<HTMLElement>(null);
   const add = useCart((s) => s.add);
   const inCart = useCart((s) => s.lines.find((l) => l.productId === product.id)?.quantity ?? 0);
@@ -48,7 +59,7 @@ export default function ProductCard({ product }: { product: Product }) {
   const lowStock = available && !soldOut && product.stock != null && product.stock <= LOW_STOCK ? product.stock : null;
   const price = formatPrice(product.priceCents, product.currency);
   const bottles = layoutFor(product.unitsPerPack);
-  const beer = product.beerId ? getBeerById(product.beerId) : undefined;
+  const beer = useCatalog((s) => (beerLink && product.beerId ? s.beers.find((b) => b.id === product.beerId) : undefined));
 
   useEffect(() => {
     if (!added) return;
@@ -125,6 +136,7 @@ export default function ProductCard({ product }: { product: Product }) {
       onPointerLeave={settle}
       className="group [perspective:1100px]"
       aria-labelledby={`${product.id}-name`}
+      data-product-id={product.id}
     >
       <div
         data-tilt
@@ -226,9 +238,10 @@ export default function ProductCard({ product }: { product: Product }) {
         <div className="relative z-20 flex flex-1 flex-col p-6">
           <p className="text-eyebrow uppercase text-foam-faint">{product.style}</p>
           <h3 id={`${product.id}-name`} className="mt-2 font-display text-2xl font-light text-foam">
-            {product.name}
+            {title ?? product.name}
           </h3>
-          <p className="mt-2 text-foam-muted">{product.shortDescription}</p>
+          <p className="mt-2 text-foam-muted">{description ?? product.shortDescription}</p>
+          {picker}
 
           {product.specs && (
             <p className="mt-4 font-display text-sm tabular-nums text-foam-faint">

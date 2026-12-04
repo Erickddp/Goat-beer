@@ -73,6 +73,10 @@ El stock vive en `inventory_items` (la botella física), no en el producto. Cada
 - Cerveza nueva: alta de la pieza en el panel → producto(s) en la base (o `content/products.ts` + `npm run db:seed`)
   → receta y existencias en el panel.
 
+### Cervezas y presentaciones
+Modelo cerveza → presentaciones, vitrina agrupada (`buildListing`), `GET /api/catalog` y endpoints del panel
+(`/api/admin/beers`, `POST /api/admin/products`): ver `catalogo-cervezas.md`.
+
 ### `GET /api/orders/[token]` y página `/pedido/[token]`
 Estado público del pedido (número corto, estado, totales, artículos; sin teléfono ni dirección completos).
 Mercado Pago regresa aquí. Si el webhook aún no llega, la página llama a `POST /api/orders/[token]` con el `payment_id`:

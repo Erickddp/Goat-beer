@@ -1,7 +1,9 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { products as contentProducts, type Product, type ProductStatus } from "@/content/products";
+import { beers as contentBeers, type Beer, type BeerNote } from "@/content/beers";
 import { db, hasDatabase } from "@/lib/db";
+import { AVAILABLE_UNITS, EFFECTIVE_STATUS } from "./sql";
 
 /**
  * Catálogo del lado del servidor.
@@ -27,6 +29,7 @@ interface ProductRow {
   image: Product["image"] | null;
   sku: string | null;
   beer_id: string | null;
+  presentation: string | null;
   available: number | null;
 }
 
@@ -45,20 +48,24 @@ const toProduct = (r: ProductRow): Product => ({
   ...(r.image && { image: r.image }),
   ...(r.sku && { sku: r.sku }),
   ...(r.beer_id && { beerId: r.beer_id }),
+  ...(r.presentation && { presentation: r.presentation }),
   stock: r.available,
 });
 
 async function queryCatalog(): Promise<Product[]> {
-  const rows = await db()<ProductRow[]>`
-    select p.id, p.slug, p.name, p.style, p.short_description, p.units_per_pack,
-           p.price_cents, p.currency, p.status, p.featured, p.specs, p.image, p.sku, p.beer_id,
-           -- Unidades vendibles: la pieza más escasa manda (null = sin control de stock).
-           (select greatest(min(floor((i.stock - i.reserved)::numeric / c.quantity)), 0)::int
-            from product_components c join inventory_items i on i.id = c.item_id
-            where c.product_id = p.id and i.stock is not null) as available
-    from products p
-    where p.status <> 'hidden'
-    order by p.sort_order, p.name`;
+  const sql = db();
+  // Lo que la presentación no defina (estilo, ficha, imagen) lo hereda de su cerveza.
+  const rows = await sql<ProductRow[]>`
+    select * from (
+      select p.id, p.slug, p.name, coalesce(nullif(p.style, ''), b.style, '') as style, p.short_description,
+             p.units_per_pack, p.price_cents, p.currency, ${sql.unsafe(EFFECTIVE_STATUS)} as status, p.featured,
+             coalesce(p.specs, b.specs) as specs, coalesce(p.image, b.image) as image, p.sku, p.beer_id, p.presentation,
+             ${sql.unsafe(AVAILABLE_UNITS)} as available,
+             coalesce(b.sort_order, 1000000) as beer_order, p.sort_order
+      from products p left join beers b on b.id = p.beer_id
+    ) x
+    where x.status <> 'hidden'
+    order by x.beer_order, x.sort_order, x.name`;
   return rows.map(toProduct);
 }
 
@@ -80,4 +87,78 @@ export async function getCatalog(): Promise<Product[]> {
 export async function getCatalogFresh(): Promise<Product[]> {
   if (!hasDatabase()) return contentProducts;
   return queryCatalog();
+}
+
+interface BeerRow {
+  id: string;
+  slug: string;
+  name: string;
+  style: string;
+  line: string | null;
+  flavor: string | null;
+  tagline: string;
+  description: string;
+  specs: Beer["specs"] | null;
+  notes: BeerNote[];
+  ingredients: BeerNote[];
+  pairings: BeerNote[];
+  serving: string;
+  image: Beer["image"] | null;
+  status: Beer["status"];
+}
+
+/** Lo que la base no tenga (specs, imagen) se toma de `content/beers.ts` si existe la misma cerveza. */
+const toBeer = (r: BeerRow): Beer => {
+  const base = contentBeers.find((b) => b.id === r.id);
+  return {
+    id: r.id,
+    slug: r.slug,
+    name: r.name,
+    style: r.style,
+    tagline: r.tagline,
+    description: r.description,
+    specs: r.specs ?? base?.specs ?? { abv: 0, ibu: 0, srm: 0, volumeMl: 355 },
+    notes: r.notes,
+    ingredients: r.ingredients,
+    pairings: r.pairings,
+    serving: r.serving,
+    image: r.image ?? base?.image ?? contentBeers[0].image,
+    status: r.status,
+    line: r.line,
+    flavor: r.flavor,
+  };
+};
+
+async function queryBeers(): Promise<Beer[]> {
+  const rows = await db()<BeerRow[]>`
+    select id, slug, name, style, line, flavor, tagline, description, specs, notes, ingredients, pairings,
+           serving, image, status
+    from beers where status <> 'hidden'
+    order by sort_order, name`;
+  return rows.map(toBeer);
+}
+
+/** Cervezas visibles (a la venta y próximamente). Mismo caché y misma etiqueta que el catálogo. */
+export async function getBeers(): Promise<Beer[]> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(CATALOG_TAG);
+  if (!hasDatabase()) return contentBeers;
+  try {
+    const rows = await queryBeers();
+    return rows.length ? rows : contentBeers;
+  } catch (err) {
+    console.error("[catalog] No se pudieron leer las cervezas; se usa content/beers.ts:", err);
+    return contentBeers;
+  }
+}
+
+export async function getBeerBySlug(slug: string): Promise<Beer | undefined> {
+  return (await getBeers()).find((b) => b.slug === slug);
+}
+
+/** Cervezas + presentaciones, lo que necesita cualquier vitrina (agrupar con `buildListing`). */
+export async function getStorefront(): Promise<{ beers: Beer[]; products: Product[] }> {
+  const [beers, products] = await Promise.all([getBeers(), getCatalog()]);
+  return { beers, products };
 }

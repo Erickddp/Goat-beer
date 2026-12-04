@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useId, useState } from "react";
 import { pesosToCents } from "@/lib/catalog/admin-validate";
+import { input, saveBtn, slug, type Api } from "./styles";
+import BeersPanel, { type Beer } from "./BeersPanel";
 
 /**
  * Pestaña "Tienda" del panel: precios, disponibilidad, existencias, zonas de entrega / recogida y cupones.
@@ -15,9 +17,12 @@ interface Component {
   quantity: number;
 }
 
-interface Product {
+export interface Product {
   id: string;
   name: string;
+  beer_id: string | null;
+  presentation: string | null;
+  featured: boolean;
   units_per_pack: number;
   price_cents: number | null;
   status: ProductStatus;
@@ -27,7 +32,7 @@ interface Product {
   sold_30d: number;
 }
 
-interface Item {
+export interface Item {
   id: string;
   name: string;
   unit: string;
@@ -66,6 +71,7 @@ interface Coupon {
 }
 
 interface CatalogData {
+  beers: Beer[];
   products: Product[];
   items: Item[];
   zones: Zone[];
@@ -130,7 +136,7 @@ function describe(field: string, v: unknown): string {
   return String(v);
 }
 
-type Api = <T>(path: string, init?: RequestInit) => Promise<T>;
+
 
 export default function CatalogPanel({ api }: { api: Api }) {
   const [data, setData] = useState<CatalogData | null>(null);
@@ -163,6 +169,8 @@ export default function CatalogPanel({ api }: { api: Api }) {
 
   return (
     <div className="mt-8 space-y-12">
+      <BeersPanel beers={data.beers} products={data.products} items={data.items} api={api} onSaved={reload} />
+
       <section aria-labelledby="cat-products">
         <h2 id="cat-products" className="font-display text-2xl font-light">
           Productos
@@ -173,8 +181,9 @@ export default function CatalogPanel({ api }: { api: Api }) {
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           {data.products.map((p) => (
             <ProductEditor
-              key={`${p.id}-${p.price_cents}-${p.status}-${JSON.stringify(p.components)}`}
+              key={`${p.id}-${p.price_cents}-${p.status}-${p.beer_id}-${p.presentation}-${p.featured}-${JSON.stringify(p.components)}`}
               product={p}
+              beers={data.beers}
               items={data.items}
               api={api}
               onSaved={reload}
@@ -249,6 +258,7 @@ export default function CatalogPanel({ api }: { api: Api }) {
               <li key={i}>
                 <span className="text-foam">
                   {data.products.find((p) => p.id === a.entity_id)?.name ??
+                    data.beers.find((b) => b.id === a.entity_id)?.name ??
                     data.items.find((it) => it.id === a.entity_id)?.name ??
                     data.zones.find((z) => z.id === a.entity_id)?.name ??
                     a.entity_id}
@@ -273,20 +283,19 @@ export default function CatalogPanel({ api }: { api: Api }) {
   );
 }
 
-const input =
-  "mt-1 block w-full rounded-md border border-foam/15 bg-ink/60 px-3 py-2 text-foam focus:border-gold focus:outline-none aria-[invalid=true]:border-ruby-bright";
-
 const sameComponents = (a: Component[], b: Component[]) =>
   JSON.stringify([...a].sort((x, y) => x.item_id.localeCompare(y.item_id))) ===
   JSON.stringify([...b].sort((x, y) => x.item_id.localeCompare(y.item_id)));
 
 function ProductEditor({
   product: p,
+  beers,
   items,
   api,
   onSaved,
 }: {
   product: Product;
+  beers: Beer[];
   items: Item[];
   api: Api;
   onSaved: () => void;
@@ -294,6 +303,9 @@ function ProductEditor({
   const id = useId();
   const [price, setPrice] = useState(centsToPesos(p.price_cents));
   const [status, setStatus] = useState<ProductStatus>(p.status);
+  const [beerId, setBeerId] = useState(p.beer_id ?? "");
+  const [label, setLabel] = useState(p.presentation ?? "");
+  const [featured, setFeatured] = useState(p.featured);
   /** Receta editable: cantidades como texto para poder borrar y reescribir. */
   const [recipe, setRecipe] = useState(p.components.map((c) => ({ item_id: c.item_id, qty: String(c.quantity) })));
   const [note, setNote] = useState("");
@@ -305,7 +317,8 @@ function ProductEditor({
   const recipeInvalid =
     parsed.some((r) => r.quantity < 1 || !r.item_id) || new Set(parsed.map((r) => r.item_id)).size !== parsed.length;
   const recipeDirty = !sameComponents(parsed, p.components);
-  const dirty = priceCents !== p.price_cents || status !== p.status || recipeDirty;
+  const shopDirty = (beerId || null) !== p.beer_id || (label.trim() || null) !== p.presentation || featured !== p.featured;
+  const dirty = priceCents !== p.price_cents || status !== p.status || recipeDirty || shopDirty;
   const invalid = priceCents === undefined || recipeInvalid;
   const unused = items.filter((it) => !recipe.some((r) => r.item_id === it.id));
 
@@ -316,6 +329,9 @@ function ProductEditor({
     if (priceCents !== p.price_cents) body.priceCents = priceCents;
     if (status !== p.status) body.status = status;
     if (recipeDirty) body.components = parsed.map((c) => ({ itemId: c.item_id, quantity: c.quantity }));
+    if ((beerId || null) !== p.beer_id) body.beerId = beerId || null;
+    if ((label.trim() || null) !== p.presentation) body.presentation = label.trim() || null;
+    if (featured !== p.featured) body.featured = featured;
     if (note.trim()) body.note = note.trim();
     try {
       await api(`/api/admin/products/${p.id}`, { method: "PATCH", body: JSON.stringify(body) });
@@ -367,6 +383,36 @@ function ProductEditor({
           </select>
         </label>
       </div>
+
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <label className="text-sm text-foam-muted">
+          Cerveza
+          <select className={input} value={beerId} onChange={(e) => setBeerId(e.target.value)}>
+            <option value="">Suelto (surtido, otro)</option>
+            {beers.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm text-foam-muted">
+          Etiqueta en el selector
+          <input
+            className={input}
+            maxLength={40}
+            value={label}
+            placeholder={p.units_per_pack === 1 ? "Botella" : p.units_per_pack === 6 ? "Six" : `Caja de ${p.units_per_pack}`}
+            onChange={(e) => setLabel(e.target.value)}
+          />
+        </label>
+      </div>
+      {beerId && (
+        <label className="mt-2 flex items-center gap-2 text-sm text-foam-muted">
+          <input type="checkbox" checked={featured} onChange={(e) => setFeatured(e.target.checked)} />
+          La que se muestra primero en la tarjeta de su cerveza
+        </label>
+      )}
 
       <fieldset className="mt-4">
         <legend className="text-sm text-foam-muted">Qué lleva cada unidad</legend>
@@ -741,17 +787,6 @@ function ZoneEditor({ zone: z, api, onSaved }: { zone: Zone; api: Api; onSaved: 
   );
 }
 
-const saveBtn =
-  "mt-4 min-h-11 w-full cursor-pointer rounded-md bg-gold px-4 text-sm font-semibold text-ink transition-colors hover:bg-gold-soft disabled:cursor-not-allowed disabled:opacity-40";
-
-const slug = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 40);
 
 /** Alta de zona o punto de recogida. Nace inactiva para revisarla antes de abrirla. */
 function NewZone({ api, onSaved }: { api: Api; onSaved: () => void }) {

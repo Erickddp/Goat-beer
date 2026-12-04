@@ -121,6 +121,9 @@ const es = {
     lowStock: (n: number) => (n === 1 ? "¡Queda 1!" : `Quedan ${n}`),
     bottles: (n: number) => (n === 1 ? "1 botella" : `${n} botellas`),
     beerLink: (name: string) => `Conoce la ${name}`,
+    presentation: "Presentación",
+    perBottle: (price: string) => `${price} c/u`,
+    savings: (pct: number) => `Ahorras ${pct}%`,
     beerPage: {
       back: "Volver a la tienda",
       presentations: "Escoge tu presentación",

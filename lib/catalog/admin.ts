@@ -6,8 +6,13 @@ import "server-only";
  */
 import type postgres from "postgres";
 import { db } from "../db/index.ts";
+import { presentationLabel } from "./listing.ts";
+import { AVAILABLE_UNITS } from "./sql.ts";
 import type {
   AdminProductStatus,
+  BeerInput,
+  BeerPatch,
+  ProductInput,
   CouponInput,
   CouponKind,
   CouponPatch,
@@ -28,6 +33,10 @@ export interface AdminComponent {
 export interface AdminProduct {
   id: string;
   name: string;
+  beer_id: string | null;
+  presentation: string | null;
+  featured: boolean;
+  short_description: string;
   units_per_pack: number;
   price_cents: number | null;
   status: AdminProductStatus;
@@ -72,18 +81,17 @@ const PAID = "('paid', 'preparing', 'shipped', 'delivered')";
 
 async function listProducts(sql: postgres.Sql | Tx): Promise<AdminProduct[]> {
   return sql<AdminProduct[]>`
-    select p.id, p.name, p.units_per_pack, p.price_cents, p.status, p.sort_order,
+    select p.id, p.name, p.beer_id, p.presentation, p.featured, p.short_description,
+      p.units_per_pack, p.price_cents, p.status, p.sort_order,
       coalesce((select json_agg(json_build_object('item_id', c.item_id, 'quantity', c.quantity) order by c.item_id)
                 from product_components c where c.product_id = p.id), '[]'::json) as components,
-      (select greatest(min(floor((i.stock - i.reserved)::numeric / c.quantity)), 0)::int
-       from product_components c join inventory_items i on i.id = c.item_id
-       where c.product_id = p.id and i.stock is not null) as available,
+      ${sql.unsafe(AVAILABLE_UNITS)} as available,
       coalesce((
         select sum(oi.quantity) from order_items oi join orders o on o.id = oi.order_id
         where oi.product_id = p.id and o.paid_at > now() - interval '30 days' and o.status in ${sql.unsafe(PAID)}
       ), 0)::int as sold_30d
-    from products p
-    order by p.sort_order, p.name`;
+    from products p left join beers b on b.id = p.beer_id
+    order by coalesce(b.sort_order, 1000000), p.sort_order, p.name`;
 }
 
 async function listItems(sql: postgres.Sql | Tx): Promise<AdminItem[]> {
@@ -98,17 +106,23 @@ async function listItems(sql: postgres.Sql | Tx): Promise<AdminItem[]> {
     order by i.name`;
 }
 
-export async function listAdminCatalog(): Promise<{ products: AdminProduct[]; items: AdminItem[]; zones: AdminZone[] }> {
+export async function listAdminCatalog(): Promise<{
+  beers: AdminBeer[];
+  products: AdminProduct[];
+  items: AdminItem[];
+  zones: AdminZone[];
+}> {
   const sql = db();
-  const [products, items, zones] = await Promise.all([
+  const [beers, products, items, zones] = await Promise.all([
+    listBeers(sql),
     listProducts(sql),
     listItems(sql),
     sql<AdminZone[]>`select ${sql.unsafe(ZONE_COLS)} from delivery_zones order by sort_order, name`,
   ]);
-  return { products, items, zones };
+  return { beers, products, items, zones };
 }
 
-type AuditEntity = "product" | "inventory" | "zone" | "coupon" | "component";
+type AuditEntity = "product" | "inventory" | "zone" | "coupon" | "component" | "beer";
 
 async function audit(tx: Tx, entity: AuditEntity, id: string, changes: Record<string, { from: unknown; to: unknown }>, note: string | null) {
   if (Object.keys(changes).length === 0) return;
@@ -118,7 +132,22 @@ async function audit(tx: Tx, entity: AuditEntity, id: string, changes: Record<st
 export type UpdateProductResult =
   | { ok: true; product: AdminProduct; changed: boolean }
   | { ok: false; reason: "not_found" }
-  | { ok: false; reason: "unknown_item"; itemId: string };
+  | { ok: false; reason: "unknown_item"; itemId: string }
+  | { ok: false; reason: "unknown_beer" };
+
+interface ProductCols {
+  price_cents: number | null;
+  status: AdminProductStatus;
+  beer_id: string | null;
+  presentation: string | null;
+  name: string;
+  short_description: string;
+  featured: boolean;
+  sort_order: number;
+}
+const PRODUCT_COLS = "price_cents, status, beer_id, presentation, name, short_description, featured, sort_order";
+
+const beerExists = async (tx: Tx, id: string) => (await tx`select 1 from beers where id = ${id}`).length > 0;
 
 const describeComponents = (c: readonly { itemId?: string; item_id?: string; quantity: number }[]) =>
   c.map((x) => `${x.quantity} × ${x.itemId ?? x.item_id}`).sort().join(" + ") || "sin control";
@@ -130,24 +159,26 @@ const describeComponents = (c: readonly { itemId?: string; item_id?: string; qua
 export async function updateProduct(id: string, patch: ProductPatch): Promise<UpdateProductResult> {
   type TxResult = Exclude<UpdateProductResult, { ok: true }> | { ok: true; changed: boolean };
   const result = await db().begin(async (tx): Promise<TxResult> => {
-    const [p] = await tx<{ price_cents: number | null; status: AdminProductStatus }[]>`
-      select price_cents, status from products where id = ${id} for update`;
+    const [p] = await tx<ProductCols[]>`select ${tx.unsafe(PRODUCT_COLS)} from products where id = ${id} for update`;
     if (!p) return { ok: false, reason: "not_found" };
+    if (patch.beerId && !(await beerExists(tx, patch.beerId))) return { ok: false, reason: "unknown_beer" };
 
+    const next: ProductCols = {
+      price_cents: patch.priceCents !== undefined ? patch.priceCents : p.price_cents,
+      status: patch.status ?? p.status,
+      beer_id: patch.beerId !== undefined ? patch.beerId : p.beer_id,
+      presentation: patch.presentation !== undefined ? patch.presentation : p.presentation,
+      name: patch.name ?? p.name,
+      short_description: patch.shortDescription ?? p.short_description,
+      featured: patch.featured ?? p.featured,
+      sort_order: patch.sortOrder ?? p.sort_order,
+    };
     const productChanges: Record<string, { from: unknown; to: unknown }> = {};
-    if (patch.priceCents !== undefined && patch.priceCents !== p.price_cents) {
-      productChanges.price_cents = { from: p.price_cents, to: patch.priceCents };
-    }
-    if (patch.status !== undefined && patch.status !== p.status) {
-      productChanges.status = { from: p.status, to: patch.status };
+    for (const k of Object.keys(next) as (keyof ProductCols)[]) {
+      if (next[k] !== p[k]) productChanges[k] = { from: p[k], to: next[k] };
     }
     if (Object.keys(productChanges).length > 0) {
-      await tx`
-        update products set
-          price_cents = ${patch.priceCents !== undefined ? patch.priceCents : p.price_cents},
-          status = ${patch.status ?? p.status},
-          updated_at = now()
-        where id = ${id}`;
+      await tx`update products set ${tx(next as unknown as Record<string, postgres.ParameterOrJSON<never>>)}, updated_at = now() where id = ${id}`;
       await audit(tx, "product", id, productChanges, patch.note ?? null);
     }
 
@@ -353,4 +384,171 @@ export async function updateCoupon(code: string, patch: CouponPatch, note: strin
 export async function recentAudit(limit = 30) {
   return db()<{ entity: string; entity_id: string; changes: Record<string, { from: unknown; to: unknown }>; note: string | null; created_at: Date }[]>`
     select entity, entity_id, changes, note, created_at from admin_audit order by created_at desc limit ${Math.min(limit, 100)}`;
+}
+
+// ------------------------------------------------------------- cervezas y presentaciones
+
+export interface AdminBeer {
+  id: string;
+  slug: string;
+  name: string;
+  style: string;
+  line: string | null;
+  flavor: string | null;
+  tagline: string;
+  description: string;
+  specs: { abv: number; ibu: number; srm: number; volumeMl: number } | null;
+  notes: { id: string; title: string; body: string }[];
+  ingredients: { id: string; title: string; body: string }[];
+  pairings: { id: string; title: string; body: string }[];
+  serving: string;
+  image: { src: string; alt: string; width: number; height: number } | null;
+  status: AdminProductStatus;
+  sort_order: number;
+  /** Presentaciones que apuntan a esta cerveza (incluidas ocultas). */
+  product_ids: string[];
+}
+
+const BEER_COLS = "id, slug, name, style, line, flavor, tagline, description, specs, notes, ingredients, pairings, serving, image, status, sort_order";
+
+async function listBeers(sql: postgres.Sql | Tx, id?: string): Promise<AdminBeer[]> {
+  return sql<AdminBeer[]>`
+    select ${sql.unsafe(BEER_COLS.split(", ").map((c) => `b.${c}`).join(", "))},
+      coalesce((select array_agg(p.id order by p.units_per_pack, p.id) from products p where p.beer_id = b.id), '{}') as product_ids
+    from beers b
+    ${id ? sql`where b.id = ${id}` : sql``}
+    order by b.sort_order, b.name`;
+}
+
+/** Columnas de `beers` que se pueden editar, con el nombre del patch. */
+const BEER_FIELDS = {
+  slug: "slug",
+  name: "name",
+  style: "style",
+  line: "line",
+  flavor: "flavor",
+  tagline: "tagline",
+  description: "description",
+  specs: "specs",
+  notes: "notes",
+  ingredients: "ingredients",
+  pairings: "pairings",
+  serving: "serving",
+  image: "image",
+  status: "status",
+  sortOrder: "sort_order",
+} as const satisfies Record<Exclude<keyof BeerPatch, "note">, keyof AdminBeer>;
+
+const JSON_COLS = new Set(["specs", "notes", "ingredients", "pairings", "image"]);
+/** Igualdad de valores JSON sin importar el orden de las llaves (jsonb las reordena). */
+const stable = (v: unknown): unknown =>
+  Array.isArray(v)
+    ? v.map(stable)
+    : v && typeof v === "object"
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)).map(([k, x]) => [k, stable(x)]))
+      : v;
+const same = (a: unknown, b: unknown) => JSON.stringify(stable(a)) === JSON.stringify(stable(b));
+
+function beerRow(tx: Tx, patch: BeerPatch) {
+  const row: Record<string, unknown> = {};
+  for (const [k, col] of Object.entries(BEER_FIELDS)) {
+    const v = patch[k as keyof typeof BEER_FIELDS];
+    if (v === undefined) continue;
+    row[col] = JSON_COLS.has(col) && v !== null ? tx.json(v as never) : v;
+  }
+  return row;
+}
+
+export type BeerResult =
+  | { ok: true; beer: AdminBeer; changed: boolean }
+  | { ok: false; reason: "not_found" | "duplicate" | "slug_taken" };
+
+export async function createBeer(input: BeerInput): Promise<BeerResult> {
+  const r = await db().begin(async (tx): Promise<{ ok: false; reason: "duplicate" | "slug_taken" } | { ok: true }> => {
+    const [dup] = await tx<{ id: string; slug: string }[]>`select id, slug from beers where id = ${input.id} or slug = ${input.slug}`;
+    if (dup) return { ok: false, reason: dup.id === input.id ? "duplicate" : "slug_taken" };
+    await tx`insert into beers ${tx({ id: input.id, ...beerRow(tx, input) } as never)}`;
+    const { note, ...created } = input;
+    await audit(tx, "beer", input.id, { created: { from: null, to: created } }, note ?? null);
+    return { ok: true };
+  });
+  if (!r.ok) return r;
+  return { ok: true, beer: (await listBeers(db(), input.id))[0], changed: true };
+}
+
+/** Edita una cerveza. Cambiar el slug cambia su URL (/tienda/<slug>); el id no cambia nunca. */
+export async function updateBeer(id: string, patch: BeerPatch): Promise<BeerResult> {
+  const r = await db().begin(async (tx): Promise<{ ok: false; reason: "not_found" | "slug_taken" } | { ok: true; changed: boolean }> => {
+    const [b] = await tx<AdminBeer[]>`select ${tx.unsafe(BEER_COLS)} from beers where id = ${id} for update`;
+    if (!b) return { ok: false, reason: "not_found" };
+    if (patch.slug && patch.slug !== b.slug) {
+      const [taken] = await tx`select 1 from beers where slug = ${patch.slug}`;
+      if (taken) return { ok: false, reason: "slug_taken" };
+    }
+    const changes: Record<string, { from: unknown; to: unknown }> = {};
+    const changed: BeerPatch = {};
+    for (const [k, col] of Object.entries(BEER_FIELDS)) {
+      const v = patch[k as keyof typeof BEER_FIELDS];
+      if (v === undefined || same(v, b[col])) continue;
+      changes[col] = { from: b[col], to: v };
+      (changed as Record<string, unknown>)[k] = v;
+    }
+    if (Object.keys(changes).length === 0) return { ok: true, changed: false };
+    await tx`update beers set ${tx(beerRow(tx, changed) as never)}, updated_at = now() where id = ${id}`;
+    await audit(tx, "beer", id, changes, patch.note ?? null);
+    return { ok: true, changed: true };
+  });
+  if (!r.ok) return r;
+  return { ok: true, beer: (await listBeers(db(), id))[0], changed: r.changed };
+}
+
+export type CreateProductResult =
+  | { ok: true; product: AdminProduct }
+  | { ok: false; reason: "duplicate" | "unknown_beer" }
+  | { ok: false; reason: "unknown_item"; itemId: string };
+
+/**
+ * Alta de presentación. Con cerveza: nombre "<Cerveza> · <Presentación>" si no viene, y estilo, ficha e
+ * imagen se heredan en vivo de la cerveza (se guardan vacíos). Receta opcional, validada contra el inventario.
+ */
+export async function createProduct(input: ProductInput): Promise<CreateProductResult> {
+  const r = await db().begin(async (tx): Promise<Exclude<CreateProductResult, { ok: true }> | { ok: true }> => {
+    const [dup] = await tx`select 1 from products where id = ${input.id} or slug = ${input.id}`;
+    if (dup) return { ok: false, reason: "duplicate" };
+    let beerName: string | null = null;
+    if (input.beerId) {
+      const [b] = await tx<{ name: string }[]>`select name from beers where id = ${input.beerId}`;
+      if (!b) return { ok: false, reason: "unknown_beer" };
+      beerName = b.name;
+    }
+    const comps = input.components ?? [];
+    if (comps.length) {
+      const known = await tx<{ id: string }[]>`select id from inventory_items where id = any(${comps.map((c) => c.itemId)})`;
+      const missing = comps.find((c) => !known.some((k) => k.id === c.itemId));
+      if (missing) return { ok: false, reason: "unknown_item", itemId: missing.itemId };
+    }
+    const label = presentationLabel({ presentation: input.presentation ?? undefined, unitsPerPack: input.unitsPerPack });
+    const row = {
+      id: input.id,
+      slug: input.id,
+      name: input.name ?? `${beerName} · ${label}`,
+      style: "",
+      short_description: input.shortDescription ?? "",
+      units_per_pack: input.unitsPerPack,
+      price_cents: input.priceCents ?? null,
+      status: input.status ?? "hidden",
+      featured: input.featured ?? false,
+      beer_id: input.beerId ?? null,
+      presentation: input.presentation ?? null,
+      sort_order: input.sortOrder ?? input.unitsPerPack,
+    };
+    await tx`insert into products ${tx(row)}`;
+    for (const c of comps) {
+      await tx`insert into product_components ${tx({ product_id: input.id, item_id: c.itemId, quantity: c.quantity })}`;
+    }
+    await audit(tx, "product", input.id, { created: { from: null, to: { ...row, components: describeComponents(comps) } } }, input.note ?? null);
+    return { ok: true };
+  });
+  if (!r.ok) return r;
+  return { ok: true, product: (await listProducts(db())).find((x) => x.id === input.id)! };
 }

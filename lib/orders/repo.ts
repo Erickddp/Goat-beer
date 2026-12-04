@@ -33,6 +33,7 @@ import {
   type OrderStatus,
 } from "./status.ts";
 import type { MpPayment } from "../payments/mercadopago.ts";
+import { EFFECTIVE_STATUS } from "../catalog/sql.ts";
 
 type Tx = postgres.TransactionSql;
 type Source = "checkout" | "webhook" | "admin" | "cron" | "return";
@@ -247,7 +248,8 @@ async function loadForQuote(tx: Tx, lines: readonly CartLine[], zoneId: string, 
   const free = new Map(items.map((r) => [r.id, r.stock === null ? null : r.stock - r.reserved]));
 
   const prods = await tx<{ id: string; name: string; price_cents: number | null; status: string }[]>`
-    select id, name, price_cents, status from products where id = any(${ids})`;
+    select p.id, p.name, p.price_cents, ${tx.unsafe(EFFECTIVE_STATUS)} as status
+    from products p left join beers b on b.id = p.beer_id where p.id = any(${ids})`;
   const catalog: PricedProduct[] = prods.map((p) => ({
     id: p.id,
     name: p.name,

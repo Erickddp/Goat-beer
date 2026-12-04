@@ -10,6 +10,7 @@
  */
 import postgres from "postgres";
 import { inventoryItems, productComponents, products } from "../content/products.ts";
+import { beers } from "../content/beers.ts";
 
 const url = process.env.DATABASE_URL;
 if (!url) {
@@ -21,6 +22,32 @@ const sql = postgres(url, { prepare: false, max: 1 });
 
 try {
   await sql.begin(async (tx) => {
+    // Cervezas primero: los productos apuntan a ellas.
+    const json = (v: unknown) => tx.json(v as postgres.JSONValue);
+    for (const [i, b] of beers.entries()) {
+      const row = {
+        id: b.id,
+        slug: b.slug,
+        name: b.name,
+        style: b.style,
+        line: b.line ?? null,
+        flavor: b.flavor ?? null,
+        tagline: b.tagline,
+        description: b.description,
+        specs: json(b.specs),
+        notes: json(b.notes),
+        ingredients: json(b.ingredients),
+        pairings: json(b.pairings),
+        serving: b.serving,
+        image: json(b.image),
+        status: b.status,
+        sort_order: i,
+      };
+      const always = ["slug", "name", "style", "line", "flavor", "tagline", "description", "specs", "notes", "ingredients", "pairings", "serving", "image"] as const;
+      const update = force ? [...always, "status", "sort_order"] as const : always;
+      await tx`insert into beers ${tx(row)} on conflict (id) do update set ${tx(row, ...update)}, updated_at = now()`;
+    }
+
     for (const [i, p] of products.entries()) {
       const row = {
         id: p.id,
@@ -37,9 +64,10 @@ try {
         image: p.image ? tx.json(p.image as unknown as postgres.JSONValue) : null,
         sku: p.sku ?? null,
         beer_id: p.beerId ?? null,
+        presentation: p.presentation ?? null,
         sort_order: i,
       };
-      const always = ["slug", "name", "style", "short_description", "units_per_pack", "specs", "image", "sku", "beer_id"] as const;
+      const always = ["slug", "name", "style", "short_description", "units_per_pack", "specs", "image", "sku", "beer_id", "presentation"] as const;
       const commercial = ["price_cents", "status", "featured", "sort_order"] as const;
       const update = force ? [...always, ...commercial] : always;
       await tx`
@@ -67,7 +95,7 @@ try {
       values ('recoger-cerveceria', 'Cervecería Drunk G.O.A.T.', 'pickup', 0, false, 10)
       on conflict (id) do nothing`;
   });
-  console.log(`✓ ${products.length} productos y zonas de entrega cargados${force ? " (forzado)" : ""}.`);
+  console.log(`✓ ${beers.length} cerveza(s), ${products.length} productos y zonas de entrega cargados${force ? " (forzado)" : ""}.`);
 } catch (err) {
   console.error("Error al sembrar:", err instanceof Error ? err.message : err);
   process.exitCode = 1;

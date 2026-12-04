@@ -59,6 +59,7 @@ before(async () => {
   await sql`delete from product_components where product_id like 't-%'`;
   await sql`delete from inventory_items where id like 't-%'`;
   await sql`delete from products where id like 't-%'`;
+  await sql`delete from beers where id like 't-%'`;
   await sql`insert into products (id, slug, name, style, short_description, price_cents, status)
             values ('t-six', 't-six', 'Six de prueba', 'Stout', '', 35000, 'available'),
                    ('t-free', 't-free', 'Sin inventario', 'Stout', '', 6500, 'available')`;
@@ -448,4 +449,81 @@ test("abuso: máximo de pedidos esperando pago por cliente y por teléfono", { s
 
   // Un id que no es uuid no truena
   assert.equal(await repo.setNeedsReview("no-es-uuid", true), false);
+});
+
+test("cervezas: alta, presentación heredada, ocultar o próximamente bloquea la venta, bitácora", { skip }, async () => {
+  const admin = await import("../lib/catalog/admin.ts");
+  const created = await admin.createBeer({
+    id: "t-beer",
+    slug: "t-beer",
+    name: "Cerveza Prueba",
+    style: "Porter",
+    line: "Prueba",
+    flavor: "Original",
+    specs: { abv: 5.5, ibu: 20, srm: 25, volumeMl: 355 },
+    notes: [{ id: "humo", title: "Humo", body: "" }],
+    status: "available",
+  });
+  assert.equal(created.ok, true);
+  assert.deepEqual(await admin.createBeer({ id: "t-beer", slug: "t-otra", name: "x" }), { ok: false, reason: "duplicate" });
+  assert.deepEqual(await admin.createBeer({ id: "t-otra", slug: "t-beer", name: "x" }), { ok: false, reason: "slug_taken" });
+
+  await sql`insert into inventory_items (id, name, stock) values ('t-beer-355', 'Prueba 355', 40) on conflict (id) do update set stock = 40, reserved = 0`;
+  const p = await admin.createProduct({
+    id: "t-beer-4",
+    beerId: "t-beer",
+    unitsPerPack: 4,
+    presentation: "Four pack",
+    priceCents: 26000,
+    status: "available",
+    components: [{ itemId: "t-beer-355", quantity: 4 }],
+  });
+  assert.ok(p.ok);
+  assert.equal(p.ok && p.product.name, "Cerveza Prueba · Four pack");
+  assert.equal(p.ok && p.product.available, 10);
+  // Sin control de stock = sin límite (null), no agotado
+  await sql`update inventory_items set stock = null where id = 't-beer-355'`;
+  const untracked = (await admin.listAdminCatalog()).products.find((x) => x.id === "t-beer-4");
+  assert.equal(untracked?.available, null);
+  await sql`update inventory_items set stock = 40 where id = 't-beer-355'`;
+  assert.equal((await admin.createProduct({ id: "t-beer-4", beerId: "t-beer", unitsPerPack: 1 })).ok, false);
+  assert.deepEqual(await admin.createProduct({ id: "t-x", beerId: "t-nada", unitsPerPack: 1 }), { ok: false, reason: "unknown_beer" });
+  assert.deepEqual(await admin.createProduct({ id: "t-y", beerId: "t-beer", unitsPerPack: 1, components: [{ itemId: "t-nada", quantity: 1 }] }), {
+    ok: false,
+    reason: "unknown_item",
+    itemId: "t-nada",
+  });
+
+  // Se vende; la ficha y el estilo vienen de la cerveza
+  const [row] = await sql<{ style: string }[]>`select style from products where id = 't-beer-4'`;
+  assert.equal(row.style, "", "la presentación no copia: hereda en vivo");
+  const buy = await repo.createOrder(input("beer-1", 1, "t-beer-4"), "manual");
+  assert.equal(buy.ok, true);
+
+  // Próximamente: deja de venderse aunque la presentación diga "available"
+  const soon = await admin.updateBeer("t-beer", { status: "coming-soon", note: "receta en ajuste" });
+  assert.ok(soon.ok && soon.changed);
+  const blocked = await repo.createOrder(input("beer-2", 1, "t-beer-4"), "manual");
+  assert.equal(blocked.ok, false);
+  assert.equal(!blocked.ok && blocked.errors[0].code, "unavailable");
+  await admin.updateBeer("t-beer", { status: "hidden" });
+  assert.equal((await repo.createOrder(input("beer-3", 1, "t-beer-4"), "manual")).ok, false);
+
+  // Sin cambios reales no deja rastro; slug ocupado se rechaza
+  await admin.updateBeer("t-beer", { status: "available" });
+  const same = await admin.updateBeer("t-beer", { name: "Cerveza Prueba", notes: [{ id: "humo", title: "Humo", body: "" }] });
+  assert.ok(same.ok && !same.changed);
+  await sql`insert into beers (id, slug, name) values ('t-dos', 't-dos', 'Dos') on conflict do nothing`;
+  assert.deepEqual(await admin.updateBeer("t-beer", { slug: "t-dos" }), { ok: false, reason: "slug_taken" });
+  assert.deepEqual(await admin.updateBeer("t-nada", { name: "x" }), { ok: false, reason: "not_found" });
+
+  // Mover una presentación a otra cerveza y destacarla
+  const moved = await admin.updateProduct("t-beer-4", { beerId: "t-dos", featured: true, presentation: null });
+  assert.ok(moved.ok && moved.changed);
+  assert.equal(moved.ok && moved.product.beer_id, "t-dos");
+  assert.deepEqual(await admin.updateProduct("t-beer-4", { beerId: "t-nada" }), { ok: false, reason: "unknown_beer" });
+
+  const log = await sql<{ entity: string; entity_id: string }[]>`select entity, entity_id from admin_audit where entity_id like 't-beer%' or entity_id = 't-dos'`;
+  assert.ok(log.some((l) => l.entity === "beer" && l.entity_id === "t-beer"));
+  assert.ok(log.some((l) => l.entity === "product" && l.entity_id === "t-beer-4"));
 });

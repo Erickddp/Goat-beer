@@ -44,6 +44,8 @@ export interface Product {
   image?: ProductImage;
   /** Cerveza a la que pertenece (`content/beers.ts`). Sin valor = surtido, mercancía o próximamente. */
   beerId?: string;
+  /** Etiqueta corta para el selector de presentación ("Botella", "Six", "Lata 473 ml"). Sin valor = se deduce de `unitsPerPack`. */
+  presentation?: string;
   /** SKU para la futura integración de pagos/inventario */
   sku?: string;
   /**

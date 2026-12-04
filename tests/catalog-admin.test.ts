@@ -1,6 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseCouponInput, parseCouponPatch, parseItemInput, parseItemPatch, parseProductPatch, parseZonePatch, pesosToCents } from "../lib/catalog/admin-validate.ts";
+import {
+  parseBeerInput,
+  parseBeerPatch,
+  parseCouponInput,
+  parseCouponPatch,
+  parseItemInput,
+  parseItemPatch,
+  parseProductInput,
+  parseProductPatch,
+  parseZonePatch,
+  pesosToCents,
+  slugify,
+} from "../lib/catalog/admin-validate.ts";
 
 test("pesos a centavos: formatos comunes y vacío = por confirmar", () => {
   assert.equal(pesosToCents("$65"), 6500);
@@ -113,4 +125,43 @@ test("cupón: cambios permitidos", () => {
   const e = parseCouponPatch({ endsAt: null, maxUses: null });
   assert.ok(e.ok);
   assert.equal(e.value.endsAt, null);
+});
+
+test("validación de cervezas: id, notas, ficha e imagen segura", () => {
+  const ok = parseBeerInput({
+    id: "mezquite-cafe",
+    name: "Mezquite Stout Café de olla",
+    line: "Mezquite Stout",
+    flavor: "Café de olla",
+    specs: { abv: 6.55, ibu: 28, srm: 32, volumeMl: 355 },
+    notes: [{ title: "Canela", body: "De la olla." }, { title: "Canela", body: "repetida" }],
+    image: { src: "/media/cafe.png", alt: "Botella", width: 500, height: 1500 },
+  });
+  assert.ok(ok.ok);
+  assert.equal(ok.ok && ok.value.slug, "mezquite-cafe");
+  assert.equal(ok.ok && ok.value.status, "coming-soon", "nace próximamente");
+  assert.equal(ok.ok && ok.value.specs?.abv, 6.6);
+  assert.deepEqual(ok.ok && ok.value.notes?.map((n) => n.id), ["canela", "canela-2"]);
+
+  assert.equal(parseBeerInput({ id: "X Mal", name: "x" }).ok, false);
+  assert.equal(parseBeerInput({ id: "sin-nombre" }).ok, false);
+  for (const src of ["javascript:alert(1)", "//evil.com/x.png", "/media/../../etc", "data:image/png;base64,AAA", "http://x.com/a.png"]) {
+    assert.equal(parseBeerPatch({ image: { src, alt: "a", width: 1, height: 1 } }).ok, false, src);
+  }
+  assert.equal(parseBeerPatch({ image: { src: "https://cdn.example.com/a.png", alt: "a", width: 1, height: 1 } }).ok, true);
+  assert.equal(parseBeerPatch({ specs: { abv: 99, ibu: 1, srm: 1, volumeMl: 355 } }).ok, false);
+  assert.equal(parseBeerPatch({ notes: Array.from({ length: 13 }, (_, i) => ({ title: `n${i}` })) }).ok, false);
+  assert.equal(parseBeerPatch({ note: "solo nota" }).ok, false, "nada que cambiar");
+  assert.deepEqual(parseBeerPatch({ line: "  " }), { ok: true, value: { line: null } });
+  assert.equal(slugify("Café de Olla!"), "cafe-de-olla");
+});
+
+test("validación de presentaciones nuevas", () => {
+  const r = parseProductInput({ id: "stout-24", beerId: "mezquite-stout", unitsPerPack: 24, presentation: "Caja de 24" });
+  assert.ok(r.ok);
+  assert.equal(r.ok && r.value.status, "hidden", "nace oculta");
+  assert.equal(r.ok && r.value.priceCents, null);
+  assert.equal(parseProductInput({ id: "suelto", unitsPerPack: 1 }).ok, false, "sin cerveza necesita nombre");
+  assert.equal(parseProductInput({ id: "x-1", beerId: "a", unitsPerPack: 0 }).ok, false);
+  assert.equal(parseProductInput({ id: "x-1", beerId: "a", unitsPerPack: 1, components: [{ itemId: "a", quantity: 0 }] }).ok, false);
 });

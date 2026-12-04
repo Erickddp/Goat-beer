@@ -15,6 +15,14 @@ export interface ProductPatch {
   status?: AdminProductStatus;
   /** Receta de inventario: qué piezas consume una unidad (vacío = sin control de stock). Reemplaza la anterior. */
   components?: { itemId: string; quantity: number }[];
+  /** Cerveza a la que pertenece (null = producto suelto: surtido, mercancía). */
+  beerId?: string | null;
+  /** Etiqueta del selector ("Six", "Lata 473 ml"). null = se deduce de las botellas. */
+  presentation?: string | null;
+  name?: string;
+  shortDescription?: string;
+  featured?: boolean;
+  sortOrder?: number;
   note?: string | null;
 }
 
@@ -89,12 +97,45 @@ export function parseProductPatch(body: unknown): Parsed<ProductPatch> {
     }
     out.components = comps;
   }
+  const extra = parseProductExtras(b, out);
+  if (extra) return { ok: false, error: extra };
   if (typeof b.note === "string" && b.note.trim()) out.note = b.note.trim().slice(0, 300);
-  if (out.priceCents === undefined && out.status === undefined && out.components === undefined) {
-    return { ok: false, error: "Nada que cambiar." };
-  }
+  if (!Object.keys(out).some((k) => k !== "note")) return { ok: false, error: "Nada que cambiar." };
   return { ok: true, value: out };
 }
+
+/** Campos de vitrina de un producto (comunes a crear y editar). Devuelve el error o null. */
+function parseProductExtras(b: Record<string, unknown>, out: ProductPatch): string | null {
+  if (has(b, "beerId")) {
+    if (b.beerId !== null && !(typeof b.beerId === "string" && ITEM_ID.test(b.beerId))) return "Cerveza inválida.";
+    out.beerId = b.beerId as string | null;
+  }
+  if (has(b, "presentation")) {
+    if (b.presentation === null || (typeof b.presentation === "string" && !b.presentation.trim())) out.presentation = null;
+    else if (typeof b.presentation === "string") out.presentation = b.presentation.trim().slice(0, 40);
+    else return "Presentación inválida.";
+  }
+  if (has(b, "name")) {
+    const n = cleanText(b.name, 100);
+    if (n.length < 2) return "Escribe el nombre del producto.";
+    out.name = n;
+  }
+  if (has(b, "shortDescription")) {
+    if (typeof b.shortDescription !== "string") return "Descripción inválida.";
+    out.shortDescription = b.shortDescription.trim().slice(0, 300);
+  }
+  if (has(b, "featured")) {
+    if (typeof b.featured !== "boolean") return "Destacado inválido.";
+    out.featured = b.featured;
+  }
+  if (has(b, "sortOrder")) {
+    if (!isInt(b.sortOrder, -10_000, 10_000)) return "Orden inválido.";
+    out.sortOrder = b.sortOrder as number;
+  }
+  return null;
+}
+
+const isInt = (v: unknown, min: number, max: number) => typeof v === "number" && Number.isInteger(v) && v >= min && v <= max;
 
 const parseStock = (v: unknown): number | null | undefined => (v === null ? null : isCents(v, MAX_STOCK) ? (v as number) : undefined);
 const cleanText = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -291,4 +332,198 @@ export function parseCouponPatch(body: unknown): Parsed<CouponPatch> {
   }
   if (Object.keys(out).length === 0) return { ok: false, error: "Nada que cambiar." };
   return { ok: true, value: out };
+}
+
+// ------------------------------------------------------------- cervezas y presentaciones nuevas
+
+export interface NoteInput {
+  id: string;
+  title: string;
+  body: string;
+}
+
+export interface BeerSpecsInput {
+  abv: number;
+  ibu: number;
+  srm: number;
+  volumeMl: number;
+}
+
+export interface ImageInput {
+  src: string;
+  alt: string;
+  width: number;
+  height: number;
+}
+
+export interface BeerPatch {
+  slug?: string;
+  name?: string;
+  style?: string;
+  line?: string | null;
+  flavor?: string | null;
+  tagline?: string;
+  description?: string;
+  specs?: BeerSpecsInput | null;
+  notes?: NoteInput[];
+  ingredients?: NoteInput[];
+  pairings?: NoteInput[];
+  serving?: string;
+  image?: ImageInput | null;
+  status?: AdminProductStatus;
+  sortOrder?: number;
+  note?: string | null;
+}
+
+export type BeerInput = BeerPatch & { id: string; slug: string; name: string };
+
+const SLUG = /^[a-z0-9][a-z0-9-]{1,79}$/;
+export const MAX_NOTES = 12;
+
+/** "Café de Olla" → "cafe-de-olla" (para ids de notas y sugerencias de slug). */
+export const slugify = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+
+function parseNotes(v: unknown): NoteInput[] | string {
+  if (!Array.isArray(v) || v.length > MAX_NOTES) return `Máximo ${MAX_NOTES} elementos por lista.`;
+  const out: NoteInput[] = [];
+  for (const raw of v) {
+    const r = (raw ?? {}) as Record<string, unknown>;
+    const title = cleanText(r.title, 60);
+    const body = cleanText(r.body, 400);
+    if (!title) return "Cada nota necesita título.";
+    let id = typeof r.id === "string" && ITEM_ID.test(r.id) ? r.id : slugify(title) || `nota-${out.length + 1}`;
+    while (out.some((n) => n.id === id)) id = `${id}-${out.length + 1}`;
+    out.push({ id, title, body });
+  }
+  return out;
+}
+
+function parseSpecs(v: unknown): BeerSpecsInput | null | string {
+  if (v === null) return null;
+  const r = (v ?? {}) as Record<string, unknown>;
+  const num = (x: unknown, max: number) => typeof x === "number" && Number.isFinite(x) && x >= 0 && x <= max;
+  if (!num(r.abv, 30) || !num(r.ibu, 200) || !num(r.srm, 80) || !isInt(r.volumeMl, 50, 5000)) {
+    return "Ficha inválida: ABV 0–30, IBU 0–200, SRM 0–80 y volumen en ml (50–5000).";
+  }
+  return { abv: Math.round((r.abv as number) * 10) / 10, ibu: Math.round(r.ibu as number), srm: Math.round(r.srm as number), volumeMl: r.volumeMl as number };
+}
+
+/** Imagen: ruta del propio sitio (/media/…) o https. Nada de `javascript:` ni `data:`. */
+function parseImage(v: unknown): ImageInput | null | string {
+  if (v === null) return null;
+  const r = (v ?? {}) as Record<string, unknown>;
+  const src = typeof r.src === "string" ? r.src.trim() : "";
+  const okSrc = (/^\/(?!\/)[\w\-./]+$/.test(src) && !src.includes("..")) || /^https:\/\/[\w.-]+\/\S+$/.test(src);
+  if (!okSrc || src.length > 300) return "Imagen inválida: ruta /media/… o una URL https.";
+  if (!isInt(r.width, 1, 10_000) || !isInt(r.height, 1, 10_000)) return "Tamaño de imagen inválido.";
+  const alt = cleanText(r.alt, 200);
+  if (!alt) return "La imagen necesita texto alternativo.";
+  return { src, alt, width: r.width as number, height: r.height as number };
+}
+
+const optText = (v: unknown, max: number) => (v === null ? null : typeof v === "string" ? v.trim().slice(0, max) || null : undefined);
+
+export function parseBeerPatch(body: unknown): Parsed<BeerPatch> {
+  if (typeof body !== "object" || body === null) return { ok: false, error: "JSON inválido." };
+  const b = body as Record<string, unknown>;
+  const out: BeerPatch = {};
+  if (has(b, "slug")) {
+    if (typeof b.slug !== "string" || !SLUG.test(b.slug)) return { ok: false, error: "Slug inválido: minúsculas, números y guiones." };
+    out.slug = b.slug;
+  }
+  if (has(b, "name")) {
+    const n = cleanText(b.name, 80);
+    if (n.length < 2) return { ok: false, error: "Escribe el nombre de la cerveza." };
+    out.name = n;
+  }
+  for (const [k, max] of [["style", 80], ["tagline", 200], ["description", 1500], ["serving", 300]] as const) {
+    if (!has(b, k)) continue;
+    if (typeof b[k] !== "string") return { ok: false, error: `Texto inválido en ${k}.` };
+    out[k] = (b[k] as string).trim().slice(0, max);
+  }
+  for (const k of ["line", "flavor"] as const) {
+    if (!has(b, k)) continue;
+    const v = optText(b[k], 60);
+    if (v === undefined) return { ok: false, error: `Texto inválido en ${k}.` };
+    out[k] = v;
+  }
+  if (has(b, "specs")) {
+    const s = parseSpecs(b.specs);
+    if (typeof s === "string") return { ok: false, error: s };
+    out.specs = s;
+  }
+  for (const k of ["notes", "ingredients", "pairings"] as const) {
+    if (!has(b, k)) continue;
+    const n = parseNotes(b[k]);
+    if (typeof n === "string") return { ok: false, error: n };
+    out[k] = n;
+  }
+  if (has(b, "image")) {
+    const img = parseImage(b.image);
+    if (typeof img === "string") return { ok: false, error: img };
+    out.image = img;
+  }
+  if (has(b, "status")) {
+    if (!PRODUCT_STATUSES.includes(b.status as AdminProductStatus)) return { ok: false, error: "Estado inválido." };
+    out.status = b.status as AdminProductStatus;
+  }
+  if (has(b, "sortOrder")) {
+    if (!isInt(b.sortOrder, -10_000, 10_000)) return { ok: false, error: "Orden inválido." };
+    out.sortOrder = b.sortOrder as number;
+  }
+  if (typeof b.note === "string" && b.note.trim()) out.note = b.note.trim().slice(0, 300);
+  if (!Object.keys(out).some((k) => k !== "note")) return { ok: false, error: "Nada que cambiar." };
+  return { ok: true, value: out };
+}
+
+/** Alta de cerveza: id y nombre obligatorios; el slug sale del id si no viene. Nace "próximamente". */
+export function parseBeerInput(body: unknown): Parsed<BeerInput> {
+  if (typeof body !== "object" || body === null) return { ok: false, error: "JSON inválido." };
+  const b = body as Record<string, unknown>;
+  if (typeof b.id !== "string" || !ITEM_ID.test(b.id)) return { ok: false, error: "Id inválido: minúsculas, números y guiones." };
+  const parsed = parseBeerPatch({ slug: b.id, ...b, id: undefined });
+  if (!parsed.ok) return parsed;
+  if (!parsed.value.name) return { ok: false, error: "Escribe el nombre de la cerveza." };
+  return { ok: true, value: { status: "coming-soon", ...parsed.value, id: b.id, slug: parsed.value.slug!, name: parsed.value.name } };
+}
+
+export interface ProductInput extends ProductPatch {
+  id: string;
+  unitsPerPack: number;
+}
+
+/**
+ * Alta de presentación (o producto suelto). Lo de la cerveza (estilo, ficha, imagen) se hereda al guardar.
+ * Nace oculta salvo que se diga otra cosa: así se puede revisar antes de publicarla.
+ */
+export function parseProductInput(body: unknown): Parsed<ProductInput> {
+  if (typeof body !== "object" || body === null) return { ok: false, error: "JSON inválido." };
+  const b = body as Record<string, unknown>;
+  if (typeof b.id !== "string" || !ITEM_ID.test(b.id)) return { ok: false, error: "Id inválido: minúsculas, números y guiones." };
+  if (!isInt(b.unitsPerPack, 1, 500)) return { ok: false, error: "Botellas por unidad inválidas (1 a 500)." };
+  const out: ProductPatch = {};
+  if (has(b, "priceCents")) {
+    if (b.priceCents !== null && !isCents(b.priceCents, MAX_PRICE_CENTS)) return { ok: false, error: "Precio inválido." };
+    out.priceCents = b.priceCents as number | null;
+  }
+  if (has(b, "status")) {
+    if (!PRODUCT_STATUSES.includes(b.status as AdminProductStatus)) return { ok: false, error: "Estado inválido." };
+    out.status = b.status as AdminProductStatus;
+  }
+  if (has(b, "components")) {
+    const comps = parseProductPatch({ components: b.components });
+    if (!comps.ok) return comps;
+    out.components = comps.value.components;
+  }
+  const extra = parseProductExtras(b, out);
+  if (extra) return { ok: false, error: extra };
+  if (!out.beerId && !out.name) return { ok: false, error: "Un producto sin cerveza necesita nombre." };
+  return { ok: true, value: { status: "hidden", priceCents: null, ...out, id: b.id, unitsPerPack: b.unitsPerPack as number } };
 }

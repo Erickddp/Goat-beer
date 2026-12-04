@@ -10,7 +10,7 @@ import DeferredCursor from "@/components/ui/DeferredCursor";
 import AgeGate from "@/components/hero/AgeGate";
 import SoundToggle from "@/components/hero/SoundToggle";
 import CatalogSync from "@/components/providers/CatalogSync";
-import { getCatalog } from "@/lib/catalog/server";
+import { getStorefront } from "@/lib/catalog/server";
 import { indexable } from "@/lib/config";
 import "./globals.css";
 
@@ -85,7 +85,7 @@ export const viewport: Viewport = {
 const preloadScript = `try{if(sessionStorage.getItem("goat-preloaded")==="1")document.documentElement.classList.add("preloaded");if(localStorage.getItem("goat-age-ok")==="1")document.documentElement.classList.add("age-ok")}catch(e){}`;
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const catalog = await getCatalog();
+  const { products: catalog, beers } = await getStorefront();
   return (
     <html
       lang="es"
@@ -103,7 +103,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           {children}
           <Footer />
         </SmoothScroll>
-        <CatalogSync products={catalog} />
+        <CatalogSync products={catalog} beers={beers} />
         <CartRoot />
         <SoundToggle />
         <DeferredCursor />

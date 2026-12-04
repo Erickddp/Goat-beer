@@ -4,8 +4,8 @@
  * Cerveza nueva = una entrada aquí + sus productos + su pieza de inventario (ver docs/plan/escalabilidad.md).
  * La Mezquite Stout reutiliza el copy de las secciones del home para no duplicarlo.
  */
-import t from "./i18n/es";
-import type { BeerSpecs, ProductImage } from "./products";
+import t from "./i18n/es.ts";
+import type { BeerSpecs, ProductImage } from "./products.ts";
 
 export interface BeerNote {
   id: string;
@@ -34,6 +34,10 @@ export interface Beer {
   serving: string;
   image: ProductImage;
   status: "available" | "coming-soon";
+  /** Familia de sabores ("Mezquite Stout"): la tienda puede agrupar las cervezas con el mismo `line`. */
+  line?: string | null;
+  /** Nombre corto del sabor dentro de su línea ("Original", "Café de olla"). */
+  flavor?: string | null;
 }
 
 export const beers: Beer[] = [
@@ -57,6 +61,8 @@ export const beers: Beer[] = [
       height: 1500,
     },
     status: "available",
+    line: "Mezquite Stout",
+    flavor: "Original",
   },
 ];
 

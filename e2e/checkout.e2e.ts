@@ -186,9 +186,12 @@ async function newPage(width = 390): Promise<Page> {
 }
 
 /** Tienda → agregar → carrito → Pagar → paso de datos. */
-async function toCheckout(page: Page, product: RegExp) {
+/** Tienda → tarjeta de la cerveza → presentación en el selector → Agregar → Pagar. */
+async function toCheckout(page: Page, presentation: "Six" | "Caja de 12") {
   await page.goto(`${BASE}/tienda`, { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: product }).first().click();
+  const card = page.locator("article", { has: page.getByRole("heading", { name: "Mezquite Stout", exact: true }) }).first();
+  await card.getByRole("radio", { name: new RegExp(`^${presentation}`) }).check();
+  await card.getByRole("button", { name: new RegExp(`Agregar .*${presentation}`, "i") }).click();
   await page.getByRole("button", { name: /Abrir carrito/ }).first().click();
   await page.getByRole("button", { name: "Pagar" }).click();
   await page.getByLabel("Nombre completo").waitFor();
@@ -218,7 +221,7 @@ async function payWith(page: Page, outcome: RegExp) {
 
 test("a domicilio con tarjeta aprobada: cobra, descuenta inventario y vacía el carrito", { skip }, async () => {
   const page = await newPage();
-  await toCheckout(page, /Agregar .*Six/i);
+  await toCheckout(page, "Six");
   await fillDelivery(page);
   await accept(page);
   await page.getByText("$400.00").first().waitFor();
@@ -236,7 +239,7 @@ test("a domicilio con tarjeta aprobada: cobra, descuenta inventario y vacía el 
 
 test("tarjeta rechazada y reintento con el mismo pedido", { skip }, async () => {
   const page = await newPage();
-  await toCheckout(page, /Agregar .*Six/i);
+  await toCheckout(page, "Six");
   await fillDelivery(page);
   await accept(page);
   await payWith(page, /Tarjeta rechazada/);
@@ -257,7 +260,7 @@ test("tarjeta rechazada y reintento con el mismo pedido", { skip }, async () => 
 
 test("OXXO pendiente y luego pagado: la página se actualiza sola", { skip }, async () => {
   const page = await newPage();
-  await toCheckout(page, /Agregar .*Six/i);
+  await toCheckout(page, "Six");
   await fillDelivery(page);
   await accept(page);
   await payWith(page, /OXXO/);
@@ -274,7 +277,7 @@ test("OXXO pendiente y luego pagado: la página se actualiza sola", { skip }, as
 
 test("pago con monto distinto queda para revisión y no se da por pagado", { skip }, async () => {
   const page = await newPage();
-  await toCheckout(page, /Agregar .*Six/i);
+  await toCheckout(page, "Six");
   await fillDelivery(page);
   await accept(page);
   await payWith(page, /monto distinto/);
@@ -288,7 +291,7 @@ test("pago con monto distinto queda para revisión y no se da por pagado", { ski
 
 test("recoger en la cervecería con cupón: cobra con descuento y el negocio lo marca listo", { skip }, async () => {
   const page = await newPage();
-  await toCheckout(page, /Agregar .*Six/i);
+  await toCheckout(page, "Six");
   await page.getByText("Paso por ella").click();
   await page.getByRole("heading", { name: "¿Quién pasa por ella?" }).waitFor();
   assert.equal(await page.getByLabel("Calle y número").count(), 0);
@@ -335,7 +338,7 @@ test("recoger en la cervecería con cupón: cobra con descuento y el negocio lo 
 
 test("envío gratis al llegar al monto de la zona", { skip }, async () => {
   const page = await newPage();
-  await toCheckout(page, /Agregar .*Caja/i);
+  await toCheckout(page, "Caja de 12");
   await page.getByText("Tu envío va por la casa.").waitFor();
   assert.match(await summary(page), /Envío\s+Gratis/);
   await page.context().close();
