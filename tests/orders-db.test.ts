@@ -57,6 +57,7 @@ before(async () => {
   sql = (await import("../lib/db/index.ts")).db();
   await sql`truncate order_events, payment_events, order_items, orders, rate_limits cascade`;
   await sql`delete from product_components where product_id like 't-%'`;
+  await sql`delete from product_mix_options where product_id like 't-%' or item_id like 't-%'`;
   await sql`delete from inventory_items where id like 't-%'`;
   await sql`delete from products where id like 't-%'`;
   await sql`delete from beers where id like 't-%'`;
