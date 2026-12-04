@@ -374,8 +374,12 @@ test("panel: clave incorrecta, alta y pausa de cupón", { skip }, async () => {
   const bottle = page.locator("article", { has: page.getByRole("heading", { name: "Mezquite Stout 355 ml" }) });
   await bottle.getByLabel(/Existencias/).fill("11");
   await bottle.getByRole("button", { name: "Guardar" }).click();
-  await bottle.getByText("Guardado.").waitFor();
-  assert.equal((await stock()).stock, 11);
+  // Al guardar, el panel recarga y la tarjeta se vuelve a montar con el valor nuevo.
+  await waitFor(async () => (await stock()).stock === 11, 10_000, "las existencias guardadas");
+  await page
+    .locator("article", { has: page.getByRole("heading", { name: "Mezquite Stout 355 ml" }) })
+    .getByText("Quedan 11")
+    .waitFor();
   const box = page.locator("article", { has: page.getByRole("heading", { name: "Mezquite Stout · Caja de 12" }) });
   await box.getByText("Agotado").waitFor();
   const r = await fetch(`${BASE}/api/checkout/quote`, {
