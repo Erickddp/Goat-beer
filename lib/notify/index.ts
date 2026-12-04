@@ -15,7 +15,7 @@ import { config, siteUrl } from "../config.ts";
 import { site } from "../../content/site.ts";
 import { getOrderById, markNotified, type OrderWithItems } from "../orders/repo.ts";
 import { STATUS_LABEL_ES, type OrderStatus } from "../orders/status.ts";
-import { customerText, stockAlertText, type MessageOrder, type StockAlertLine } from "./messages.ts";
+import { customerText, reviewText, stockAlertText, weeklyReportText, type MessageOrder, type StockAlertLine } from "./messages.ts";
 import { sendBusinessTelegram, sendBusinessText } from "./telegram.ts";
 import { sendCustomerWhatsApp } from "./whatsapp.ts";
 
@@ -126,7 +126,7 @@ export type Channel = "n8n" | "email" | "telegram" | "whatsapp";
 /** Número corto para hablar del pedido por WhatsApp/teléfono (no sirve para consultarlo). */
 export const shortOrderNumber = (id: string) => id.replace(/-/g, "").slice(0, 6).toUpperCase();
 
-async function sendN8n(payload: OrderNotification | StockNotification): Promise<boolean | null> {
+async function sendN8n(payload: OrderNotification | StockNotification | ReviewNotification | WeeklyNotification): Promise<boolean | null> {
   const url = config.n8nOrdersWebhookUrl();
   if (!url) return null;
   const body = JSON.stringify(payload);
@@ -252,6 +252,43 @@ export async function notifyOrder(
 export async function getNotificationPreview(orderId: string) {
   const o = await getOrderById(orderId);
   return o ? buildPayload("order.paid", o) : null;
+}
+
+// ------------------------------------------------------------- reseñas
+
+/** Avisa al negocio que hay una reseña por aprobar (Telegram y n8n). Nunca lanza. */
+export async function notifyReview(r: { id: string; rating: number; authorName: string; body: string; orderNumber: string }): Promise<void> {
+  const adminUrl = `${siteUrl()}/admin`;
+  const results = await Promise.allSettled([
+    sendBusinessText(reviewText(r, adminUrl)),
+    sendN8n({ event: "review.created", review: r, adminUrl }),
+  ]);
+  for (const x of results) if (x.status === "rejected") console.error("[notify] review.created:", x.reason);
+}
+
+export interface ReviewNotification {
+  event: "review.created";
+  review: { id: string; rating: number; authorName: string; body: string; orderNumber: string };
+  adminUrl: string;
+}
+
+// ------------------------------------------------------------- reporte semanal
+
+export interface WeeklyNotification {
+  event: "report.weekly";
+  report: Parameters<typeof weeklyReportText>[0];
+  adminUrl: string;
+}
+
+/** Reporte semanal al negocio (Telegram y n8n, p. ej. para guardarlo en una hoja). Devuelve si salió por algún canal. */
+export async function notifyWeeklyReport(report: WeeklyNotification["report"]): Promise<boolean> {
+  const adminUrl = `${siteUrl()}/admin`;
+  const results = await Promise.allSettled([
+    sendBusinessText(weeklyReportText(report, adminUrl)),
+    sendN8n({ event: "report.weekly", report, adminUrl }),
+  ]);
+  for (const x of results) if (x.status === "rejected") console.error("[notify] report.weekly:", x.reason);
+  return results.some((x) => x.status === "fulfilled" && x.value === true);
 }
 
 // ------------------------------------------------------------- inventario

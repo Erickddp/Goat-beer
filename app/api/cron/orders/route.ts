@@ -3,7 +3,8 @@ import { hasDatabase } from "@/lib/db";
 import { config, siteUrl } from "@/lib/config";
 import { hasBearer, purgeRateLimits } from "@/lib/security";
 import { expireStaleOrders, getOrderById, opsDigest, ordersPendingNotification } from "@/lib/orders/repo";
-import { notifyOrder } from "@/lib/notify";
+import { notifyOrder, notifyWeeklyReport } from "@/lib/notify";
+import { weeklyReport } from "@/lib/reports/weekly";
 import { checkStockAlerts } from "@/lib/inventory/check";
 import { sendBusinessText } from "@/lib/notify/telegram";
 import { dailyDigestText } from "@/lib/notify/messages";
@@ -19,6 +20,7 @@ import { dailyDigestText } from "@/lib/notify/messages";
  * 3. Limpia contadores viejos del límite de peticiones.
  * 4. Con `?digest=1` (el cron diario de vercel.json): resumen al Telegram del negocio con ventas,
  *    pendientes por entregar, pagados atorados (> 12 h) y pedidos por revisar.
+ * 5. Los lunes (hora del negocio) con `?digest=1`, o con `?weekly=1`: reporte de la semana anterior.
  */
 export async function GET(request: Request) {
   if (!hasBearer(request, config.cronSecret())) return NextResponse.json({ error: "No autorizado." }, { status: 401 });
@@ -55,5 +57,16 @@ export async function GET(request: Request) {
       digest = "error";
     }
   }
-  return NextResponse.json({ ok: true, expired, notified, purged, stockAlerts, digest });
+  let weekly: "sent" | "no-channel" | "error" | undefined;
+  const params = new URL(request.url).searchParams;
+  const monday = new Intl.DateTimeFormat("en-US", { timeZone: config.timeZone(), weekday: "short" }).format(new Date()) === "Mon";
+  if (params.get("weekly") === "1" || (params.get("digest") === "1" && monday)) {
+    try {
+      weekly = (await notifyWeeklyReport(await weeklyReport())) ? "sent" : "no-channel";
+    } catch (err) {
+      console.error("[cron] reporte semanal:", err);
+      weekly = "error";
+    }
+  }
+  return NextResponse.json({ ok: true, expired, notified, purged, stockAlerts, digest, weekly });
 }

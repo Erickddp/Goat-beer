@@ -124,3 +124,38 @@ test("inventario: agotado primero con lo que ya no se vende; resumen diario lo i
   });
   assert.ok(d && d.includes("🔴 Mezquite 355: agotado"));
 });
+
+test("entregado: el mensaje al cliente lleva el enlace a su reseña; aviso de reseña escapa el texto", async () => {
+  const t = customerText({ ...o, status: "delivered" }, "order.status_changed");
+  assert.match(t, /Deja tu reseña aquí: \S+#resena$/);
+  const { reviewText } = await import("../lib/notify/messages.ts");
+  const r = reviewText({ rating: 4, authorName: "Ana <R>", body: "Muy buena & fría", orderNumber: "79D70A" }, "https://x.mx/admin");
+  assert.match(r, /★★★★☆ — Ana &lt;R&gt;/);
+  assert.match(r, /Muy buena &amp; fría/);
+});
+
+test("reporte semanal: tendencia contra la semana anterior y secciones solo si hay datos", async () => {
+  const { weeklyReportText } = await import("../lib/notify/messages.ts");
+  const base = {
+    weekStart: "2026-11-23",
+    sales: { count: 4, totalCents: 150000, avgCents: 37500 },
+    previous: { count: 2, totalCents: 100000 },
+    top: [{ name: "Six <pack>", units: 6 }],
+    coupons: [{ code: "GOAT10", uses: 1, discountCents: 3500 }],
+    customers: { new: 3, returning: 1 },
+    pickupShare: 0.25,
+    reviewsPending: 2,
+  };
+  const t = weeklyReportText(base, "https://x.mx/admin");
+  assert.match(t, /4 pedidos · \$1,500\.00 \(▲ 50% vs\. la anterior\)/);
+  assert.match(t, /1\. Six &lt;pack&gt; — 6/);
+  assert.match(t, /GOAT10: 1 uso · −\$35\.00/);
+  assert.match(t, /Recogen en la cervecería: 25%/);
+  assert.match(t, /Reseñas por aprobar: <b>2<\/b>/);
+  const empty = weeklyReportText(
+    { ...base, sales: { count: 0, totalCents: 0, avgCents: 0 }, top: [], coupons: [], reviewsPending: 0, pickupShare: 0 },
+    "https://x.mx/admin",
+  );
+  assert.match(empty, /Sin ventas esta semana \(la anterior: \$1,000\.00\)/);
+  assert.doesNotMatch(empty, /Lo más vendido|Cupones|Ticket/);
+});

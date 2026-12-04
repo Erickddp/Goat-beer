@@ -135,6 +135,22 @@ diario del cron incluye lo que está por reponer.
 API: `GET /api/admin/overview`, `GET|PATCH /api/admin/settings` (`{ "paused": true, "message": "…" }`),
 `PATCH /api/admin/items/[id]` con `addStock` o `lowStockAt`. `GET /api/catalog` incluye `store` para un front nuevo.
 
+### Reseñas reales
+- Solo quien recibió su pedido: al marcarlo **Entregado**, el mensaje al cliente lleva `…/pedido/<token>#resena` y esa
+  página muestra el formulario (estrellas, texto, nombre con el que se publica, ciudad y casilla de autorización).
+  Una por pedido, sin enlaces ni correos; `POST /api/orders/[token]/review` (10 por hora por IP).
+- Entran **por aprobar** y avisan al negocio (Telegram y n8n `review.created`). En `/admin` → Resumen → Reseñas se
+  **publican tal cual u ocultan** (el texto nunca se edita); queda en la bitácora (entidad `review`).
+- El home muestra las publicadas (marcadas "compra verificada") desde `REVIEWS_MIN_TO_SHOW` (3); antes, las tarjetas
+  "Ejemplo". API: `GET /api/admin/reviews?status=pending|published|rejected|all`, `PATCH /api/admin/reviews/[id]`.
+
+### Exportar pedidos y reporte semanal
+- `/admin` → Resumen → **Descargar pedidos (CSV)**: rango de fechas (hora del negocio), solo cobrados o todos. Una fila por
+  producto con totales del pedido; abre bien en Excel (BOM) y neutraliza fórmulas en nombres. `GET /api/admin/orders/export?from=&to=&all=1`.
+- **Reporte semanal** los lunes (en el cron diario, o `?weekly=1`): ventas de la semana contra la anterior, ticket
+  promedio, clientes nuevos y que repiten, % que recoge, lo más vendido, cupones y reseñas por aprobar. Telegram + n8n
+  (`report.weekly`, para guardarlo en una hoja).
+
 ### Tienda desde el panel (`/admin` → Tienda)
 - **Productos:** precio (vacío = por confirmar), estado (a la venta, próximamente, oculto) y receta ("qué lleva cada
   unidad"), con vendidos en 30 días y cuántos se pueden vender ahora.
@@ -221,6 +237,8 @@ Telegram con botones y WhatsApp al comprador: ver [automatizacion-ventas.md](aut
 | `order.paid` | Pago confirmado | ✓ con botones | ✓ | ✓ | Negocio + comprador |
 | `order.status_changed` | Cambio de estado | Se edita el mensaje | En camino, entregado, cancelado | ✓ | Comprador |
 | `stock.alert` | Una pieza queda baja o agotada | ✓ | — | ✓ | Negocio |
+| `review.created` | Llega una reseña por aprobar | ✓ | — | ✓ | — |
+| `report.weekly` | Lunes, con el cron diario | ✓ | — | ✓ | — |
 
 n8n recibe el JSON con `order.customer.whatsappUrl`, artículos, totales y dirección, firmado en
 `X-Goat-Signature: sha256=<HMAC del cuerpo con N8N_WEBHOOK_SECRET>`. Desde ahí: WhatsApp al negocio y al cliente,

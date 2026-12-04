@@ -10,6 +10,8 @@ import { publicOrder } from "@/lib/orders/public";
 import { isPaidLike } from "@/lib/orders/status";
 import { ClearCart } from "./ClearCart";
 import { LiveRefresh } from "./LiveRefresh";
+import { ReviewForm } from "./ReviewForm";
+import { reviewOfOrder } from "@/lib/reviews/repo";
 
 const stepsFor = (pickup: boolean) =>
   [
@@ -51,6 +53,7 @@ async function OrderStatus({ params, searchParams }: Pick<PageProps<"/pedido/[to
   const paymentId = typeof query.payment_id === "string" && /^\d{1,20}$/.test(query.payment_id) ? query.payment_id : null;
 
   const o = publicOrder(order);
+  const review = o.status === "delivered" ? await reviewOfOrder(order.id) : null;
   const paid = isPaidLike(o.status);
   const manualPending = o.status === "pending" && o.paymentProvider === "manual";
   const wa = whatsappUrl(`¡Hola! Soy ${o.customerFirstName}. Mi pedido es el #${o.number} 🐐`);
@@ -157,6 +160,21 @@ async function OrderStatus({ params, searchParams }: Pick<PageProps<"/pedido/[to
           {o.status === "expired" || o.status === "cancelled" ? "Volver a la tienda" : "Volver al inicio"}
         </Link>
       </div>
+
+      {o.status === "delivered" &&
+        (review ? (
+          <p className="mt-12 rounded-lg border border-gold/20 bg-stout/60 p-6 text-foam-muted">
+            {review.status === "published"
+              ? "Tu reseña ya está publicada. ¡Gracias por contarnos!"
+              : "Gracias por tu reseña. La publicamos en cuanto la revisemos."}
+          </p>
+        ) : (
+          <ReviewForm
+            token={token}
+            firstName={o.customerFirstName}
+            items={[...new Map(o.items.map((i) => [i.productId, { productId: i.productId, name: i.name.replace(/ \(.*\)$/, "") }])).values()]}
+          />
+        ))}
 
       <p className="mt-12 text-sm text-foam-muted">
         Al entregar pediremos una identificación oficial. {site.legal.responsibleDrinking} {site.legal.underageNotice}

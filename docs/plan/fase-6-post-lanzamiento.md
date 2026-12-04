@@ -4,15 +4,15 @@
 Cada ítem es independiente; se priorizan en la revisión semanal.
 
 ## 1. Reseñas reales (prioridad alta, primeras semanas)
-- [ ] Pedir reseña a clientes tras la entrega (mensaje de WhatsApp o correo con enlace).
-- [ ] Guardar reseñas en la base de datos con moderación manual antes de publicar; autorización explícita del nombre mostrado.
-- [ ] Alimentar `content/reviews.ts` (o su reemplazo en base de datos) manteniendo el tipo `Review` y marcar `verifiedPurchase` cuando haya pedido asociado.
-- [ ] Quitar las tarjetas esqueleto "Ejemplo" cuando haya reseñas reales suficientes (mínimo recomendado: 3).
+- [x] Pedir reseña a clientes tras la entrega (mensaje de WhatsApp o correo con enlace).
+- [x] Guardar reseñas en la base de datos con moderación manual antes de publicar; autorización explícita del nombre mostrado.
+- [x] Alimentar `content/reviews.ts` (o su reemplazo en base de datos) manteniendo el tipo `Review` y marcar `verifiedPurchase` cuando haya pedido asociado.
+- [x] Quitar las tarjetas esqueleto "Ejemplo" cuando haya reseñas reales suficientes (mínimo recomendado: 3).
 - [ ] Nunca inventar ni editar testimonios.
 
 ## 2. Nuevos productos y estilos
 - [ ] Activar productos "Próximamente" cuando el cliente los libere (cambio de estado en la base de datos).
-- [ ] Promociones, cupones y envíos gratis por monto.
+- [x] Promociones, cupones y envíos gratis por monto.
 - [ ] Suscripción o "club" de cerveza (si el cliente lo quiere).
 
 ## 3. Inglés para El Paso
@@ -33,11 +33,11 @@ Cada ítem es independiente; se priorizan en la revisión semanal.
 - [ ] Pruebas A/B de textos y de la posición del botón "Agregar".
 
 ## 6. Operación
-- [ ] Panel de administración propio (productos, precios, inventario, pedidos) si la tabla/hoja se queda corta.
+- [x] Panel de administración propio (productos, precios, inventario, pedidos) si la tabla/hoja se queda corta.
 - [ ] Facturación automática (CFDI) con un proveedor.
 - [ ] Integración con logística/rutas de reparto.
 - [ ] Programa de recompra: recordatorio a los 15–30 días.
-- [ ] Reporte semanal automático de ventas (n8n) al cliente.
+- [x] Reporte semanal automático de ventas (n8n) al cliente.
 
 ## 7. Deuda técnica
 - [ ] Pruebas end-to-end con Playwright del flujo de compra, ejecutadas en CI antes de cada despliegue.

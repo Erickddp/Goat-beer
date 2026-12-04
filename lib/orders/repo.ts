@@ -670,3 +670,48 @@ export async function opsDigest(stuckHours = 12): Promise<OpsDigest> {
     order by alert_level = 'out' desc, stock - reserved, name`;
   return { paid24h: { count: p.count, totalCents: p.total }, toFulfill: f.n, stuck, needsReview: r.n, lowStock };
 }
+
+// ------------------------------------------------------------------ exportar
+
+/**
+ * Pedidos para el CSV del panel, por fecha de creación [from, to). `paidOnly` = solo cobrados
+ * (pagado, preparando, en camino, entregado), lo que normalmente quiere contabilidad.
+ */
+export async function ordersForExport(from: Date, to: Date, paidOnly: boolean, limit = 5000) {
+  const sql = db();
+  const rows = await sql<{
+    id: string; created_at: Date; paid_at: Date | null; status: string; customer_name: string; customer_phone: string;
+    customer_email: string | null; fulfillment: "delivery" | "pickup"; zone_name: string | null; address: OrderRow["address"];
+    payment_provider: string | null; payment_id: string | null; coupon_code: string | null; subtotal_cents: number;
+    discount_cents: number; shipping_cents: number; total_cents: number; product_name: string; quantity: number;
+    unit_price_cents: number; list_price_cents: number | null;
+  }[]>`
+    select o.id, o.created_at, o.paid_at, o.status, o.customer_name, o.customer_phone, o.customer_email, o.fulfillment,
+           z.name as zone_name, o.address, o.payment_provider, o.payment_id, o.coupon_code, o.subtotal_cents,
+           o.discount_cents, o.shipping_cents, o.total_cents, i.product_name, i.quantity, i.unit_price_cents, i.list_price_cents
+    from orders o join order_items i on i.order_id = o.id left join delivery_zones z on z.id = o.zone_id
+    where o.created_at >= ${from} and o.created_at < ${to}
+      and (${!paidOnly} or o.status in ('paid', 'preparing', 'shipped', 'delivered'))
+    order by o.created_at, o.id, i.line_no
+    limit ${limit}`;
+  return rows.map((r) => ({
+    number: r.id.replace(/-/g, "").slice(0, 6).toUpperCase(),
+    createdAt: r.created_at,
+    paidAt: r.paid_at,
+    status: r.status,
+    customerName: r.customer_name,
+    customerPhone: r.customer_phone,
+    customerEmail: r.customer_email,
+    fulfillment: r.fulfillment,
+    zone: r.zone_name,
+    neighborhood: r.address.neighborhood,
+    paymentProvider: r.payment_provider,
+    paymentId: r.payment_id,
+    couponCode: r.coupon_code,
+    subtotalCents: r.subtotal_cents,
+    discountCents: r.discount_cents,
+    shippingCents: r.shipping_cents,
+    totalCents: r.total_cents,
+    item: { name: r.product_name, quantity: r.quantity, unitPriceCents: r.unit_price_cents, listPriceCents: r.list_price_cents },
+  }));
+}

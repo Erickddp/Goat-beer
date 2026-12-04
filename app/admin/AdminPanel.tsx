@@ -347,7 +347,7 @@ function Orders({ token, onLogout }: { token: string; onLogout: () => void }) {
       </div>
 
       {section === "resumen" ? (
-        <OverviewPanel api={api} reloadKey={reloadKey} onGo={setSection} />
+        <OverviewPanel api={api} token={token} reloadKey={reloadKey} onGo={setSection} />
       ) : section === "tienda" ? (
         <CatalogPanel api={api} />
       ) : (

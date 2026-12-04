@@ -153,6 +153,9 @@ export function customerText(o: MessageOrder, event: "order.created" | "order.pa
     const next = o.fulfillment === "pickup" ? "Te avisamos cuando esté listo para recoger" : "Te avisamos cuando salga a ruta";
     return `¡Salud, ${o.firstName}! 🐐 Recibimos tu pago de ${mxn(o.totalCents)}. Tu pedido #${o.number} ya se está preparando. ${next}. Síguelo aquí: ${o.trackingUrl}`;
   }
+  if (o.status === "delivered") {
+    return `${o.firstName}, tu pedido #${o.number}: ${STATUS_EMOJI.delivered} Entregado. ¡Salud! ¿Nos cuentas qué tal? Deja tu reseña aquí: ${o.trackingUrl}#resena`;
+  }
   return `${o.firstName}, tu pedido #${o.number}: ${STATUS_EMOJI[o.status]} ${customerStatusText(o.status, o.fulfillment)} ${o.trackingUrl}`;
 }
 
@@ -210,5 +213,60 @@ export function stockAlertText(alerts: StockAlertLine[], adminUrl: string): stri
     }
   }
   lines.push("", `Reponer en el panel: ${esc(adminUrl)}`);
+  return lines.join("\n");
+}
+
+/** Aviso al negocio: llegó una reseña por aprobar. */
+export function reviewText(r: { rating: number; authorName: string; body: string; orderNumber: string }, adminUrl: string): string {
+  const stars = "★".repeat(r.rating) + "☆".repeat(5 - r.rating);
+  return [
+    `⭐ <b>Reseña nueva por aprobar</b> · pedido #${esc(r.orderNumber)}`,
+    `${stars} — ${esc(r.authorName)}`,
+    `“${esc(r.body.length > 280 ? `${r.body.slice(0, 280)}…` : r.body)}”`,
+    "",
+    `Publicar u ocultar en el panel: ${esc(adminUrl)}`,
+  ].join("\n");
+}
+
+/** Reporte semanal para el chat del negocio (lunes). */
+export function weeklyReportText(
+  r: {
+    weekStart: string;
+    sales: { count: number; totalCents: number; avgCents: number };
+    previous: { count: number; totalCents: number };
+    top: { name: string; units: number }[];
+    coupons: { code: string; uses: number; discountCents: number }[];
+    customers: { new: number; returning: number };
+    pickupShare: number;
+    reviewsPending: number;
+  },
+  adminUrl: string,
+): string {
+  const diff =
+    r.previous.totalCents > 0
+      ? Math.round(((r.sales.totalCents - r.previous.totalCents) / r.previous.totalCents) * 100)
+      : null;
+  const trend = diff === null ? "" : diff === 0 ? " (igual que la anterior)" : ` (${diff > 0 ? "▲" : "▼"} ${Math.abs(diff)}% vs. la anterior)`;
+  const lines = [
+    `📊 <b>Semana del ${esc(r.weekStart)}</b>`,
+    r.sales.count > 0
+      ? `💰 ${r.sales.count} ${r.sales.count === 1 ? "pedido" : "pedidos"} · ${mxn(r.sales.totalCents)}${trend}`
+      : `💤 Sin ventas esta semana${r.previous.count > 0 ? ` (la anterior: ${mxn(r.previous.totalCents)})` : ""}.`,
+  ];
+  if (r.sales.count > 0) {
+    lines.push(`🧾 Ticket promedio: ${mxn(r.sales.avgCents)}`);
+    lines.push(`👥 Clientes nuevos: ${r.customers.new} · repiten: ${r.customers.returning}`);
+    if (r.pickupShare > 0) lines.push(`🏪 Recogen en la cervecería: ${Math.round(r.pickupShare * 100)}%`);
+  }
+  if (r.top.length > 0) {
+    lines.push("", "🏆 <b>Lo más vendido</b>");
+    r.top.forEach((t, i) => lines.push(`${i + 1}. ${esc(t.name)} — ${t.units}`));
+  }
+  if (r.coupons.length > 0) {
+    lines.push("", "🎟️ <b>Cupones</b>");
+    for (const c of r.coupons) lines.push(`• ${esc(c.code)}: ${c.uses} ${c.uses === 1 ? "uso" : "usos"} · −${mxn(c.discountCents)}`);
+  }
+  if (r.reviewsPending > 0) lines.push("", `⭐ Reseñas por aprobar: <b>${r.reviewsPending}</b>`);
+  lines.push("", `Panel: ${esc(adminUrl)}`);
   return lines.join("\n");
 }

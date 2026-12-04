@@ -309,3 +309,47 @@ test("ajustes: pausa de tienda valida el cuerpo; sumar existencias y aviso por p
     assert.equal(parseItemPatch(bad).ok, false, JSON.stringify(bad));
   }
 });
+
+test("reseña: valida estrellas, texto, nombre autorizado y permiso; sin enlaces", async () => {
+  const { parseReviewInput } = await import("../lib/reviews/validate.ts");
+  const ok = parseReviewInput({ rating: 5, body: "  Sabrosa y bien fría,\n llegó rapidísimo. ", authorName: " Ana  R. ", city: "", consent: true, productId: "mezquite-stout-6" });
+  assert.deepEqual(ok, {
+    ok: true,
+    value: { rating: 5, body: "Sabrosa y bien fría,\n llegó rapidísimo.", authorName: "Ana R.", city: null, productId: "mezquite-stout-6" },
+  });
+  const bad = parseReviewInput({ rating: 6, body: "corta", authorName: "x", consent: false });
+  assert.equal(bad.ok, false);
+  assert.deepEqual(Object.keys(!bad.ok ? bad.errors : {}).sort(), ["authorName", "body", "consent", "rating"]);
+  const spam = parseReviewInput({ rating: 5, body: "Compra seguidores en www.spam.com ya", authorName: "Ana", consent: true });
+  assert.ok(!spam.ok && spam.errors.body);
+  const mail = parseReviewInput({ rating: 5, body: "Muy buena cerveza, repito.", authorName: "ana@x.mx", consent: true });
+  assert.ok(!mail.ok && mail.errors.authorName);
+});
+
+test("CSV: escapa comas y comillas, neutraliza fórmulas, BOM y hora local; medianoche de Juárez", async () => {
+  const { csvCell, ordersCsv, localStamp, startOfDay, shiftDay } = await import("../lib/orders/csv.ts");
+  assert.equal(csvCell('Ana "La Cabra", R.'), '"Ana ""La Cabra"", R."');
+  assert.equal(csvCell("=HYPERLINK(\"x\")"), "\"'=HYPERLINK(\"\"x\"\")\"");
+  assert.equal(csvCell("+52 656"), "'+52 656");
+  assert.equal(csvCell(-5), "-5");
+  assert.equal(csvCell(null), "");
+  const tz = "America/Ciudad_Juarez";
+  assert.equal(localStamp(new Date("2026-12-05T01:30:00Z"), tz), "2026-12-04 18:30");
+  assert.equal(startOfDay("2026-12-04", tz).toISOString(), "2026-12-04T07:00:00.000Z");
+  assert.equal(startOfDay("2026-07-04", tz).toISOString(), "2026-07-04T06:00:00.000Z");
+  assert.equal(shiftDay("2026-12-31", 1), "2027-01-01");
+  const csv = ordersCsv(
+    [
+      {
+        number: "79D70A", createdAt: new Date("2026-12-04T20:00:00Z"), paidAt: null, status: "paid", customerName: "Ana, R.",
+        customerPhone: "526561234567", customerEmail: null, fulfillment: "pickup", zone: "Cervecería", neighborhood: "Centro",
+        paymentProvider: "manual", paymentId: null, couponCode: null, subtotalCents: 70000, discountCents: 0, shippingCents: 0,
+        totalCents: 70000, item: { name: "Six", quantity: 2, unitPriceCents: 35000, listPriceCents: 35000 },
+      },
+    ],
+    tz,
+  );
+  assert.ok(csv.startsWith("﻿Pedido,Creado"));
+  const row = csv.split("\r\n")[1];
+  assert.equal(row, '79D70A,2026-12-04 13:00,,paid,"Ana, R.",526561234567,,Recoge,Cervecería,Centro,manual,,,Six,2,350.00,350.00,700.00,700.00,0.00,0.00,700.00');
+});

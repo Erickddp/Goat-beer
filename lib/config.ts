@@ -61,6 +61,8 @@ export const config = {
 
   /** Umbral general de "quedan pocos" por pieza (cada pieza puede tener el suyo en el panel). */
   lowStockDefault: () => int(process.env.LOW_STOCK_DEFAULT, 12),
+  /** Reseñas publicadas necesarias para quitar las tarjetas "Ejemplo" del home. */
+  reviewsMinToShow: () => int(process.env.REVIEWS_MIN_TO_SHOW, 3),
   /** Zona horaria del negocio, para "ventas de hoy". */
   timeZone: () => process.env.BUSINESS_TIME_ZONE?.trim() || "America/Ciudad_Juarez",
   /** Vercel Blob para fotos del catálogo (Vercel lo pone solo al conectar el store). */

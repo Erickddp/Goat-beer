@@ -55,7 +55,7 @@ before(async () => {
   if (!url) return;
   repo = await import("../lib/orders/repo.ts");
   sql = (await import("../lib/db/index.ts")).db();
-  await sql`truncate order_events, payment_events, order_items, orders, rate_limits cascade`;
+  await sql`truncate reviews, order_events, payment_events, order_items, orders, rate_limits cascade`;
   await sql`delete from product_components where product_id like 't-%'`;
   await sql`delete from product_mix_options where product_id like 't-%' or item_id like 't-%'`;
   await sql`delete from inventory_items where id like 't-%'`;
@@ -665,4 +665,68 @@ test("arma tu six y volumen: aparta por botella elegida, guarda la mezcla, volum
     await admin.updateProduct("t-arma", { mixOptions: [{ itemId: "t-nada", label: "X", beerId: null }] }),
     { ok: false, reason: "unknown_item", itemId: "t-nada" },
   );
+});
+
+test("reseñas: solo pedidos entregados, una por pedido, moderación con bitácora y publicadas sin datos del pedido", { skip }, async () => {
+  const reviews = await import("../lib/reviews/repo.ts");
+  const created = await repo.createOrder(input("review-1", 1, "t-free"), "manual");
+  assert.ok(created.ok);
+  if (!created.ok) return;
+  const { id, public_token: token } = created.order;
+  const body = { rating: 5 as const, body: "Sabrosa, llegó bien fría.", authorName: "Ana R.", city: "Ciudad Juárez", productId: "t-free" };
+
+  assert.deepEqual(await reviews.submitReview(token, body), { ok: false, reason: "not_delivered" });
+  assert.deepEqual(await reviews.submitReview("x".repeat(30), body), { ok: false, reason: "not_found" });
+  for (const to of ["paid", "preparing", "shipped", "delivered"] as const) await repo.transitionOrder(id, to, "admin", null);
+
+  const sent = await reviews.submitReview(token, { ...body, productId: "no-esta-en-el-pedido" });
+  assert.ok(sent.ok);
+  if (!sent.ok) return;
+  assert.equal(sent.orderNumber, id.replace(/-/g, "").slice(0, 6).toUpperCase());
+  assert.deepEqual(await reviews.submitReview(token, body), { ok: false, reason: "already_reviewed" });
+  assert.deepEqual(await reviews.reviewOfOrder(id), { status: "pending", rating: 5 });
+
+  // Por aprobar no se publica; el producto que no venía en el pedido cae al del pedido.
+  assert.equal((await reviews.queryPublishedReviews()).some((r) => r.id === sent.id), false);
+  const pending = await reviews.listReviews("pending");
+  assert.equal(pending.find((r) => r.id === sent.id)?.product_id, "t-free");
+
+  assert.deepEqual(await reviews.moderateReview(sent.id, "published", "se ve bien"), { ok: true, changed: true });
+  assert.deepEqual(await reviews.moderateReview(sent.id, "published", null), { ok: true, changed: false });
+  const pub = (await reviews.queryPublishedReviews()).find((r) => r.id === sent.id);
+  assert.deepEqual(
+    pub && { name: pub.authorName, verified: pub.verifiedPurchase, city: pub.city, keys: Object.keys(pub).sort() },
+    {
+      name: "Ana R.",
+      verified: true,
+      city: "Ciudad Juárez",
+      keys: ["authorName", "body", "city", "createdAt", "id", "productId", "rating", "source", "verifiedPurchase"],
+    },
+  );
+  assert.deepEqual(await reviews.moderateReview("no-es-uuid", "rejected", null), { ok: false, reason: "not_found" });
+  const log = await sql`select note from admin_audit where entity = 'review' and entity_id = ${sent.id}`;
+  assert.equal(log.length, 1);
+  assert.ok((await reviews.reviewCounts()).published >= 1);
+});
+
+test("reporte semanal: semana anterior completa en hora de Juárez, contra la previa, clientes nuevos y que repiten", { skip }, async () => {
+  const { weeklyReport } = await import("../lib/reports/weekly.ts");
+  const mk = async (key: string, phone: string, paidAt: string) => {
+    const r = await repo.createOrder(input(key, 1, "t-free", { phone }), "manual");
+    assert.ok(r.ok);
+    if (!r.ok) return;
+    await sql`update orders set status = 'paid', paid_at = ${paidAt}, inventory_state = 'committed' where id = ${r.order.id}`;
+  };
+  // Semana reportada: lunes 23 a domingo 29 de nov (Juárez). El domingo 29 a las 23:30 local ya es lunes en UTC.
+  await mk("wk-1", "526560000001", "2026-11-18T19:00:00Z"); // semana previa (cliente que luego repite)
+  await mk("wk-2", "526560000001", "2026-11-25T19:00:00Z");
+  await mk("wk-3", "526560000002", "2026-11-30T06:30:00Z"); // domingo 29, 23:30 en Juárez
+  await mk("wk-4", "526560000003", "2026-11-30T08:00:00Z"); // lunes 30 en Juárez: ya es otra semana
+  const r = await weeklyReport(new Date("2026-12-01T18:00:00Z"));
+  assert.equal(r.weekStart, "2026-11-23");
+  assert.equal(r.sales.count, 2);
+  assert.equal(r.previous.count, 1);
+  assert.deepEqual(r.customers, { new: 1, returning: 1 });
+  assert.equal(r.sales.avgCents, Math.round(r.sales.totalCents / 2));
+  assert.ok(r.top.some((t) => t.name === "Sin inventario"));
 });

@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { input, type Api } from "./styles";
+import ReviewsModeration from "./ReviewsModeration";
+import ExportOrders from "./ExportOrders";
 
 /**
  * Resumen del dueño (GET /api/admin/overview): ventas, lo que hay que atender, inventario con alertas
@@ -42,7 +44,13 @@ const LEVEL: Record<Level, { label: string; cls: string }> = {
   ok: { label: "Bien", cls: "text-foam-muted border-foam/15" },
 };
 
-export default function OverviewPanel({ api, reloadKey, onGo }: { api: Api; reloadKey: number; onGo: (s: "pedidos" | "tienda") => void }) {
+export default function OverviewPanel({
+  api,
+  token,
+  reloadKey,
+  onGo,
+}: {
+  token: string; api: Api; reloadKey: number; onGo: (s: "pedidos" | "tienda") => void }) {
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -119,6 +127,10 @@ export default function OverviewPanel({ api, reloadKey, onGo }: { api: Api; relo
           Editar piezas, recetas y precios en Tienda →
         </button>
       </section>
+
+      <ReviewsModeration api={api} reloadKey={reloadKey} />
+
+      <ExportOrders token={token} />
 
       {data.top.length > 0 && (
         <section aria-labelledby="ov-top">
