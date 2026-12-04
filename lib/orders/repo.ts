@@ -34,6 +34,7 @@ import {
 } from "./status.ts";
 import type { MpPayment } from "../payments/mercadopago.ts";
 import { EFFECTIVE_STATUS } from "../catalog/sql.ts";
+import { readStoreStatus } from "../settings.ts";
 
 type Tx = postgres.TransactionSql;
 type Source = "checkout" | "webhook" | "admin" | "cron" | "return";
@@ -267,6 +268,8 @@ async function loadForQuote(tx: Tx, lines: readonly CartLine[], zoneId: string, 
 /** Cotiza sin apartar nada (para mostrar el total antes de pagar). El cupón se revisa sin teléfono. */
 export async function quote(lines: readonly CartLine[], zoneId: string, couponCode: string | null = null): Promise<Quote> {
   return db().begin(async (tx) => {
+    const store = await readStoreStatus(tx);
+    if (store.paused) return { ok: false as const, errors: [{ code: "store_paused" as const, message: store.message }] };
     const { catalog, zone, stock } = await loadForQuote(tx, lines, zoneId, false);
     const coupon = couponCode ? await loadCoupon(tx, couponCode, null, false) : null;
     return quoteOrder(lines, catalog, zone, coupon, stock);
@@ -297,6 +300,9 @@ export async function createOrder(input: ValidOrderInput, provider: PaymentProvi
 
   try {
     return await sql.begin(async (tx) => {
+      // Tienda en pausa desde el panel: no se aparta ni se cobra nada.
+      const store = await readStoreStatus(tx);
+      if (store.paused) return { ok: false as const, errors: [{ code: "store_paused" as const, message: store.message }] };
       // Pedidos de mentira que apartan inventario: máximo OPEN_ORDERS_PER_CLIENT (3) esperando pago por cliente (IP) y por teléfono.
       const [open] = await tx<{ by_client: number; by_phone: number }[]>`
         select
@@ -629,6 +635,8 @@ export interface OpsDigest {
   /** Pagados hace más de `stuckHours` y todavía sin avanzar a "en camino". */
   stuck: { id: string; customer_name: string; paid_at: Date }[];
   needsReview: number;
+  /** Piezas agotadas o bajo su aviso (según la última revisión de inventario). */
+  lowStock: { name: string; unit: string; free: number; level: "low" | "out" }[];
 }
 
 export async function opsDigest(stuckHours = 12): Promise<OpsDigest> {
@@ -642,5 +650,9 @@ export async function opsDigest(stuckHours = 12): Promise<OpsDigest> {
     where status in ('paid', 'preparing') and paid_at < now() - make_interval(hours => ${stuckHours})
     order by paid_at limit 10`;
   const [r] = await sql<{ n: number }[]>`select count(*)::int as n from orders where needs_review`;
-  return { paid24h: { count: p.count, totalCents: p.total }, toFulfill: f.n, stuck, needsReview: r.n };
+  const lowStock = await sql<{ name: string; unit: string; free: number; level: "low" | "out" }[]>`
+    select name, unit, greatest(stock - reserved, 0)::int as free, alert_level as level
+    from inventory_items where alert_level is not null and stock is not null
+    order by alert_level = 'out' desc, stock - reserved, name`;
+  return { paid24h: { count: p.count, totalCents: p.total }, toFulfill: f.n, stuck, needsReview: r.n, lowStock };
 }

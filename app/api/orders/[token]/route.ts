@@ -1,4 +1,5 @@
 import { NextResponse, after } from "next/server";
+import { checkStockAlerts } from "@/lib/inventory/check";
 import { hasDatabase } from "@/lib/db";
 import { config } from "@/lib/config";
 import { applyMercadoPagoPayment, getOrderByToken } from "@/lib/orders/repo";
@@ -42,6 +43,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/orders/[tok
         if (result.becamePaid) {
           const id = order.id;
           after(() => notifyOrder(id, "order.paid"));
+          after(() => checkStockAlerts());
         }
         order = (await getOrderByToken(token)) ?? order;
       }

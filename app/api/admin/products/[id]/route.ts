@@ -1,5 +1,6 @@
 import { jsonOrNull } from "@/lib/security";
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+import { checkStockAlerts } from "@/lib/inventory/check";
 import { revalidateTag } from "next/cache";
 import { adminGuard } from "@/lib/admin";
 import { updateProduct } from "@/lib/catalog/admin";
@@ -29,6 +30,9 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/admin/prod
     const msg = result.reason === "unknown_beer" ? "No existe esa cerveza." : `No existe la pieza de inventario "${result.itemId}".`;
     return NextResponse.json({ error: msg }, { status: 409 });
   }
-  if (result.changed) revalidateTag(CATALOG_TAG, { expire: 0 });
+  if (result.changed) {
+    revalidateTag(CATALOG_TAG, { expire: 0 });
+    after(() => checkStockAlerts());
+  }
   return NextResponse.json(result);
 }

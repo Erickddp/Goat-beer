@@ -4,6 +4,7 @@ import { products as contentProducts, type Product, type ProductStatus } from "@
 import { beers as contentBeers, type Beer, type BeerNote } from "@/content/beers";
 import { db, hasDatabase } from "@/lib/db";
 import { AVAILABLE_UNITS, EFFECTIVE_STATUS } from "./sql";
+import { readStoreStatus, STORE_OPEN, type StoreStatus } from "@/lib/settings";
 
 /**
  * Catálogo del lado del servidor.
@@ -157,8 +158,22 @@ export async function getBeerBySlug(slug: string): Promise<Beer | undefined> {
   return (await getBeers()).find((b) => b.slug === slug);
 }
 
-/** Cervezas + presentaciones, lo que necesita cualquier vitrina (agrupar con `buildListing`). */
-export async function getStorefront(): Promise<{ beers: Beer[]; products: Product[] }> {
-  const [beers, products] = await Promise.all([getBeers(), getCatalog()]);
-  return { beers, products };
+/** Tienda abierta o en pausa (lo decide el dueño en el panel). Mismo caché y etiqueta que el catálogo. */
+export async function getStoreStatus(): Promise<StoreStatus> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(CATALOG_TAG);
+  if (!hasDatabase()) return STORE_OPEN;
+  try {
+    return await readStoreStatus();
+  } catch (err) {
+    console.error("[catalog] No se pudo leer el estado de la tienda:", err);
+    return STORE_OPEN;
+  }
+}
+
+/** Cervezas + presentaciones + estado de la tienda, lo que necesita cualquier vitrina (agrupar con `buildListing`). */
+export async function getStorefront(): Promise<{ beers: Beer[]; products: Product[]; store: StoreStatus }> {
+  const [beers, products, store] = await Promise.all([getBeers(), getCatalog(), getStoreStatus()]);
+  return { beers, products, store };
 }

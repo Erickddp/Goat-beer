@@ -274,3 +274,38 @@ test("pedido en línea con demasiadas piezas se manda a mayoreo; cupón sin pist
   );
   assert.equal(new Set(msgs).size, 1);
 });
+
+test("niveles de inventario: bajo, agotado, sin control; solo se avisa si empeora; días que alcanza", async () => {
+  const { stockLevel, isWorse, daysLeft } = await import("../lib/inventory/levels.ts");
+  assert.equal(stockLevel(null, 12), null);
+  assert.equal(stockLevel(0, 12), "out");
+  assert.equal(stockLevel(-2, 12), "out");
+  assert.equal(stockLevel(12, 12), "low");
+  assert.equal(stockLevel(13, 12), "ok");
+  assert.equal(stockLevel(1, 0), "ok");
+  assert.equal(isWorse(null, "low"), true);
+  assert.equal(isWorse("low", "out"), true);
+  assert.equal(isWorse("out", "low"), false);
+  assert.equal(isWorse("low", null), false);
+  assert.equal(isWorse("low", "low"), false);
+  assert.equal(daysLeft(30, 0), null);
+  assert.equal(daysLeft(30, 30), 30);
+  assert.equal(daysLeft(10, 60), 5);
+  assert.equal(daysLeft(0, 60), 0);
+});
+
+test("ajustes: pausa de tienda valida el cuerpo; sumar existencias y aviso por pieza", async () => {
+  const { parseStorePatch, parseItemPatch } = await import("../lib/catalog/admin-validate.ts");
+  assert.deepEqual(parseStorePatch({ paused: true, message: "  Volvemos el lunes " }), {
+    ok: true,
+    value: { paused: true, message: "Volvemos el lunes", note: null },
+  });
+  assert.deepEqual(parseStorePatch({ paused: false, message: "" }), { ok: true, value: { paused: false, message: null, note: null } });
+  for (const bad of [{}, { paused: "sí" }, null]) assert.equal(parseStorePatch(bad).ok, false);
+  assert.deepEqual(parseItemPatch({ addStock: 48 }), { ok: true, value: { addStock: 48 } });
+  assert.deepEqual(parseItemPatch({ lowStockAt: null }), { ok: true, value: { lowStockAt: null } });
+  assert.deepEqual(parseItemPatch({ lowStockAt: 24 }), { ok: true, value: { lowStockAt: 24 } });
+  for (const bad of [{ addStock: 0 }, { addStock: 1.5 }, { addStock: 5, stock: 10 }, { lowStockAt: -1 }]) {
+    assert.equal(parseItemPatch(bad).ok, false, JSON.stringify(bad));
+  }
+});

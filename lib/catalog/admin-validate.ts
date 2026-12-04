@@ -33,6 +33,10 @@ export interface ItemPatch {
   unit?: string;
   /** Existencias físicas sin vender. `null` = quitar el control de stock (se vende sin límite). */
   stock?: number | null;
+  /** Sumar a las existencias actuales (llegó lote). Se suma dentro de la transacción: no pisa ventas en curso. */
+  addStock?: number;
+  /** Avisar cuando queden esta cantidad o menos. `null` = usar el general (LOW_STOCK_DEFAULT). */
+  lowStockAt?: number | null;
   note?: string | null;
 }
 
@@ -166,8 +170,22 @@ export function parseItemPatch(body: unknown): Parsed<ItemPatch> {
     if (!u) return { ok: false, error: "Unidad inválida." };
     out.unit = u;
   }
+  if (has(b, "addStock")) {
+    if (!Number.isInteger(b.addStock) || (b.addStock as number) < 1 || (b.addStock as number) > 100_000) {
+      return { ok: false, error: "Cantidad a sumar inválida (1 a 100 000)." };
+    }
+    if (out.stock !== undefined) return { ok: false, error: "Usa existencias o sumar, no los dos." };
+    out.addStock = b.addStock as number;
+  }
+  if (has(b, "lowStockAt")) {
+    if (b.lowStockAt === null || b.lowStockAt === "") out.lowStockAt = null;
+    else if (Number.isInteger(b.lowStockAt) && (b.lowStockAt as number) >= 0 && (b.lowStockAt as number) <= 100_000) out.lowStockAt = b.lowStockAt as number;
+    else return { ok: false, error: "Aviso de pocas existencias inválido." };
+  }
   if (typeof b.note === "string" && b.note.trim()) out.note = b.note.trim().slice(0, 300);
-  if (out.stock === undefined && out.name === undefined && out.unit === undefined) return { ok: false, error: "Nada que cambiar." };
+  if (out.stock === undefined && out.name === undefined && out.unit === undefined && out.addStock === undefined && out.lowStockAt === undefined) {
+    return { ok: false, error: "Nada que cambiar." };
+  }
   return { ok: true, value: out };
 }
 
@@ -536,4 +554,20 @@ export function parseProductInput(body: unknown): Parsed<ProductInput> {
   if (extra) return { ok: false, error: extra };
   if (!out.beerId && !out.name) return { ok: false, error: "Un producto sin cerveza necesita nombre." };
   return { ok: true, value: { status: "hidden", priceCents: null, ...out, id: b.id, unitsPerPack: b.unitsPerPack as number } };
+}
+
+export interface StorePatch {
+  paused: boolean;
+  message: string | null;
+  note?: string | null;
+}
+
+/** PATCH /api/admin/settings: { paused, message? }. */
+export function parseStorePatch(body: unknown): Parsed<StorePatch> {
+  if (typeof body !== "object" || body === null) return { ok: false, error: "JSON inválido." };
+  const b = body as Record<string, unknown>;
+  if (typeof b.paused !== "boolean") return { ok: false, error: "Indica si la tienda queda en pausa." };
+  const message = has(b, "message") && b.message !== null ? cleanText(b.message, 280) : "";
+  const note = typeof b.note === "string" && b.note.trim() ? b.note.trim().slice(0, 300) : null;
+  return { ok: true, value: { paused: b.paused, message: message || null, note } };
 }

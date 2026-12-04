@@ -527,3 +527,84 @@ test("cervezas: alta, presentación heredada, ocultar o próximamente bloquea la
   assert.ok(log.some((l) => l.entity === "beer" && l.entity_id === "t-beer"));
   assert.ok(log.some((l) => l.entity === "product" && l.entity_id === "t-beer-4"));
 });
+
+test("alertas de inventario: avisa una vez al bajar y al agotarse, se reinicia al reponer; umbral propio", { skip }, async () => {
+  const alerts = await import("../lib/inventory/alerts.ts");
+  const admin = await import("../lib/catalog/admin.ts");
+  const mine = async () => (await alerts.syncStockAlerts()).filter((a) => a.id === "t-alert");
+  await sql`insert into inventory_items (id, name, unit, stock, low_stock_at) values ('t-alert', 'Botella alerta', 'botella', 20, 5)`;
+  await sql`insert into products (id, slug, name, style, short_description, price_cents, status)
+            values ('t-alert-1', 't-alert-1', 'Botella alerta', 'Stout', '', 6500, 'available')`;
+  await sql`insert into product_components (product_id, item_id, quantity) values ('t-alert-1', 't-alert', 1)`;
+
+  assert.deepEqual(await mine(), []);
+  await sql`update inventory_items set stock = 5 where id = 't-alert'`;
+  const low = await mine();
+  assert.equal(low.length, 1);
+  assert.equal(low[0].level, "low");
+  assert.equal(low[0].free, 5);
+  assert.deepEqual(low[0].products, ["Botella alerta"]);
+  // Simultáneas: el mismo cambio se reporta una sola vez.
+  const [a, b] = await Promise.all([mine(), mine()]);
+  assert.equal(a.length + b.length, 0);
+
+  // Lo apartado cuenta: con todo apartado ya está agotado.
+  await sql`update inventory_items set reserved = 5 where id = 't-alert'`;
+  const out = await mine();
+  assert.equal(out[0]?.level, "out");
+  assert.equal(out[0]?.previous, "low");
+  await sql`update inventory_items set reserved = 0 where id = 't-alert'`;
+  assert.deepEqual(await mine(), [], "mejorar de agotado a bajo no avisa");
+
+  // Reponer (sumando) lo deja bien; volver a bajar avisa de nuevo.
+  const added = await admin.updateItem("t-alert", { addStock: 30, note: "lote" });
+  assert.ok(added.ok && added.changed);
+  assert.equal(added.ok && added.item.stock, 35);
+  assert.deepEqual(await mine(), []);
+  assert.equal((await sql`select alert_level from inventory_items where id = 't-alert'`)[0].alert_level, null);
+  const raised = await admin.updateItem("t-alert", { lowStockAt: 40 });
+  assert.ok(raised.ok && raised.changed && raised.item.low_stock_at === 40);
+  assert.equal((await mine())[0]?.level, "low");
+
+  // Sumar sobre una pieza sin control la empieza a controlar; pasar el apartado se rechaza.
+  await sql`update inventory_items set stock = null, alert_level = null where id = 't-alert'`;
+  const fresh = await admin.updateItem("t-alert", { addStock: 12 });
+  assert.equal(fresh.ok && fresh.item.stock, 12);
+
+  const log = await sql<{ changes: Record<string, unknown> }[]>`select changes from admin_audit where entity = 'inventory' and entity_id = 't-alert'`;
+  assert.ok(log.some((l) => "low_stock_at" in l.changes));
+});
+
+test("pausa de tienda: bloquea cotizar y crear pedidos, queda en bitácora y se reabre", { skip }, async () => {
+  const settings = await import("../lib/settings.ts");
+  await sql`delete from settings where key = 'store'`;
+  assert.deepEqual(await settings.readStoreStatus(), { paused: false, message: null });
+
+  const paused = await settings.setStoreStatus({ paused: true, message: "Volvemos el lunes" }, "vacaciones");
+  assert.equal(paused.changed, true);
+  assert.equal((await settings.setStoreStatus({ paused: true, message: "Volvemos el lunes" })).changed, false);
+
+  const q = await repo.quote([{ productId: "t-free", quantity: 1 }], "t-zone");
+  assert.equal(q.ok, false);
+  assert.deepEqual(!q.ok && q.errors[0], { code: "store_paused", message: "Volvemos el lunes" });
+  const c = await repo.createOrder(input("pause-1", 1, "t-free"), "manual");
+  assert.equal(!c.ok && c.errors[0].code, "store_paused");
+
+  await settings.setStoreStatus({ paused: false, message: null });
+  assert.equal((await repo.createOrder(input("pause-2", 1, "t-free"), "manual")).ok, true);
+  const log = await sql`select note from admin_audit where entity = 'settings' and entity_id = 'store' order by id`;
+  assert.ok(log.length >= 2 && log.some((l) => l.note === "vacaciones"));
+});
+
+test("resumen del dueño: ventas, pendientes e inventario ordenado por urgencia", { skip }, async () => {
+  const { ownerOverview } = await import("../lib/inventory/overview.ts");
+  const o = await ownerOverview();
+  assert.equal(typeof o.sales.today.totalCents, "number");
+  assert.ok(o.sales.month.count >= o.sales.week.count && o.sales.week.count >= o.sales.today.count);
+  assert.equal(o.store.paused, false);
+  const levels = o.stock.map((s) => s.level);
+  const rank = (l: string | null) => ({ out: 0, low: 1, ok: 2 })[l as "ok"] ?? 3;
+  assert.deepEqual(levels, [...levels].sort((a, b) => rank(a) - rank(b)));
+  const row = o.stock.find((s) => s.id === "t-alert");
+  assert.ok(row && row.products.some((p) => p.id === "t-alert-1"));
+});

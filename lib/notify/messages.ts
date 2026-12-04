@@ -156,15 +156,19 @@ export function customerText(o: MessageOrder, event: "order.created" | "order.pa
   return `${o.firstName}, tu pedido #${o.number}: ${STATUS_EMOJI[o.status]} ${customerStatusText(o.status, o.fulfillment)} ${o.trackingUrl}`;
 }
 
+const plural = (n: number, unit: string) => `${n} ${n === 1 ? unit : unit.endsWith("a") || unit.endsWith("o") ? `${unit}s` : `${unit}es`}`;
+
 /** Resumen diario para el chat del negocio. `null` si no hay nada que contar (no se manda nada). */
 export function dailyDigestText(d: {
   paid24h: { count: number; totalCents: number };
   toFulfill: number;
   stuck: { number: string; name: string; hours: number }[];
   needsReview: number;
+  lowStock?: { name: string; unit: string; free: number; level: "low" | "out" }[];
   adminUrl: string;
 }): string | null {
-  if (d.paid24h.count === 0 && d.toFulfill === 0 && d.needsReview === 0) return null;
+  const low = d.lowStock ?? [];
+  if (d.paid24h.count === 0 && d.toFulfill === 0 && d.needsReview === 0 && low.length === 0) return null;
   const lines = [
     "🐐 <b>Resumen del día</b>",
     d.paid24h.count > 0
@@ -177,6 +181,34 @@ export function dailyDigestText(d: {
     for (const s of d.stuck) lines.push(`• #${s.number} · ${esc(s.name)} · hace ${s.hours} h`);
   }
   if (d.needsReview > 0) lines.push("", `🔎 Por revisar: <b>${d.needsReview}</b> (monto distinto, pago tardío o contracargo)`);
+  if (low.length > 0) {
+    lines.push("", "📦 <b>Inventario por reponer:</b>");
+    for (const a of low) lines.push(a.level === "out" ? `🔴 ${esc(a.name)}: agotado` : `🟠 ${esc(a.name)}: quedan ${plural(a.free, a.unit)}`);
+  }
   lines.push("", `Panel: ${esc(d.adminUrl)}`);
+  return lines.join("\n");
+}
+
+export interface StockAlertLine {
+  name: string;
+  unit: string;
+  free: number;
+  level: "low" | "out";
+  products: string[];
+}
+
+/** Aviso al negocio cuando una pieza baja de su umbral o se agota. Agotado primero. */
+export function stockAlertText(alerts: StockAlertLine[], adminUrl: string): string {
+  const sorted = [...alerts].sort((a, b) => (a.level === b.level ? a.free - b.free : a.level === "out" ? -1 : 1));
+  const lines = ["📦 <b>Inventario</b>"];
+  for (const a of sorted) {
+    if (a.level === "out") {
+      lines.push(`🔴 <b>Agotado: ${esc(a.name)}</b>`);
+      if (a.products.length) lines.push(`   Ya no se puede comprar: ${a.products.map(esc).join(", ")}`);
+    } else {
+      lines.push(`🟠 Quedan ${plural(a.free, a.unit)} de <b>${esc(a.name)}</b>`);
+    }
+  }
+  lines.push("", `Reponer en el panel: ${esc(adminUrl)}`);
   return lines.join("\n");
 }

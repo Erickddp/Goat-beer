@@ -63,6 +63,10 @@ export interface AdminItem {
   sold_30d: number;
   /** Productos que la usan. */
   used_by: string[];
+  /** Umbral propio de aviso (null = el general). */
+  low_stock_at: number | null;
+  /** Último aviso enviado: 'low' | 'out' | null. */
+  alert_level: "low" | "out" | null;
 }
 
 export interface AdminZone {
@@ -98,7 +102,7 @@ async function listProducts(sql: postgres.Sql | Tx): Promise<AdminProduct[]> {
 
 async function listItems(sql: postgres.Sql | Tx): Promise<AdminItem[]> {
   return sql<AdminItem[]>`
-    select i.id, i.name, i.unit, i.stock, i.reserved,
+    select i.id, i.name, i.unit, i.stock, i.reserved, i.low_stock_at, i.alert_level,
       coalesce((
         select sum(s.quantity) from order_stock s join orders o on o.id = s.order_id
         where s.item_id = i.id and o.paid_at > now() - interval '30 days' and o.status in ${sql.unsafe(PAID)}
@@ -227,19 +231,22 @@ export type UpdateItemResult =
 export async function updateItem(id: string, patch: ItemPatch): Promise<UpdateItemResult> {
   type TxResult = Exclude<UpdateItemResult, { ok: true }> | { ok: true; changed: boolean };
   const result = await db().begin(async (tx): Promise<TxResult> => {
-    const [it] = await tx<{ name: string; unit: string; stock: number | null; reserved: number }[]>`
-      select name, unit, stock, reserved from inventory_items where id = ${id} for update`;
+    const [it] = await tx<{ name: string; unit: string; stock: number | null; reserved: number; low_stock_at: number | null }[]>`
+      select name, unit, stock, reserved, low_stock_at from inventory_items where id = ${id} for update`;
     if (!it) return { ok: false, reason: "not_found" };
     const next = {
       name: patch.name ?? it.name,
       unit: patch.unit ?? it.unit,
-      stock: patch.stock !== undefined ? patch.stock : it.stock,
+      // Sumar sobre una pieza sin control la deja con control a partir de esa cantidad.
+      stock: patch.addStock !== undefined ? (it.stock ?? 0) + patch.addStock : patch.stock !== undefined ? patch.stock : it.stock,
+      low_stock_at: patch.lowStockAt !== undefined ? patch.lowStockAt : it.low_stock_at,
     };
     if (next.stock !== null && next.stock < it.reserved) return { ok: false, reason: "below_reserved", reserved: it.reserved };
     const changes: Record<string, { from: unknown; to: unknown }> = {};
-    for (const k of ["name", "unit", "stock"] as const) if (next[k] !== it[k]) changes[k] = { from: it[k], to: next[k] };
+    for (const k of ["name", "unit", "stock", "low_stock_at"] as const) if (next[k] !== it[k]) changes[k] = { from: it[k], to: next[k] };
     if (Object.keys(changes).length > 0) {
-      await tx`update inventory_items set name = ${next.name}, unit = ${next.unit}, stock = ${next.stock}, updated_at = now()
+      await tx`update inventory_items set name = ${next.name}, unit = ${next.unit}, stock = ${next.stock},
+               low_stock_at = ${next.low_stock_at}, updated_at = now()
                where id = ${id}`;
       await audit(tx, "inventory", id, changes, patch.note ?? null);
     }

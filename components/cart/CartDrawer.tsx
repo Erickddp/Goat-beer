@@ -10,10 +10,12 @@ import { formatPrice } from "@/content/products";
 import Dialog from "@/components/ui/Dialog";
 import { CloseIcon, MinusIcon, PlusIcon, TrashIcon, ArrowIcon } from "@/components/ui/Icons";
 import t from "@/content/i18n/es";
+import StorePausedNotice from "@/components/shop/StorePausedNotice";
 
 export default function CartDrawer() {
   const { lines, isOpen, close, setQuantity, remove, startCheckout, notice, dismissNotice, checkoutError } = useCart();
   const products = useCatalog((s) => s.products);
+  const paused = useCatalog((s) => s.store.paused);
   const [pending, setPending] = useState(false);
   const totals = useCartTotals();
   const subtotal = formatPrice(totals.subtotalCents);
@@ -160,6 +162,7 @@ export default function CartDrawer() {
                 </span>
               </div>
               <p className="mt-2 text-sm text-foam-faint">{t.cart.taxesNote}</p>
+              <StorePausedNotice className="mt-3" />
               {checkoutError && (
                 <p role="alert" className="mt-3 rounded-md bg-ruby/25 px-4 py-3 text-sm text-foam">
                   {checkoutError}
@@ -169,8 +172,8 @@ export default function CartDrawer() {
                 data-magnetic
                 type="button"
                 onClick={onCheckout}
-                disabled={pending}
-                className="mt-5 flex min-h-13 w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-gold px-6 font-semibold text-ink transition-[background-color,box-shadow] duration-200 hover:bg-gold-soft hover:shadow-gold-glow disabled:cursor-wait disabled:opacity-70"
+                disabled={pending || paused}
+                className="mt-5 flex min-h-13 w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-gold px-6 font-semibold text-ink transition-[background-color,box-shadow] duration-200 hover:bg-gold-soft hover:shadow-gold-glow disabled:cursor-not-allowed disabled:opacity-70"
               >
                 {pending ? t.cart.checkingOut : t.cart.checkout}
               </button>

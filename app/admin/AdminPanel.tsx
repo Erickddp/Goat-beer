@@ -2,6 +2,10 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import CatalogPanel from "./CatalogPanel";
+import OverviewPanel from "./OverviewPanel";
+
+type Section = "resumen" | "pedidos" | "tienda";
+const SECTION_LABEL: Record<Section, string> = { resumen: "Resumen", pedidos: "Pedidos", tienda: "Tienda" };
 
 /**
  * Panel del negocio sobre /api/admin/orders. El token se guarda solo en esta pestaña (sessionStorage).
@@ -227,7 +231,7 @@ function Orders({ token, onLogout }: { token: string; onLogout: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [section, setSection] = useState<"pedidos" | "tienda">("pedidos");
+  const [section, setSection] = useState<Section>("resumen");
 
   const api = useCallback(
     async <T,>(path: string, init?: RequestInit): Promise<T> => {
@@ -306,12 +310,12 @@ function Orders({ token, onLogout }: { token: string; onLogout: () => void }) {
         <div>
           <p className="text-eyebrow uppercase text-gold">Negocio</p>
           <h1 className="mt-2 font-display text-display-md font-light">
-            {section === "pedidos" ? "Pedidos" : "Tienda"}
+            {SECTION_LABEL[section]}
           </h1>
         </div>
         <div className="flex flex-wrap gap-2">
           <div role="group" aria-label="Sección" className="flex rounded-md border border-gold/30 p-1">
-            {(["pedidos", "tienda"] as const).map((s) => (
+            {(["resumen", "pedidos", "tienda"] as const).map((s) => (
               <button
                 key={s}
                 type="button"
@@ -321,7 +325,7 @@ function Orders({ token, onLogout }: { token: string; onLogout: () => void }) {
                   section === s ? "bg-gold text-ink" : "text-foam-muted hover:text-foam"
                 }`}
               >
-                {s === "pedidos" ? "Pedidos" : "Tienda"}
+                {SECTION_LABEL[s]}
               </button>
             ))}
           </div>
@@ -342,7 +346,9 @@ function Orders({ token, onLogout }: { token: string; onLogout: () => void }) {
         </div>
       </div>
 
-      {section === "tienda" ? (
+      {section === "resumen" ? (
+        <OverviewPanel api={api} reloadKey={reloadKey} onGo={setSection} />
+      ) : section === "tienda" ? (
         <CatalogPanel api={api} />
       ) : (
         <>

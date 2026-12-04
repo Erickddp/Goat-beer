@@ -8,9 +8,9 @@ import { buildListing } from "@/lib/catalog/listing";
  * Misma caché que la tienda (se renueva al editar en el panel). Para cobrar manda el servidor, no esto.
  */
 export async function GET() {
-  const { beers, products } = await getStorefront();
+  const { beers, products, store } = await getStorefront();
   return NextResponse.json(
-    { beers, products, listing: buildListing(beers, products) },
+    { store, beers, products, listing: buildListing(beers, products) },
     { headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=300" } },
   );
 }

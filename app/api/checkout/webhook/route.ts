@@ -1,5 +1,6 @@
 import { readJson } from "@/lib/security";
 import { NextResponse, after } from "next/server";
+import { checkStockAlerts } from "@/lib/inventory/check";
 import { hasDatabase } from "@/lib/db";
 import { config } from "@/lib/config";
 import { verifyMpSignature } from "@/lib/payments/mp-signature";
@@ -60,6 +61,7 @@ export async function POST(request: Request) {
       const id = result.orderId;
       after(() => notifyOrder(id, "order.paid"));
     }
+    if (result.orderId) after(() => checkStockAlerts());
     return NextResponse.json({ ok: true, order: result.orderId, status: result.status, note: result.note });
   } catch (err) {
     // Pago que no existe para estas credenciales (p. ej. notificación de prueba del panel): no reintentar.

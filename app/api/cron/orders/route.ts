@@ -4,6 +4,7 @@ import { config, siteUrl } from "@/lib/config";
 import { hasBearer, purgeRateLimits } from "@/lib/security";
 import { expireStaleOrders, getOrderById, opsDigest, ordersPendingNotification } from "@/lib/orders/repo";
 import { notifyOrder } from "@/lib/notify";
+import { checkStockAlerts } from "@/lib/inventory/check";
 import { sendBusinessText } from "@/lib/notify/telegram";
 import { dailyDigestText } from "@/lib/notify/messages";
 
@@ -31,6 +32,8 @@ export async function GET(request: Request) {
     if (await notifyOrder(id, o.status === "pending" ? "order.created" : "order.paid")) notified++;
   }
   const purged = await purgeRateLimits();
+  // Vencer pedidos suelta inventario; y si algo se movió fuera de las rutas, aquí se alcanza.
+  const stockAlerts = await checkStockAlerts();
 
   let digest: "sent" | "empty" | "no-channel" | "error" | undefined;
   if (new URL(request.url).searchParams.get("digest") === "1") {
@@ -52,5 +55,5 @@ export async function GET(request: Request) {
       digest = "error";
     }
   }
-  return NextResponse.json({ ok: true, expired, notified, purged, digest });
+  return NextResponse.json({ ok: true, expired, notified, purged, stockAlerts, digest });
 }

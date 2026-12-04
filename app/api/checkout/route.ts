@@ -1,4 +1,5 @@
 import { NextResponse, after } from "next/server";
+import { checkStockAlerts } from "@/lib/inventory/check";
 import { getCatalogFresh } from "@/lib/catalog/server";
 import { reconcileLines } from "@/lib/cart/logic";
 import type { CartLine, CheckoutResult } from "@/lib/cart/types";
@@ -6,6 +7,7 @@ import { hasDatabase } from "@/lib/db";
 import { checkoutMode, config, siteUrl } from "@/lib/config";
 import { parseCheckoutBody } from "@/lib/orders/validate";
 import { quoteErrorMessage } from "@/lib/orders/pricing";
+import { readStoreStatus } from "@/lib/settings";
 import { createOrder, expireStaleOrders, getOrderById, setPaymentUrl, transitionOrder } from "@/lib/orders/repo";
 import { isPaidLike } from "@/lib/orders/status";
 import { createPreference } from "@/lib/payments/mercadopago";
@@ -86,6 +88,9 @@ export async function POST(request: Request) {
     return error("Ese intento de compra ya venció. Vuelve a intentarlo.", 409);
   }
 
+  // El pedido nuevo apartó inventario: puede haber dejado una pieza baja o agotada.
+  if (!reused) after(() => checkStockAlerts());
+
   if (mode === "manual") {
     if (!reused) after(() => notifyOrder(order.id, "order.created"));
     return redirect(orderUrl, order.public_token);
@@ -123,6 +128,11 @@ export async function POST(request: Request) {
 async function validateCartOnly(lines: CartLine[]) {
   let catalog;
   try {
+    // La pausa también aplica en la demo: el carrito no avanza aunque los pagos aún no estén conectados.
+    if (hasDatabase()) {
+      const store = await readStoreStatus();
+      if (store.paused) return error(quoteErrorMessage([{ code: "store_paused", message: store.message }]), 409);
+    }
     catalog = await getCatalogFresh();
   } catch (err) {
     console.error("[checkout] catálogo no disponible:", err);

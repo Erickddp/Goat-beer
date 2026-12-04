@@ -90,7 +90,8 @@ export type QuoteError =
   | { code: "shipping_pending"; zone: string }
   | { code: "below_minimum"; minOrderCents: number; subtotalCents: number }
   | { code: "coupon_invalid"; reason: CouponRejection; minSubtotalCents?: number }
-  | { code: "too_many_open" };
+  | { code: "too_many_open" }
+  | { code: "store_paused"; message: string | null };
 
 export type CouponRejection = "not_found" | "inactive" | "not_started" | "expired" | "exhausted" | "already_used" | "min_subtotal";
 
@@ -237,6 +238,8 @@ export function quoteErrorMessage(errors: readonly QuoteError[]): string {
       return couponErrorMessage(e.reason, e.minSubtotalCents);
     case "too_many_open":
       return "Ya tienes pedidos esperando pago. Termina de pagarlos o espera a que venzan para hacer otro.";
+    case "store_paused":
+      return e.message || "La tienda está en pausa por hoy. Escríbenos por WhatsApp y te avisamos cuando volvamos.";
   }
 }
 

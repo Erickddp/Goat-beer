@@ -1,5 +1,6 @@
 import { readJson } from "@/lib/security";
 import { NextResponse, after } from "next/server";
+import { checkStockAlerts } from "@/lib/inventory/check";
 import { getOrderById, getOrderEvents, setNeedsReview, transitionOrder } from "@/lib/orders/repo";
 import { adminGuard } from "@/lib/admin";
 import { allowedNext, isOrderStatus } from "@/lib/orders/status";
@@ -59,5 +60,6 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/admin/orde
     const event = result.order.status === "paid" ? "order.paid" : "order.status_changed";
     if (event === "order.paid" || body.notifyCustomer !== false) after(() => notifyOrder(id, event));
   }
+  if (result.changed) after(() => checkStockAlerts());
   return NextResponse.json({ order: result.order, changed: result.changed });
 }

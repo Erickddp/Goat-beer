@@ -1,5 +1,6 @@
 import { jsonOrNull } from "@/lib/security";
 import { NextResponse, after } from "next/server";
+import { checkStockAlerts } from "@/lib/inventory/check";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { hasDatabase } from "@/lib/db";
 import { config } from "@/lib/config";
@@ -67,6 +68,7 @@ export async function POST(request: Request) {
   if (result.ok && result.changed) {
     const event = result.order.status === "paid" ? "order.paid" : "order.status_changed";
     after(() => notifyOrder(action.orderId, event, { skip: ["telegram"] }));
+    after(() => checkStockAlerts());
   }
   return NextResponse.json({ ok: true });
 }

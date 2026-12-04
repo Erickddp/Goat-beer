@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { businessActions, businessTelegramText, customerText, dailyDigestText, type MessageOrder } from "../lib/notify/messages.ts";
+import { businessActions, businessTelegramText, customerText, dailyDigestText, stockAlertText, type MessageOrder } from "../lib/notify/messages.ts";
 import { decodeAction, encodeAction, telegramKeyboard } from "../lib/notify/telegram.ts";
 import { templateFor } from "../lib/notify/whatsapp.ts";
 
@@ -97,4 +97,30 @@ test("recoger y cupón: sin dirección, con descuento y acciones de recogida", (
   assert.deepEqual(businessActions("preparing", "mercadopago", "pickup").map((a) => a.label), ["📦 Listo para recoger"]);
   assert.match(customerText({ ...p, status: "shipped" }, "order.status_changed"), /listo para recoger/);
   assert.match(customerText(p, "order.paid"), /cuando esté listo para recoger/);
+});
+
+test("inventario: agotado primero con lo que ya no se vende; resumen diario lo incluye aunque no haya ventas", () => {
+  const t = stockAlertText(
+    [
+      { name: "Mezquite 355", unit: "botella", free: 8, level: "low", products: ["Botella"] },
+      { name: "Café <de olla>", unit: "botella", free: 0, level: "out", products: ["Six", "Caja de 12"] },
+      { name: "Barril", unit: "barril", free: 1, level: "low", products: [] },
+    ],
+    "https://x.mx/admin",
+  );
+  const lines = t.split("\n");
+  assert.match(lines[1], /🔴 <b>Agotado: Café &lt;de olla&gt;<\/b>/);
+  assert.match(lines[2], /Ya no se puede comprar: Six, Caja de 12/);
+  assert.match(t, /Quedan 1 barril de/);
+  assert.match(t, /Quedan 8 botellas de <b>Mezquite 355<\/b>/);
+
+  const d = dailyDigestText({
+    paid24h: { count: 0, totalCents: 0 },
+    toFulfill: 0,
+    stuck: [],
+    needsReview: 0,
+    lowStock: [{ name: "Mezquite 355", unit: "botella", free: 0, level: "out" }],
+    adminUrl: "https://x.mx/admin",
+  });
+  assert.ok(d && d.includes("🔴 Mezquite 355: agotado"));
 });

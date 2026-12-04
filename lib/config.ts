@@ -59,6 +59,10 @@ export const config = {
   whatsappApiVersion: () => process.env.WHATSAPP_API_VERSION ?? "v21.0",
   whatsappTemplateLang: () => process.env.WHATSAPP_TEMPLATE_LANG ?? "es_MX",
 
+  /** Umbral general de "quedan pocos" por pieza (cada pieza puede tener el suyo en el panel). */
+  lowStockDefault: () => int(process.env.LOW_STOCK_DEFAULT, 12),
+  /** Zona horaria del negocio, para "ventas de hoy". */
+  timeZone: () => process.env.BUSINESS_TIME_ZONE?.trim() || "America/Ciudad_Juarez",
   /** Vercel Blob para fotos del catálogo (Vercel lo pone solo al conectar el store). */
   blobToken: () => process.env.BLOB_READ_WRITE_TOKEN?.trim() || null,
   resendApiKey: () => process.env.RESEND_API_KEY ?? null,

@@ -114,6 +114,27 @@ se actualiza sola cada 30 s. El detalle trae WhatsApp y teléfono del cliente, d
 artículos, total, botones de estado (💵 Ya pagó, 🍺 Preparando, 🛵 En camino, ✅ Entregado, cancelar/reembolsar con
 confirmación), nota para el historial y "Ya lo revisé" para quitar la marca de revisión.
 
+### Resumen del dueño (`/admin` → Resumen, la pestaña que abre primero)
+- **Tienda abierta / en pausa:** un botón pausa las ventas (vacaciones, sin producto, mantenimiento) con un mensaje
+  opcional. La tienda se sigue viendo con un aviso, el carrito no deja pagar y el servidor rechaza cotizar y crear
+  pedidos (`store_paused`), incluso en modo `preview`. Queda en la bitácora (entidad `settings`).
+- **Ventas pagadas** hoy, 7 y 30 días (zona horaria `BUSINESS_TIME_ZONE`, por defecto Ciudad Juárez) y **por atender**
+  (por preparar o entregar, en camino, esperando pago, revisar).
+- **Inventario por urgencia:** agotado → quedan pocas → bien, con disponibles, apartadas, vendidas en 30 días,
+  "alcanza para ~N días" y cuántas se pueden vender de cada presentación. Ahí mismo: **Sumar** lo que llegó
+  (se suma en la base, no pisa ventas en curso) y **Avisar con** (umbral propio; vacío = `LOW_STOCK_DEFAULT`, 12).
+- **Lo más vendido** en 30 días.
+
+**Alertas de inventario** (`lib/inventory/`): cada vez que algo mueve inventario (pedido nuevo, pago, cancelación,
+vencimiento, ajuste en el panel, botón de Telegram y el cron) se recalcula el nivel de cada pieza y se avisa **solo
+si empeoró** (bien → pocas, pocas → agotado), una vez: el nivel se guarda en `inventory_items.alert_level` y se
+reinicia al reponer. Va a Telegram del negocio, al correo del equipo y a n8n (`stock.alert`). Al agotarse, la tienda
+ya lo muestra agotado y el checkout no deja comprarlo (eso ya lo hacía el inventario por pieza). El resumen
+diario del cron incluye lo que está por reponer.
+
+API: `GET /api/admin/overview`, `GET|PATCH /api/admin/settings` (`{ "paused": true, "message": "…" }`),
+`PATCH /api/admin/items/[id]` con `addStock` o `lowStockAt`. `GET /api/catalog` incluye `store` para un front nuevo.
+
 ### Tienda desde el panel (`/admin` → Tienda)
 - **Productos:** precio (vacío = por confirmar), estado (a la venta, próximamente, oculto) y receta ("qué lleva cada
   unidad"), con vendidos en 30 días y cuántos se pueden vender ahora.
@@ -124,7 +145,7 @@ confirmación), nota para el historial y "Ya lo revisé" para quitar la marca de
   con usos, pedidos pagados y monto descontado.
 Cada cambio queda en `admin_audit` y se ve en "Últimos cambios" con su nota. La tienda pública lo muestra en la siguiente visita.
 API: `GET /api/admin/catalog`, `PATCH /api/admin/products/[id]` (`priceCents`, `status`, `components`, `note`),
-`POST /api/admin/items`, `PATCH /api/admin/items/[id]` (`stock`, `name`, `unit`, `note`),
+`POST /api/admin/items`, `PATCH /api/admin/items/[id]` (`stock`, `addStock`, `lowStockAt`, `name`, `unit`, `note`),
 `POST /api/admin/zones`, `PATCH /api/admin/zones/[id]`, `GET|POST /api/admin/coupons`, `PATCH /api/admin/coupons/[code]`.
 
 ### Admin: `GET /api/admin/orders`, `GET|PATCH /api/admin/orders/[id]`
@@ -198,6 +219,7 @@ Telegram con botones y WhatsApp al comprador: ver [automatizacion-ventas.md](aut
 | `order.created` | Pedido manual creado | ✓ con botón "Ya pagó" | ✓ | ✓ | Negocio + comprador |
 | `order.paid` | Pago confirmado | ✓ con botones | ✓ | ✓ | Negocio + comprador |
 | `order.status_changed` | Cambio de estado | Se edita el mensaje | En camino, entregado, cancelado | ✓ | Comprador |
+| `stock.alert` | Una pieza queda baja o agotada | ✓ | — | ✓ | Negocio |
 
 n8n recibe el JSON con `order.customer.whatsappUrl`, artículos, totales y dirección, firmado en
 `X-Goat-Signature: sha256=<HMAC del cuerpo con N8N_WEBHOOK_SECRET>`. Desde ahí: WhatsApp al negocio y al cliente,

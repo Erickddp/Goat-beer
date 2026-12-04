@@ -15,8 +15,8 @@ import { config, siteUrl } from "../config.ts";
 import { site } from "../../content/site.ts";
 import { getOrderById, markNotified, type OrderWithItems } from "../orders/repo.ts";
 import { STATUS_LABEL_ES, type OrderStatus } from "../orders/status.ts";
-import { customerText, type MessageOrder } from "./messages.ts";
-import { sendBusinessTelegram } from "./telegram.ts";
+import { customerText, stockAlertText, type MessageOrder, type StockAlertLine } from "./messages.ts";
+import { sendBusinessTelegram, sendBusinessText } from "./telegram.ts";
 import { sendCustomerWhatsApp } from "./whatsapp.ts";
 
 export type OrderEvent = "order.created" | "order.paid" | "order.status_changed";
@@ -126,7 +126,7 @@ export type Channel = "n8n" | "email" | "telegram" | "whatsapp";
 /** Número corto para hablar del pedido por WhatsApp/teléfono (no sirve para consultarlo). */
 export const shortOrderNumber = (id: string) => id.replace(/-/g, "").slice(0, 6).toUpperCase();
 
-async function sendN8n(payload: OrderNotification): Promise<boolean | null> {
+async function sendN8n(payload: OrderNotification | StockNotification): Promise<boolean | null> {
   const url = config.n8nOrdersWebhookUrl();
   if (!url) return null;
   const body = JSON.stringify(payload);
@@ -252,4 +252,36 @@ export async function notifyOrder(
 export async function getNotificationPreview(orderId: string) {
   const o = await getOrderById(orderId);
   return o ? buildPayload("order.paid", o) : null;
+}
+
+// ------------------------------------------------------------- inventario
+
+export interface StockNotification {
+  event: "stock.alert";
+  alerts: (StockAlertLine & { id: string; threshold: number })[];
+  adminUrl: string;
+}
+
+/** Avisa al negocio (Telegram, correo del equipo, n8n) que una pieza quedó baja o agotada. Nunca lanza. */
+export async function notifyStockAlerts(alerts: StockNotification["alerts"]): Promise<void> {
+  if (alerts.length === 0) return;
+  const adminUrl = `${siteUrl()}/admin`;
+  const text = stockAlertText(alerts, adminUrl);
+  const out = alerts.some((a) => a.level === "out");
+  const team = config.ordersEmailTo();
+  const results = await Promise.allSettled([
+    sendBusinessText(text),
+    sendN8n({ event: "stock.alert", alerts, adminUrl }),
+    config.resendApiKey() && config.emailFrom() && team.length > 0
+      ? resend(
+          team,
+          `${out ? "🔴 Se agotó" : "🟠 Quedan pocas"}: ${alerts.map((a) => a.name).join(", ")}`,
+          `<p>${text.replace(/\n/g, "<br>")}</p>`,
+        ).then(() => true)
+      : Promise.resolve(null),
+  ]);
+  for (const r of results) if (r.status === "rejected") console.error("[notify] stock.alert:", r.reason);
+  if (results.every((r) => r.status === "fulfilled" && r.value === null)) {
+    console.info(`[notify] stock.alert (sin canales configurados): ${alerts.map((a) => `${a.name}=${a.level}`).join(", ")}`);
+  }
 }
