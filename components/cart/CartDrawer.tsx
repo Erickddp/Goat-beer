@@ -3,22 +3,30 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useCart, getTotals } from "@/lib/cart/store";
-import { formatPrice, getProduct } from "@/content/products";
+import { useCart, useCartTotals } from "@/lib/cart/store";
+import { findProduct, useCatalog } from "@/lib/catalog/store";
+import { maxQtyForLine, productQuantities } from "@/lib/cart/logic";
+import { lineKey, mixSummary } from "@/lib/cart/mix";
+import { unitPriceFor } from "@/lib/catalog/tiers";
+import { formatPrice } from "@/content/products";
 import Dialog from "@/components/ui/Dialog";
 import { CloseIcon, MinusIcon, PlusIcon, TrashIcon, ArrowIcon } from "@/components/ui/Icons";
 import t from "@/content/i18n/es";
+import StorePausedNotice from "@/components/shop/StorePausedNotice";
 
 export default function CartDrawer() {
-  const { lines, isOpen, close, setQuantity, remove, checkout } = useCart();
+  const { lines, isOpen, close, setQuantity, remove, startCheckout, notice, dismissNotice, checkoutError } = useCart();
+  const products = useCatalog((s) => s.products);
+  const paused = useCatalog((s) => s.store.paused);
   const [pending, setPending] = useState(false);
-  const totals = getTotals(lines);
+  const totals = useCartTotals();
+  const qtyByProduct = productQuantities(lines);
   const subtotal = formatPrice(totals.subtotalCents);
 
   const onCheckout = async () => {
     setPending(true);
     try {
-      await checkout();
+      await startCheckout();
     } finally {
       setPending(false);
     }
@@ -46,6 +54,23 @@ export default function CartDrawer() {
           </button>
         </header>
 
+        {notice && (
+          <div role="status" className="flex items-start gap-3 border-b border-gold/10 bg-ruby/20 px-6 py-4 text-sm text-foam">
+            <p className="flex-1">
+              {notice.removed.length > 0 && <span className="block">{t.cart.noticeRemoved(notice.removed)}</span>}
+              {notice.reduced.length > 0 && <span className="block">{t.cart.noticeReduced(notice.reduced)}</span>}
+            </p>
+            <button
+              type="button"
+              onClick={dismissNotice}
+              aria-label={t.cart.noticeDismiss}
+              className="-mr-2 -mt-2 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-foam-muted transition-colors hover:text-foam"
+            >
+              <CloseIcon className="size-4" />
+            </button>
+          </div>
+        )}
+
         {lines.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-6 px-8 text-center">
             <p className="max-w-[18rem] font-display text-2xl font-light italic text-foam-muted">{t.cart.empty}</p>
@@ -62,13 +87,21 @@ export default function CartDrawer() {
           <>
             <ul className="flex-1 divide-y divide-gold/10 overflow-y-auto overscroll-contain px-6">
               {lines.map((line) => {
-                const product = getProduct(line.productId);
+                const product = findProduct(products, line.productId);
                 if (!product) return null;
-                const lineTotal = formatPrice(
-                  product.priceCents === null ? null : product.priceCents * line.quantity,
-                );
+                const key = lineKey(line);
+                const max = maxQtyForLine(product, line);
+                const unit =
+                  product.priceCents === null
+                    ? null
+                    : unitPriceFor(product.priceCents, product.priceTiers, qtyByProduct.get(product.id) ?? line.quantity);
+                const lineTotal = formatPrice(unit === null ? null : unit * line.quantity);
+                const volume = unit !== null && product.priceCents !== null && unit < product.priceCents;
+                const detail = line.mix
+                  ? mixSummary(line.mix, Object.fromEntries((product.mix?.options ?? []).map((o) => [o.id, o.label])))
+                  : t.shop.bottles(product.unitsPerPack);
                 return (
-                  <li key={line.productId} className="flex gap-4 py-5">
+                  <li key={key} className="flex gap-4 py-5">
                     <div className="relative h-24 w-14 shrink-0 overflow-hidden rounded-sm bg-ink">
                       {product.image && (
                         <Image
@@ -84,11 +117,16 @@ export default function CartDrawer() {
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="font-display text-lg leading-tight">{product.name}</p>
-                          <p className="mt-1 text-sm text-foam-faint">{t.shop.bottles(product.unitsPerPack)}</p>
+                          <p className="mt-1 text-sm text-foam-faint">{detail}</p>
+                          {volume && (
+                            <p className="mt-1 text-xs text-gold">
+                              {t.shop.volumePrice(formatPrice(unit) ?? "")}
+                            </p>
+                          )}
                         </div>
                         <button
                           type="button"
-                          onClick={() => remove(product.id)}
+                          onClick={() => remove(key)}
                           aria-label={`${t.cart.remove} ${product.name}`}
                           className="-mr-2 -mt-2 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-foam-faint transition-colors duration-200 hover:text-ruby-bright"
                         >
@@ -103,7 +141,7 @@ export default function CartDrawer() {
                         >
                           <button
                             type="button"
-                            onClick={() => setQuantity(product.id, line.quantity - 1)}
+                            onClick={() => setQuantity(key, line.quantity - 1)}
                             aria-label={t.cart.decrease}
                             className="grid size-10 cursor-pointer place-items-center rounded-full text-foam-muted transition-colors hover:text-gold"
                           >
@@ -114,9 +152,10 @@ export default function CartDrawer() {
                           </span>
                           <button
                             type="button"
-                            onClick={() => setQuantity(product.id, line.quantity + 1)}
-                            aria-label={t.cart.increase}
-                            className="grid size-10 cursor-pointer place-items-center rounded-full text-foam-muted transition-colors hover:text-gold"
+                            onClick={() => setQuantity(key, line.quantity + 1)}
+                            disabled={line.quantity >= max}
+                            aria-label={line.quantity >= max ? t.cart.maxReached : t.cart.increase}
+                            className="grid size-10 cursor-pointer place-items-center rounded-full text-foam-muted transition-colors hover:text-gold disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:text-foam-muted"
                           >
                             <PlusIcon className="size-4" />
                           </button>
@@ -139,12 +178,18 @@ export default function CartDrawer() {
                 </span>
               </div>
               <p className="mt-2 text-sm text-foam-faint">{t.cart.taxesNote}</p>
+              <StorePausedNotice className="mt-3" />
+              {checkoutError && (
+                <p role="alert" className="mt-3 rounded-md bg-ruby/25 px-4 py-3 text-sm text-foam">
+                  {checkoutError}
+                </p>
+              )}
               <button
                 data-magnetic
                 type="button"
                 onClick={onCheckout}
-                disabled={pending}
-                className="mt-5 flex min-h-13 w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-gold px-6 font-semibold text-ink transition-[background-color,box-shadow] duration-200 hover:bg-gold-soft hover:shadow-gold-glow disabled:cursor-wait disabled:opacity-70"
+                disabled={pending || paused}
+                className="mt-5 flex min-h-13 w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-gold px-6 font-semibold text-ink transition-[background-color,box-shadow] duration-200 hover:bg-gold-soft hover:shadow-gold-glow disabled:cursor-not-allowed disabled:opacity-70"
               >
                 {pending ? t.cart.checkingOut : t.cart.checkout}
               </button>

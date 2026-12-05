@@ -63,12 +63,20 @@ export default function Footer() {
           <p>
             © {site.legal.copyrightYear} {site.brand}. {t.footer.rights}
           </p>
-          <Link
-            href={site.legal.privacyPath}
-            className="inline-flex min-h-11 items-center underline-offset-4 transition-colors hover:text-foam hover:underline"
-          >
-            {t.footer.privacy}
-          </Link>
+          <nav aria-label="Legal" className="flex gap-6">
+            <Link
+              href={site.legal.termsPath}
+              className="inline-flex min-h-11 items-center underline-offset-4 transition-colors hover:text-foam hover:underline"
+            >
+              {t.footer.terms}
+            </Link>
+            <Link
+              href={site.legal.privacyPath}
+              className="inline-flex min-h-11 items-center underline-offset-4 transition-colors hover:text-foam hover:underline"
+            >
+              {t.footer.privacy}
+            </Link>
+          </nav>
         </div>
       </div>
     </footer>

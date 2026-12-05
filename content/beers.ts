@@ -1,0 +1,70 @@
+/**
+ * Fichas de cada cerveza (lo que no cambia entre presentaciones: estilo, números, notas, maridajes).
+ * Las presentaciones que se venden (botella, six, caja, surtidos) están en `products.ts` y apuntan aquí con `beerId`.
+ * Cerveza nueva = una entrada aquí + sus productos + su pieza de inventario (ver docs/plan/escalabilidad.md).
+ * La Mezquite Stout reutiliza el copy de las secciones del home para no duplicarlo.
+ */
+import t from "./i18n/es.ts";
+import type { BeerSpecs, ProductImage } from "./products.ts";
+
+export interface BeerNote {
+  id: string;
+  title: string;
+  body: string;
+}
+
+export interface Beer {
+  id: string;
+  /** Ruta pública: /tienda/[slug] */
+  slug: string;
+  name: string;
+  style: string;
+  /** Una línea con la voz de la marca, para tarjeta y metadatos. */
+  tagline: string;
+  /** Párrafo de presentación en la página de la cerveza. */
+  description: string;
+  specs: BeerSpecs;
+  /** Notas de cata (madera, humo…). */
+  notes: readonly BeerNote[];
+  /** Ingredientes destacados. */
+  ingredients: readonly BeerNote[];
+  /** Con qué se lleva. */
+  pairings: readonly BeerNote[];
+  /** Temperatura y forma de servir. */
+  serving: string;
+  image: ProductImage;
+  status: "available" | "coming-soon";
+  /** Familia de sabores ("Mezquite Stout"): la tienda puede agrupar las cervezas con el mismo `line`. */
+  line?: string | null;
+  /** Nombre corto del sabor dentro de su línea ("Original", "Café de olla"). */
+  flavor?: string | null;
+}
+
+export const beers: Beer[] = [
+  {
+    id: "mezquite-stout",
+    slug: "mezquite-stout",
+    name: "Mezquite Stout",
+    style: "Oatmeal Stout con mezquite",
+    tagline: "Negra a la vista, rubí a contraluz y con el dulzor de las pechitas de la frontera.",
+    description:
+      "Una stout de avena hecha con vainas de mezquite tostadas. Maltas oscuras con fondo maderado y ahumado, el dulce peculiar de las pechitas y un cuerpo sedoso que se queda a platicar. Hecha en la frontera, para tomarse sin prisa.",
+    specs: { abv: 6, ibu: 25, srm: 30, volumeMl: 355 },
+    notes: t.tasting.notes,
+    ingredients: t.ingredients.items,
+    pairings: t.pairing.items.map(({ id, title, body }) => ({ id, title, body })),
+    serving: t.tasting.warmth,
+    image: {
+      src: "/media/_derived/bottle-cutout.png",
+      alt: "Botella ámbar de Mezquite Stout con la etiqueta dorada de la cabra",
+      width: 500,
+      height: 1500,
+    },
+    status: "available",
+    line: "Mezquite Stout",
+    flavor: "Original",
+  },
+];
+
+export const getBeer = (slug: string) => beers.find((b) => b.slug === slug);
+export const getBeerById = (id: string) => beers.find((b) => b.id === id);

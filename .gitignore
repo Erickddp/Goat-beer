@@ -15,6 +15,7 @@
 
 # next.js
 /.next/
+/.next-e2e/
 /out/
 
 # production
@@ -32,6 +33,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -42,3 +44,10 @@ next-env.d.ts
 
 # python
 __pycache__/
+
+# Fotos subidas desde el panel en local (en producción van a Vercel Blob)
+/public/media/uploads/
+
+# respaldos locales (cifrados, pero no van al repo)
+/backups/
+*.goatbk

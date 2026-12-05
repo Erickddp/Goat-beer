@@ -1,8 +1,11 @@
 /**
- * Catálogo. Única fuente de datos de productos.
- * Más adelante se sustituye por CMS/DB sin tocar componentes: mantener la forma de `Product`.
+ * Catálogo base. Con DATABASE_URL, el sitio lee de la base de datos (`lib/catalog/server.ts`)
+ * y este archivo sirve de semilla (`npm run db:seed`) y de respaldo; sin ella, es la fuente de datos.
+ * Mantener la forma de `Product`: los componentes dependen de ella.
  * Precios: `null` = por confirmar con el cliente (la UI muestra "Precio por confirmar").
  */
+
+import type { PriceTier } from "../lib/catalog/tiers.ts";
 
 export type ProductStatus = "available" | "coming-soon";
 
@@ -41,8 +44,38 @@ export interface Product {
   featured?: boolean;
   specs?: BeerSpecs;
   image?: ProductImage;
+  /** Cerveza a la que pertenece (`content/beers.ts`). Sin valor = surtido, mercancía o próximamente. */
+  beerId?: string;
+  /** Etiqueta corta para el selector de presentación ("Botella", "Six", "Lata 473 ml"). Sin valor = se deduce de `unitsPerPack`. */
+  presentation?: string;
   /** SKU para la futura integración de pagos/inventario */
   sku?: string;
+  /**
+   * Unidades disponibles para vender (stock − apartado), si el producto lleva inventario.
+   * `undefined`/`null` = sin control de stock. Viene de la base de datos; aquí no se llena.
+   */
+  stock?: number | null;
+  /** Precios por volumen (desde N unidades, $X c/u). Ver lib/catalog/tiers.ts. */
+  priceTiers?: PriceTier[];
+  /** Paquete armable ("arma tu six"): la persona elige las botellas. Ver lib/cart/mix.ts. */
+  mix?: MixSpec;
+}
+
+export interface MixOption {
+  /** Pieza de inventario (botella de cada cerveza). */
+  id: string;
+  /** Lo que ve la persona ("Mezquite Stout"). */
+  label: string;
+  /** Cerveza de la opción, para foto y ficha. */
+  beerId?: string;
+  /** Botellas libres de esa pieza. `null` = sin control. */
+  available: number | null;
+}
+
+export interface MixSpec {
+  /** Botellas por paquete (6 en un six). */
+  size: number;
+  options: MixOption[];
 }
 
 const mezquiteStoutSpecs: BeerSpecs = { abv: 6, ibu: 25, srm: 30, volumeMl: 355 };
@@ -70,6 +103,7 @@ export const products: Product[] = [
     specs: mezquiteStoutSpecs,
     image: bottleImage,
     sku: "DG-MS-355-1",
+    beerId: "mezquite-stout",
   },
   {
     id: "mezquite-stout-6",
@@ -84,6 +118,7 @@ export const products: Product[] = [
     specs: mezquiteStoutSpecs,
     image: bottleImage,
     sku: "DG-MS-355-6",
+    beerId: "mezquite-stout",
   },
   {
     id: "mezquite-stout-12",
@@ -98,6 +133,7 @@ export const products: Product[] = [
     specs: mezquiteStoutSpecs,
     image: bottleImage,
     sku: "DG-MS-355-12",
+    beerId: "mezquite-stout",
   },
   {
     id: "proximamente",
@@ -111,6 +147,28 @@ export const products: Product[] = [
     status: "coming-soon",
   },
 ];
+
+/**
+ * Inventario por pieza física. Cada presentación dice cuántas piezas consume (`productComponents`):
+ * así la botella suelta, el six, la caja y un futuro pack surtido comparten las mismas existencias.
+ * La semilla crea las piezas sin control de stock (null); el negocio pone existencias en el panel.
+ */
+export interface InventoryItemSeed {
+  id: string;
+  name: string;
+  unit: string;
+}
+
+export const inventoryItems: InventoryItemSeed[] = [
+  { id: "mezquite-stout-355", name: "Mezquite Stout 355 ml", unit: "botella" },
+];
+
+/** Receta de cada producto: piezas por unidad vendida. Producto sin receta = sin control de stock. */
+export const productComponents: Record<string, { itemId: string; quantity: number }[]> = {
+  "mezquite-stout-1": [{ itemId: "mezquite-stout-355", quantity: 1 }],
+  "mezquite-stout-6": [{ itemId: "mezquite-stout-355", quantity: 6 }],
+  "mezquite-stout-12": [{ itemId: "mezquite-stout-355", quantity: 12 }],
+};
 
 export const getProduct = (id: string) => products.find((p) => p.id === id);
 

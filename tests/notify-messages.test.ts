@@ -1,0 +1,161 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { businessActions, businessTelegramText, customerText, dailyDigestText, stockAlertText, type MessageOrder } from "../lib/notify/messages.ts";
+import { decodeAction, encodeAction, telegramKeyboard } from "../lib/notify/telegram.ts";
+import { templateFor } from "../lib/notify/whatsapp.ts";
+
+const o: MessageOrder = {
+  number: "79D70A",
+  status: "paid",
+  firstName: "Ana",
+  fullName: "Ana <Pérez>",
+  phone: "526561234567",
+  email: null,
+  totalCents: 75000,
+  shippingCents: 5000,
+  discountCents: 0,
+  couponCode: null,
+  fulfillment: "delivery",
+  items: [{ name: "Six pack", quantity: 2, unitPriceCents: 35000 }],
+  address: { street: "Av. Juárez 1", neighborhood: "Centro", postalCode: "32000", references: "Portón negro" },
+  notes: null,
+  paymentProvider: "mercadopago",
+  needsReview: false,
+  trackingUrl: "https://x.mx/pedido/abc",
+};
+const id = "79d70a52-74f7-439f-b236-c00dce2814e5";
+
+test("aviso al negocio: escapa HTML y trae todo para despachar", () => {
+  const t = businessTelegramText(o, "Pedido PAGADO");
+  assert.match(t, /Ana &lt;Pérez&gt;/);
+  assert.match(t, /wa\.me\/526561234567/);
+  assert.match(t, /Portón negro/);
+  assert.match(t, /Total \$750\.00/);
+  assert.doesNotMatch(t, /REVISAR/);
+  assert.match(businessTelegramText({ ...o, needsReview: true }, "x"), /REVISAR/);
+});
+
+test("botones según estado", () => {
+  assert.deepEqual(businessActions("pending", "mercadopago"), []);
+  assert.deepEqual(businessActions("pending", "manual").map((a) => a.to), ["paid"]);
+  assert.deepEqual(businessActions("paid", "mercadopago").map((a) => a.to), ["preparing", "shipped"]);
+  assert.deepEqual(businessActions("delivered", "manual"), []);
+  const kb = telegramKeyboard(id, o);
+  assert.equal(kb.inline_keyboard[0].length, 2);
+});
+
+test("callback_data cabe en 64 bytes y se decodifica; basura no", () => {
+  const data = encodeAction(id, "delivered");
+  assert.ok(Buffer.byteLength(data) <= 64);
+  assert.deepEqual(decodeAction(data), { orderId: id, to: "delivered" });
+  assert.equal(decodeAction("st:../../x:paid"), null);
+});
+
+test("mensajes al comprador personalizados", () => {
+  assert.match(customerText(o, "order.paid"), /^¡Salud, Ana!.*\$750\.00.*#79D70A/);
+  assert.match(customerText({ ...o, status: "shipped" }, "order.status_changed"), /va en camino/);
+  assert.deepEqual(templateFor("order.paid", o), {
+    name: "goat_pago_confirmado",
+    params: ["Ana", "$750.00", "79D70A", "https://x.mx/pedido/abc"],
+  });
+});
+
+test("resumen diario: nada que contar → no se manda", () => {
+  assert.equal(
+    dailyDigestText({ paid24h: { count: 0, totalCents: 0 }, toFulfill: 0, stuck: [], needsReview: 0, adminUrl: "https://x.mx/admin" }),
+    null,
+  );
+});
+
+test("resumen diario: ventas, atorados escapados y revisión", () => {
+  const t = dailyDigestText({
+    paid24h: { count: 3, totalCents: 120000 },
+    toFulfill: 2,
+    stuck: [{ number: "ABC123", name: "Luis <x>", hours: 15 }],
+    needsReview: 1,
+    adminUrl: "https://x.mx/admin",
+  })!;
+  assert.match(t, /3<\/b> pedidos · \$1,200\.00/);
+  assert.match(t, /#ABC123 · Luis &lt;x&gt; · hace 15 h/);
+  assert.match(t, /Por revisar: <b>1<\/b>/);
+  assert.match(t, /x\.mx\/admin/);
+});
+
+test("recoger y cupón: sin dirección, con descuento y acciones de recogida", () => {
+  const p: MessageOrder = {
+    ...o,
+    fulfillment: "pickup",
+    shippingCents: 0,
+    discountCents: 7000,
+    couponCode: "CABRA10",
+    address: { street: "", neighborhood: "Cervecería (Centro)", postalCode: "", references: null },
+  };
+  const t = businessTelegramText(p, "Pedido PAGADO");
+  assert.match(t, /Recoge en Cervecería/);
+  assert.doesNotMatch(t, /CP /);
+  assert.match(t, /Descuento \(CABRA10\) — −\$70\.00/);
+  assert.deepEqual(businessActions("preparing", "mercadopago", "pickup").map((a) => a.label), ["📦 Listo para recoger"]);
+  assert.match(customerText({ ...p, status: "shipped" }, "order.status_changed"), /listo para recoger/);
+  assert.match(customerText(p, "order.paid"), /cuando esté listo para recoger/);
+});
+
+test("inventario: agotado primero con lo que ya no se vende; resumen diario lo incluye aunque no haya ventas", () => {
+  const t = stockAlertText(
+    [
+      { name: "Mezquite 355", unit: "botella", free: 8, level: "low", products: ["Botella"] },
+      { name: "Café <de olla>", unit: "botella", free: 0, level: "out", products: ["Six", "Caja de 12"] },
+      { name: "Barril", unit: "barril", free: 1, level: "low", products: [] },
+    ],
+    "https://x.mx/admin",
+  );
+  const lines = t.split("\n");
+  assert.match(lines[1], /🔴 <b>Agotado: Café &lt;de olla&gt;<\/b>/);
+  assert.match(lines[2], /Ya no se puede comprar: Six, Caja de 12/);
+  assert.match(t, /Quedan 1 barril de/);
+  assert.match(t, /Quedan 8 botellas de <b>Mezquite 355<\/b>/);
+
+  const d = dailyDigestText({
+    paid24h: { count: 0, totalCents: 0 },
+    toFulfill: 0,
+    stuck: [],
+    needsReview: 0,
+    lowStock: [{ name: "Mezquite 355", unit: "botella", free: 0, level: "out" }],
+    adminUrl: "https://x.mx/admin",
+  });
+  assert.ok(d && d.includes("🔴 Mezquite 355: agotado"));
+});
+
+test("entregado: el mensaje al cliente lleva el enlace a su reseña; aviso de reseña escapa el texto", async () => {
+  const t = customerText({ ...o, status: "delivered" }, "order.status_changed");
+  assert.match(t, /Deja tu reseña aquí: \S+#resena$/);
+  const { reviewText } = await import("../lib/notify/messages.ts");
+  const r = reviewText({ rating: 4, authorName: "Ana <R>", body: "Muy buena & fría", orderNumber: "79D70A" }, "https://x.mx/admin");
+  assert.match(r, /★★★★☆ — Ana &lt;R&gt;/);
+  assert.match(r, /Muy buena &amp; fría/);
+});
+
+test("reporte semanal: tendencia contra la semana anterior y secciones solo si hay datos", async () => {
+  const { weeklyReportText } = await import("../lib/notify/messages.ts");
+  const base = {
+    weekStart: "2026-11-23",
+    sales: { count: 4, totalCents: 150000, avgCents: 37500 },
+    previous: { count: 2, totalCents: 100000 },
+    top: [{ name: "Six <pack>", units: 6 }],
+    coupons: [{ code: "GOAT10", uses: 1, discountCents: 3500 }],
+    customers: { new: 3, returning: 1 },
+    pickupShare: 0.25,
+    reviewsPending: 2,
+  };
+  const t = weeklyReportText(base, "https://x.mx/admin");
+  assert.match(t, /4 pedidos · \$1,500\.00 \(▲ 50% vs\. la anterior\)/);
+  assert.match(t, /1\. Six &lt;pack&gt; — 6/);
+  assert.match(t, /GOAT10: 1 uso · −\$35\.00/);
+  assert.match(t, /Recogen en la cervecería: 25%/);
+  assert.match(t, /Reseñas por aprobar: <b>2<\/b>/);
+  const empty = weeklyReportText(
+    { ...base, sales: { count: 0, totalCents: 0, avgCents: 0 }, top: [], coupons: [], reviewsPending: 0, pickupShare: 0 },
+    "https://x.mx/admin",
+  );
+  assert.match(empty, /Sin ventas esta semana \(la anterior: \$1,000\.00\)/);
+  assert.doesNotMatch(empty, /Lo más vendido|Cupones|Ticket/);
+});

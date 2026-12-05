@@ -6,9 +6,13 @@ import Header from "@/components/Header";
 import Footer from "@/components/sections/Footer";
 import CartRoot from "@/components/cart/CartRoot";
 import Preloader from "@/components/ui/Preloader";
-import CustomCursor from "@/components/ui/CustomCursor";
+import DeferredCursor from "@/components/ui/DeferredCursor";
 import AgeGate from "@/components/hero/AgeGate";
 import SoundToggle from "@/components/hero/SoundToggle";
+import CatalogSync from "@/components/providers/CatalogSync";
+import ErrorReporter from "@/components/providers/ErrorReporter";
+import { getStorefront } from "@/lib/catalog/server";
+import { indexable } from "@/lib/config";
 import "./globals.css";
 
 // Sin precarga: el preloader cubre el primer segundo, así el cambio de fuente no
@@ -69,8 +73,8 @@ export const metadata: Metadata = {
     description: site.description,
     images: ["/og-image.jpg"],
   },
-  // Preview para el cliente: que no se indexe hasta producción
-  robots: { index: false, follow: false },
+  // Preview para el cliente: que no se indexe hasta producción (SITE_INDEXABLE=1 al lanzar)
+  robots: indexable() ? { index: true, follow: true } : { index: false, follow: false },
 };
 
 export const viewport: Viewport = {
@@ -81,7 +85,8 @@ export const viewport: Viewport = {
 /** Antes del primer pintado: ocultar preloader (ya visto en la sesión) y age gate (edad ya confirmada). */
 const preloadScript = `try{if(sessionStorage.getItem("goat-preloaded")==="1")document.documentElement.classList.add("preloaded");if(localStorage.getItem("goat-age-ok")==="1")document.documentElement.classList.add("age-ok")}catch(e){}`;
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const { products: catalog, beers, store } = await getStorefront();
   return (
     <html
       lang="es"
@@ -99,9 +104,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           {children}
           <Footer />
         </SmoothScroll>
+        <CatalogSync products={catalog} beers={beers} store={store} />
         <CartRoot />
+        <ErrorReporter />
         <SoundToggle />
-        <CustomCursor />
+        <DeferredCursor />
         <div aria-hidden className="film-grain" />
       </body>
     </html>

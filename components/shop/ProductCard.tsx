@@ -1,9 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { gsap, useGSAP } from "@/lib/gsap";
 import { useCart } from "@/lib/cart/store";
+import { useCatalog } from "@/lib/catalog/store";
+import { maxQtyFor, maxQtyForLine } from "@/lib/cart/logic";
+import { lineKey, mixCount, type MixSelection } from "@/lib/cart/mix";
 import { formatPrice, type Product } from "@/content/products";
 import { CheckIcon, PlusIcon } from "@/components/ui/Icons";
 import t from "@/content/i18n/es";
@@ -25,15 +29,46 @@ const LAYOUTS: Record<number, { x: number; s: number; z: number }[]> = {
   ],
 };
 
+/** Cualquier presentación (4, 8, 24…) usa el dibujo más cercano por debajo. */
+const layoutFor = (units: number) => LAYOUTS[units >= 12 ? 12 : units >= 3 ? 6 : 1];
+
+/** A partir de cuántas unidades se avisa "Quedan N". */
+const LOW_STOCK = 6;
+
 const FINE_POINTER = "(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)";
 
-export default function ProductCard({ product }: { product: Product }) {
+interface ProductCardProps {
+  product: Product;
+  /** Título de la tarjeta (por defecto el nombre del producto; en la tarjeta por cerveza, el de la cerveza). */
+  title?: string;
+  description?: string;
+  /** Selector de presentación u otro control, debajo de la descripción. */
+  picker?: ReactNode;
+  /** Mostrar el enlace a la página de la cerveza (no hace falta dentro de esa página). */
+  beerLink?: boolean;
+  /** Paquete armable: la mezcla elegida. "Agregar" se habilita cuando está completa. */
+  mix?: MixSelection | null;
+  /** Después de agregar (p. ej. limpiar la mezcla). */
+  onAdded?: () => void;
+}
+
+export default function ProductCard({ product, title, description, picker, beerLink = true, mix, onAdded }: ProductCardProps) {
   const root = useRef<HTMLElement>(null);
   const add = useCart((s) => s.add);
+  const key = lineKey({ productId: product.id, ...(mix && { mix }) });
+  const inCart = useCart((s) => s.lines.find((l) => lineKey(l) === key)?.quantity ?? 0);
   const [added, setAdded] = useState(false);
   const available = product.status === "available";
+  const max = maxQtyFor(product);
+  const soldOut = available && max === 0;
+  // Paquete armable: falta completar la mezcla, o la mezcla elegida ya no alcanza.
+  const mixIncomplete = !!product.mix && (!mix || mixCount(mix) !== product.mix.size);
+  const lineMax = product.mix && mix ? maxQtyForLine(product, { mix }) : max;
+  const atMax = available && !soldOut && (mixIncomplete || inCart >= lineMax);
+  const lowStock = available && !soldOut && product.stock != null && product.stock <= LOW_STOCK ? product.stock : null;
   const price = formatPrice(product.priceCents, product.currency);
-  const bottles = LAYOUTS[product.unitsPerPack] ?? LAYOUTS[1];
+  const bottles = layoutFor(product.unitsPerPack);
+  const beer = useCatalog((s) => (beerLink && product.beerId ? s.beers.find((b) => b.id === product.beerId) : undefined));
 
   useEffect(() => {
     if (!added) return;
@@ -110,6 +145,7 @@ export default function ProductCard({ product }: { product: Product }) {
       onPointerLeave={settle}
       className="group [perspective:1100px]"
       aria-labelledby={`${product.id}-name`}
+      data-product-id={product.id}
     >
       <div
         data-tilt
@@ -133,13 +169,23 @@ export default function ProductCard({ product }: { product: Product }) {
             </span>
           )}
           <span className="absolute right-4 top-4 z-20 rounded-pill border border-foam/15 bg-ink/50 px-3 py-1 text-[0.7rem] uppercase tracking-[0.16em] text-foam-muted backdrop-blur-md">
-            {available ? t.shop.bottles(product.unitsPerPack) : t.shop.comingSoon}
+            {soldOut ? t.shop.soldOut : available ? t.shop.bottles(product.unitsPerPack) : t.shop.comingSoon}
           </span>
+          {lowStock !== null && (
+            <span className="absolute bottom-4 left-4 z-20 rounded-pill bg-ruby px-3 py-1 text-[0.7rem] font-bold uppercase tracking-[0.16em] text-foam">
+              {t.shop.lowStock(lowStock)}
+            </span>
+          )}
 
           {/* Piso con reflejo */}
-          <div aria-hidden className="absolute inset-x-0 bottom-0 h-[14%] bg-gradient-to-t from-ink/80 to-transparent" />
+          <div
+            aria-hidden
+            className="absolute inset-x-0 bottom-0 h-[14%] bg-gradient-to-t from-ink/80 to-transparent"
+          />
 
-          <div className="absolute inset-x-0 bottom-[6%] top-[12%] [perspective:700px]">
+          <div
+            className={`absolute inset-x-0 bottom-[6%] top-[12%] [perspective:700px] ${soldOut ? "opacity-40 grayscale" : ""}`}
+          >
             {product.image ? (
               bottles.map((b, i) => (
                 <div
@@ -201,33 +247,59 @@ export default function ProductCard({ product }: { product: Product }) {
         <div className="relative z-20 flex flex-1 flex-col p-6">
           <p className="text-eyebrow uppercase text-foam-faint">{product.style}</p>
           <h3 id={`${product.id}-name`} className="mt-2 font-display text-2xl font-light text-foam">
-            {product.name}
+            {title ?? product.name}
           </h3>
-          <p className="mt-2 text-foam-muted">{product.shortDescription}</p>
+          <p className="mt-2 text-foam-muted">{description ?? product.shortDescription}</p>
+          {picker}
 
+          {available && product.priceCents !== null && (product.priceTiers?.length ?? 0) > 0 && (
+            <ul className="mt-4 space-y-1 text-sm text-gold" aria-label="Precios por volumen">
+              {product.priceTiers!.map((tier) => (
+                <li key={tier.minQty}>{t.shop.tierLine(tier.minQty, formatPrice(tier.priceCents) ?? "")}</li>
+              ))}
+            </ul>
+          )}
           {product.specs && (
             <p className="mt-4 font-display text-sm tabular-nums text-foam-faint">
               {product.specs.abv}% ABV · {product.specs.ibu} IBU · {product.specs.volumeMl} ml
             </p>
+          )}
+          {beer && (
+            <Link
+              href={`/tienda/${beer.slug}`}
+              className="mt-3 inline-flex min-h-11 items-center self-start text-sm text-gold underline-offset-4 hover:underline"
+            >
+              {t.shop.beerLink(beer.name)}
+            </Link>
           )}
 
           <div className="mt-auto flex items-center justify-between gap-4 pt-6">
             <span className={`font-display tabular-nums ${price ? "text-2xl text-foam" : "text-sm text-foam-muted"}`}>
               {available ? (price ?? t.shop.priceTbd) : ""}
             </span>
-            {available ? (
+            {soldOut ? (
+              <span className="inline-flex min-h-12 items-center rounded-md border border-foam/20 px-5 text-sm text-foam-muted">
+                {t.shop.soldOut}
+              </span>
+            ) : available ? (
               <button
                 data-magnetic
                 type="button"
                 onClick={() => {
-                  add(product.id);
+                  add(product.id, 1, mix ?? undefined);
                   setAdded(true);
+                  onAdded?.();
                 }}
-                aria-label={t.shop.addAria(product.name)}
-                className={`inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-md px-5 font-semibold transition-[background-color,box-shadow,color] duration-200 ${
-                  added
-                    ? "bg-foam text-ink"
-                    : "bg-gold text-ink hover:bg-gold-soft hover:shadow-gold-glow"
+                disabled={atMax && !added}
+                aria-label={
+                  mixIncomplete && !added
+                    ? `${product.name}: ${t.shop.mix.missing(product.mix!.size - (mix ? mixCount(mix) : 0))}`
+                    : atMax && !added
+                      ? `${product.name}: ${t.cart.maxReached}`
+                      : t.shop.addAria(product.name)
+                }
+                className={`inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-md px-5 font-semibold transition-[background-color,box-shadow,color] duration-200 disabled:cursor-not-allowed disabled:opacity-50 ${
+                  added ? "bg-foam text-ink" : "bg-gold text-ink hover:bg-gold-soft hover:shadow-gold-glow"
                 }`}
               >
                 {added ? <CheckIcon className="size-4" /> : <PlusIcon className="size-4" />}

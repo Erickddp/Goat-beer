@@ -5,7 +5,7 @@ import Tasting from "@/components/sections/Tasting";
 import Ingredients from "@/components/sections/Ingredients";
 import Pairing from "@/components/sections/Pairing";
 import Shop from "@/components/sections/Shop";
-import Reviews from "@/components/sections/Reviews";
+import ReviewsSection from "@/components/sections/ReviewsSection";
 import Order from "@/components/sections/Order";
 
 export default function Home() {
@@ -19,7 +19,7 @@ export default function Home() {
       <Ingredients />
       <Pairing />
       <Shop />
-      <Reviews />
+      <ReviewsSection />
       <Order />
     </main>
   );

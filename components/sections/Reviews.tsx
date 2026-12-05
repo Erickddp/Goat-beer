@@ -18,7 +18,7 @@ function Stars({ rating }: { rating: number }) {
   );
 }
 
-/** Reseña real (se usa cuando content/reviews.ts tenga datos). */
+/** Reseña real (de la base, ya aprobada en el panel). */
 function ReviewCard({ review }: { review: Review }) {
   return (
     <figure className="flex h-full flex-col rounded-lg bg-stout p-7 shadow-gold-sm">
@@ -71,9 +71,10 @@ function ExampleCard({ rating, hint }: { rating: number; hint: string }) {
  * Entrada: "abanico" — las tarjetas se despliegan desde el centro, rotando
  * desde un mismo eje, como cartas abiertas en la mano.
  */
-export default function Reviews() {
+export default function Reviews({ items = reviews, minToShow = 1 }: { items?: Review[]; minToShow?: number }) {
   const root = useRef<HTMLElement>(null);
-  const hasReal = reviews.length > 0;
+  // Con pocas reseñas reales se siguen viendo los "Ejemplo" (no se mezclan con las reales).
+  const hasReal = items.length >= Math.max(1, minToShow);
 
   useSectionMotion(root, (q) => {
         gsap.from(q("[data-eyebrow], [data-title], [data-note]"), {
@@ -110,7 +111,7 @@ export default function Reviews() {
 
         <ul data-review-list className="mt-14 grid gap-5 md:grid-cols-3 lg:mt-20">
           {hasReal
-            ? reviews.map((r) => (
+            ? items.slice(0, 6).map((r) => (
                 <li key={r.id} data-review>
                   <ReviewCard review={r} />
                 </li>
