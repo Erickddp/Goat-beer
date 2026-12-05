@@ -8,6 +8,8 @@ import { weeklyReport } from "@/lib/reports/weekly";
 import { checkStockAlerts } from "@/lib/inventory/check";
 import { sendBusinessText } from "@/lib/notify/telegram";
 import { dailyDigestText } from "@/lib/notify/messages";
+import { openErrorCount, purgeOldErrors, reportError } from "@/lib/observability/report";
+import { backupWarning, readBackupStatus } from "@/lib/backup/run";
 
 /**
  * GET /api/cron/orders — mantenimiento de pedidos.
@@ -20,6 +22,7 @@ import { dailyDigestText } from "@/lib/notify/messages";
  * 3. Limpia contadores viejos del límite de peticiones.
  * 4. Con `?digest=1` (el cron diario de vercel.json): resumen al Telegram del negocio con ventas,
  *    pendientes por entregar, pagados atorados (> 12 h) y pedidos por revisar.
+ *    También: errores sin revisar de las últimas 24 h y si el respaldo diario falló o es viejo.
  * 5. Los lunes (hora del negocio) con `?digest=1`, o con `?weekly=1`: reporte de la semana anterior.
  */
 export async function GET(request: Request) {
@@ -34,6 +37,7 @@ export async function GET(request: Request) {
     if (await notifyOrder(id, o.status === "pending" ? "order.created" : "order.paid")) notified++;
   }
   const purged = await purgeRateLimits();
+  await purgeOldErrors().catch((err) => reportError({ source: "job", scope: "cron", error: err }));
   // Vencer pedidos suelta inventario; y si algo se movió fuera de las rutas, aquí se alcanza.
   const stockAlerts = await checkStockAlerts();
 
@@ -41,8 +45,14 @@ export async function GET(request: Request) {
   if (new URL(request.url).searchParams.get("digest") === "1") {
     try {
       const d = await opsDigest(12);
+      const [openErrors, backup] = await Promise.all([
+        openErrorCount(24).catch(() => 0),
+        readBackupStatus().then((s) => backupWarning(s, Boolean(config.backupKey()))).catch(() => null),
+      ]);
       const text = dailyDigestText({
         ...d,
+        openErrors,
+        backupWarning: backup,
         stuck: d.stuck.map((s) => ({
           number: s.id.replace(/-/g, "").slice(0, 6).toUpperCase(),
           name: s.customer_name,
@@ -53,7 +63,7 @@ export async function GET(request: Request) {
       if (!text) digest = "empty";
       else digest = (await sendBusinessText(text)) ? "sent" : "no-channel";
     } catch (err) {
-      console.error("[cron] resumen diario:", err);
+      await reportError({ source: "job", scope: "cron-digest", error: err });
       digest = "error";
     }
   }
@@ -64,7 +74,7 @@ export async function GET(request: Request) {
     try {
       weekly = (await notifyWeeklyReport(await weeklyReport())) ? "sent" : "no-channel";
     } catch (err) {
-      console.error("[cron] reporte semanal:", err);
+      await reportError({ source: "job", scope: "cron-weekly", error: err });
       weekly = "error";
     }
   }

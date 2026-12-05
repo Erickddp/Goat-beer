@@ -2,6 +2,8 @@ import { NextResponse, connection } from "next/server";
 import { db, hasDatabase } from "@/lib/db";
 import { checkoutMode, config } from "@/lib/config";
 import { hasBearer } from "@/lib/security";
+import { readBackupStatus } from "@/lib/backup/run";
+import { openErrorCount } from "@/lib/observability/report";
 
 /**
  * GET /api/health — para monitoreo (UptimeRobot, n8n).
@@ -38,6 +40,14 @@ export async function GET(request: Request) {
     },
     admin: Boolean(config.adminToken()),
     cron: Boolean(config.cronSecret()),
+    backup:
+      database === "ok"
+        ? await readBackupStatus().then(
+            (b) => ({ configured: Boolean(config.backupKey()), ok: b.ok, lastOkAt: b.lastOkAt }),
+            () => null,
+          )
+        : null,
+    openErrors24h: database === "ok" ? await openErrorCount(24).catch(() => null) : null,
   };
   return NextResponse.json(body, { status: ok ? 200 : 503, headers });
 }

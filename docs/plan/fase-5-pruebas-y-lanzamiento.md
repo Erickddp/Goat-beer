@@ -25,10 +25,12 @@
 - [ ] Prueba de carga ligera sobre el checkout (no debe vender de más con peticiones simultáneas: stock atómico).
 
 ### Observabilidad
-- [ ] Registro de errores del servidor (Vercel logs o Sentry).
+- [x] Registro de errores del servidor y del navegador, con aviso por Telegram/n8n y lista en el panel (`respaldos-y-errores.md`).
+- [ ] Monitoreo externo de `/api/health` (UptimeRobot o Better Stack) al tener dominio.
 - [ ] Analítica respetuosa de privacidad (Vercel Analytics, Plausible o similar) y eventos clave: agregar al carrito, iniciar pago, compra.
 - [x] Alerta de pedidos atorados: resumen diario al Telegram del negocio (pagados > 12 h sin salir y pedidos por revisar).
-- [ ] Copia de seguridad de la base de datos (activar y probar una restauración).
+- [x] Respaldo diario cifrado de la base + restauración probada (`npm run db:restore`).
+- [ ] Al lanzar: poner `BACKUP_ENCRYPTION_KEY`, activar respaldos del proveedor y hacer un ensayo de restauración.
 
 ### SEO y compartir
 - [ ] Metadatos y `og-image` con el diseño final, `sitemap.xml`, `robots.txt` (hechos, activar con `SITE_INDEXABLE=1`), datos estructurados de producto y negocio local.

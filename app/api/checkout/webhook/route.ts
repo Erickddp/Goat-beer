@@ -7,6 +7,7 @@ import { verifyMpSignature } from "@/lib/payments/mp-signature";
 import { getPayment, MercadoPagoError } from "@/lib/payments/mercadopago";
 import { applyMercadoPagoPayment } from "@/lib/orders/repo";
 import { notifyOrder } from "@/lib/notify";
+import { reportError } from "@/lib/observability/report";
 
 /**
  * POST /api/checkout/webhook — notificaciones de Mercado Pago.
@@ -48,7 +49,7 @@ export async function POST(request: Request) {
   } else if (process.env.VERCEL_ENV === "production") {
     // En producción no se aceptan avisos sin firma: cualquiera podría forzar consultas a la API de Mercado Pago.
     // Los pagos no se pierden: la página del pedido y el cron los vuelven a consultar.
-    console.error("[webhook] MP_WEBHOOK_SECRET no configurada: aviso rechazado. Configúrala en Vercel.");
+    await reportError({ source: "server", scope: "webhook-config", error: new Error("MP_WEBHOOK_SECRET no configurada: avisos de Mercado Pago rechazados. Configúrala en Vercel."), path: "/api/checkout/webhook" });
     return NextResponse.json({ ok: false, reason: "firma no configurada" }, { status: 401 });
   } else if (process.env.NODE_ENV === "production") {
     console.warn("[webhook] MP_WEBHOOK_SECRET no configurada: no se verifica la firma (el pago sí se consulta a la API).");
@@ -68,7 +69,7 @@ export async function POST(request: Request) {
     if (err instanceof MercadoPagoError && (err.status === 404 || err.status === 400)) {
       return NextResponse.json({ ok: true, ignored: "pago no encontrado" });
     }
-    console.error("[webhook]", err);
+    await reportError({ source: "server", scope: "webhook", error: err, path: "/api/checkout/webhook" });
     return NextResponse.json({ ok: false }, { status: 500 });
   }
 }

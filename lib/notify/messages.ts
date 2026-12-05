@@ -168,10 +168,16 @@ export function dailyDigestText(d: {
   stuck: { number: string; name: string; hours: number }[];
   needsReview: number;
   lowStock?: { name: string; unit: string; free: number; level: "low" | "out" }[];
+  /** Errores distintos sin revisar vistos en las últimas 24 h. */
+  openErrors?: number;
+  /** Aviso si el respaldo falló o es viejo; `null` si todo bien. */
+  backupWarning?: string | null;
   adminUrl: string;
 }): string | null {
   const low = d.lowStock ?? [];
-  if (d.paid24h.count === 0 && d.toFulfill === 0 && d.needsReview === 0 && low.length === 0) return null;
+  const errors = d.openErrors ?? 0;
+  if (d.paid24h.count === 0 && d.toFulfill === 0 && d.needsReview === 0 && low.length === 0 && errors === 0 && !d.backupWarning)
+    return null;
   const lines = [
     "🐐 <b>Resumen del día</b>",
     d.paid24h.count > 0
@@ -188,6 +194,8 @@ export function dailyDigestText(d: {
     lines.push("", "📦 <b>Inventario por reponer:</b>");
     for (const a of low) lines.push(a.level === "out" ? `🔴 ${esc(a.name)}: agotado` : `🟠 ${esc(a.name)}: quedan ${plural(a.free, a.unit)}`);
   }
+  if (errors > 0) lines.push("", `🔥 Errores sin revisar en el sitio: <b>${errors}</b>`);
+  if (d.backupWarning) lines.push("", `💾 ${esc(d.backupWarning)}`);
   lines.push("", `Panel: ${esc(d.adminUrl)}`);
   return lines.join("\n");
 }
@@ -269,4 +277,34 @@ export function weeklyReportText(
   if (r.reviewsPending > 0) lines.push("", `⭐ Reseñas por aprobar: <b>${r.reviewsPending}</b>`);
   lines.push("", `Panel: ${esc(adminUrl)}`);
   return lines.join("\n");
+}
+
+/** Aviso al negocio: algo falló en el sitio. El mensaje ya viene sin datos personales (scrubText). */
+export function errorAlertText(
+  e: { source: "server" | "client" | "job"; scope: string; message: string; path: string | null; count: number; firstSeen: Date; reminder: boolean },
+  adminUrl: string,
+): string {
+  const where = { server: "servidor", client: "navegador de un cliente", job: "tarea automática" }[e.source];
+  const lines = [
+    e.reminder ? `🔥 <b>Sigue fallando</b> (${e.count} veces)` : "🔥 <b>Error en el sitio</b>",
+    `${esc(e.scope)} · ${where}${e.path ? ` · <code>${esc(e.path)}</code>` : ""}`,
+    `<code>${esc(e.message)}</code>`,
+  ];
+  if (e.reminder) {
+    const h = Math.max(1, Math.round((Date.now() - e.firstSeen.getTime()) / 3_600_000));
+    lines.push(`Desde hace ${h} h.`);
+  }
+  lines.push("", `Detalles en el panel → Resumen: ${esc(adminUrl)}`);
+  return lines.join("\n");
+}
+
+/** Aviso al negocio: el respaldo diario no se pudo hacer. */
+export function backupFailedText(reason: string, adminUrl: string): string {
+  return [
+    "💾 <b>El respaldo de hoy falló</b>",
+    `<code>${esc(reason)}</code>`,
+    "Los pedidos siguen funcionando; revisa la configuración del respaldo.",
+    "",
+    `Panel: ${esc(adminUrl)}`,
+  ].join("\n");
 }

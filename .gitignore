@@ -47,3 +47,7 @@ __pycache__/
 
 # Fotos subidas desde el panel en local (en producción van a Vercel Blob)
 /public/media/uploads/
+
+# respaldos locales (cifrados, pero no van al repo)
+/backups/
+*.goatbk

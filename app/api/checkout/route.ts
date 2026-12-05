@@ -13,6 +13,7 @@ import { isPaidLike } from "@/lib/orders/status";
 import { createPreference } from "@/lib/payments/mercadopago";
 import { notifyOrder } from "@/lib/notify";
 import { clientHash, rateLimit } from "@/lib/security";
+import { reportError } from "@/lib/observability/report";
 
 const MAX_BODY_BYTES = 16_000;
 
@@ -57,18 +58,18 @@ export async function POST(request: Request) {
   }
 
   if (mode === "mercadopago" && !config.mpAccessToken()) {
-    console.error("[checkout] CHECKOUT_MODE=mercadopago sin MP_ACCESS_TOKEN");
+    await reportError({ source: "server", scope: "checkout-config", error: new Error("CHECKOUT_MODE=mercadopago sin MP_ACCESS_TOKEN"), path: "/api/checkout" });
     return error("El pago en línea no está disponible en este momento. Pide por WhatsApp.", 503);
   }
 
   // Suelta reservas vencidas antes de apartar (el cron también lo hace, pero en Vercel Hobby corre una vez al día).
-  await expireStaleOrders(20).catch((err) => console.error("[checkout] expireStaleOrders:", err));
+  await expireStaleOrders(20).catch((err) => reportError({ source: "server", scope: "checkout", error: err, path: "/api/checkout" }));
 
   let created;
   try {
     created = await createOrder({ ...parsed.input, clientHash: clientHash(request) }, mode === "manual" ? "manual" : "mercadopago");
   } catch (err) {
-    console.error("[checkout] createOrder:", err);
+    await reportError({ source: "server", scope: "checkout", error: err, path: "/api/checkout" });
     return error("No pudimos crear tu pedido. Intenta de nuevo en un momento.", 503);
   }
   if (!created.ok) {
@@ -118,7 +119,7 @@ export async function POST(request: Request) {
     await setPaymentUrl(order.id, pref.url);
     return redirect(pref.url, order.public_token);
   } catch (err) {
-    console.error("[checkout] Mercado Pago:", err);
+    await reportError({ source: "server", scope: "mercadopago", error: err, path: "/api/checkout" });
     await transitionOrder(order.id, "cancelled", "checkout", "No se pudo crear el pago en Mercado Pago.").catch(() => {});
     return error("No pudimos conectar con Mercado Pago. Intenta de nuevo o pide por WhatsApp.", 502);
   }
@@ -135,7 +136,7 @@ async function validateCartOnly(lines: CartLine[]) {
     }
     catalog = await getCatalogFresh();
   } catch (err) {
-    console.error("[checkout] catálogo no disponible:", err);
+    await reportError({ source: "server", scope: "checkout", error: err, path: "/api/checkout" });
     return error("No pudimos revisar el inventario. Intenta de nuevo en un momento.", 503);
   }
   const { lines: valid, removed, reduced } = reconcileLines(lines, catalog);

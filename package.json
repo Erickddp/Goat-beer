@@ -11,7 +11,9 @@
     "test": "node --test --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/*.test.ts",
     "db:migrate": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/db-migrate.ts",
     "db:seed": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/db-seed.ts",
-    "mp:mock": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/mp-mock.ts"
+    "mp:mock": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/mp-mock.ts",
+    "db:backup": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/db-backup.ts",
+    "db:restore": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/db-restore.ts"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

@@ -15,9 +15,10 @@ import { config, siteUrl } from "../config.ts";
 import { site } from "../../content/site.ts";
 import { getOrderById, markNotified, type OrderWithItems } from "../orders/repo.ts";
 import { STATUS_LABEL_ES, type OrderStatus } from "../orders/status.ts";
-import { customerText, reviewText, stockAlertText, weeklyReportText, type MessageOrder, type StockAlertLine } from "./messages.ts";
+import { backupFailedText, customerText, errorAlertText, reviewText, stockAlertText, weeklyReportText, type MessageOrder, type StockAlertLine } from "./messages.ts";
 import { sendBusinessTelegram, sendBusinessText } from "./telegram.ts";
 import { sendCustomerWhatsApp } from "./whatsapp.ts";
+import { reportError } from "../observability/report.ts";
 
 export type OrderEvent = "order.created" | "order.paid" | "order.status_changed";
 
@@ -126,7 +127,9 @@ export type Channel = "n8n" | "email" | "telegram" | "whatsapp";
 /** Número corto para hablar del pedido por WhatsApp/teléfono (no sirve para consultarlo). */
 export const shortOrderNumber = (id: string) => id.replace(/-/g, "").slice(0, 6).toUpperCase();
 
-async function sendN8n(payload: OrderNotification | StockNotification | ReviewNotification | WeeklyNotification): Promise<boolean | null> {
+async function sendN8n(
+  payload: OrderNotification | StockNotification | ReviewNotification | WeeklyNotification | ErrorNotification | BackupNotification,
+): Promise<boolean | null> {
   const url = config.n8nOrdersWebhookUrl();
   if (!url) return null;
   const body = JSON.stringify(payload);
@@ -237,14 +240,14 @@ export async function notifyOrder(
     const delivered = results.some((r) => r.status === "fulfilled" && r.value === true);
     const configured = results.some((r) => r.status === "rejected" || (r.status === "fulfilled" && r.value !== null));
 
-    for (const e of errors) console.error(`[notify] ${event} ${orderId}:`, e.reason);
+    for (const e of errors) await reportError({ source: "job", scope: `notify-${event}`, error: e.reason });
     if (!configured) console.info(`[notify] ${event} #${shortOrderNumber(orderId)} (sin canales configurados)`);
 
     const ok = delivered || !configured;
     if (ok && event !== "order.status_changed") await markNotified(orderId);
     return ok;
   } catch (err) {
-    console.error(`[notify] ${event} ${orderId}:`, err);
+    await reportError({ source: "job", scope: `notify-${event}`, error: err });
     return false;
   }
 }
@@ -321,4 +324,41 @@ export async function notifyStockAlerts(alerts: StockNotification["alerts"]): Pr
   if (results.every((r) => r.status === "fulfilled" && r.value === null)) {
     console.info(`[notify] stock.alert (sin canales configurados): ${alerts.map((a) => `${a.name}=${a.level}`).join(", ")}`);
   }
+}
+
+// ------------------------------------------------------------- errores y respaldos
+
+export interface ErrorNotification {
+  event: "error.alert";
+  error: Parameters<typeof errorAlertText>[0] & { id: string };
+  adminUrl: string;
+}
+
+/**
+ * Aviso de error al negocio (Telegram y n8n). Devuelve si salió por algún canal.
+ * Nunca lanza ni llama a reportError: un error al avisar no debe generar otro aviso.
+ */
+export async function notifyError(error: ErrorNotification["error"]): Promise<boolean> {
+  const adminUrl = `${siteUrl()}/admin`;
+  const results = await Promise.allSettled([
+    sendBusinessText(errorAlertText(error, adminUrl)),
+    sendN8n({ event: "error.alert", error, adminUrl }),
+  ]);
+  for (const x of results) if (x.status === "rejected") console.error("[notify] error.alert:", x.reason);
+  return results.some((x) => x.status === "fulfilled" && x.value === true);
+}
+
+export interface BackupNotification {
+  event: "backup.failed";
+  reason: string;
+  adminUrl: string;
+}
+
+export async function notifyBackupFailed(reason: string): Promise<void> {
+  const adminUrl = `${siteUrl()}/admin`;
+  const results = await Promise.allSettled([
+    sendBusinessText(backupFailedText(reason, adminUrl)),
+    sendN8n({ event: "backup.failed", reason, adminUrl }),
+  ]);
+  for (const x of results) if (x.status === "rejected") console.error("[notify] backup.failed:", x.reason);
 }

@@ -224,7 +224,16 @@ prerender). "Una vez por cliente" en cupones se basa en el teléfono, que no se 
 La frescura del `ts` de la firma de Mercado Pago no se valida (reenviar un aviso solo vuelve a consultar el pago).
 
 ### `GET /api/health`
-Público: `{ ok, database }`. Con `Authorization: Bearer <CRON_SECRET>`: modo e integraciones configuradas (sin valores).
+Público: `{ ok, database }`. Con `Authorization: Bearer <CRON_SECRET>`: modo e integraciones configuradas (sin valores),
+estado del respaldo (`backup: { configured, ok, lastOkAt }`) y `openErrors24h`.
+
+### Respaldos y errores (detalle en `respaldos-y-errores.md`)
+- `GET /api/cron/backup` (Bearer `CRON_SECRET`, diario 9:37 UTC): vuelca, cifra, guarda en Blob y borra los viejos.
+- `GET /api/admin/backups` estado + lista · `POST` respaldar ahora (6/h) · `GET /api/admin/backups/[name]` descarga (cifrado).
+- `GET /api/admin/errors` errores sin revisar · `PATCH { ids } | { all: true }` marcar revisados.
+- `POST /api/errors` (público, 30 por IP cada 10 min, solo mismo origen): errores del navegador.
+- `instrumentation.ts` → `onRequestError` → `lib/observability/report.ts` (`reportError`, nunca lanza).
+- Scripts: `npm run db:backup -- --out archivo.goatbk`, `npm run db:restore -- archivo.goatbk [--yes]`.
 
 ## Avisos de pedido
 

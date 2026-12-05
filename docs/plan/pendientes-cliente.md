@@ -34,6 +34,7 @@ Estado: `⬜ pendiente` · `🟨 en camino` · `✅ recibido`.
 | 15 | Revisión y aprobación de **copy**: historia, notas de cata, maridajes | Fase 4 | 11 dic | ⬜ |
 | 16 | **Leyendas** legales/sanitarias que deban ir en el sitio y en el empaque | Fase 4 | 11 dic | ⬜ |
 | 17 | **Inventario inicial** por presentación y quién lo actualiza | Fase 2 | 4 dic | ⬜ |
+| 18 | **Quién guarda la frase de los respaldos** (`BACKUP_ENCRYPTION_KEY`) y en qué gestor de contraseñas; sin ella no se pueden abrir | Lanzamiento | antes de lanzar | ⬜ |
 
 ## Decisiones que necesitamos del cliente
 - ¿Cobro con **tarjeta, OXXO, SPEI**? ¿Solo tarjeta al inicio?

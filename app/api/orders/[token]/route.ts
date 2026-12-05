@@ -7,6 +7,7 @@ import { publicOrder } from "@/lib/orders/public";
 import { getPayment } from "@/lib/payments/mercadopago";
 import { notifyOrder } from "@/lib/notify";
 import { jsonOrNull, rateLimit } from "@/lib/security";
+import { reportError } from "@/lib/observability/report";
 
 /** GET /api/orders/[token] — estado público de un pedido (sin datos de contacto completos). */
 export async function GET(_request: Request, ctx: RouteContext<"/api/orders/[token]">) {
@@ -48,7 +49,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/orders/[tok
         order = (await getOrderByToken(token)) ?? order;
       }
     } catch (err) {
-      console.error("[pedido] sincronizar pago:", err);
+      await reportError({ source: "server", scope: "payment-sync", error: err, path: "/api/orders/[token]" });
     }
   }
   return NextResponse.json(publicOrder(order), { headers: { "Cache-Control": "no-store" } });

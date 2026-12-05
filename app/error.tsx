@@ -2,11 +2,13 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
+import { reportClientError } from "@/lib/observability/client";
 
 /** Error inesperado en una página: mensaje con la voz de la marca y salida para reintentar. */
 export default function Error({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => {
     console.error(error);
+    reportClientError(error, "boundary");
   }, [error]);
 
   return (

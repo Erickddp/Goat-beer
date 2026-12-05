@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { input, type Api } from "./styles";
 import ReviewsModeration from "./ReviewsModeration";
 import ExportOrders from "./ExportOrders";
+import { BackupsPanel, ErrorsPanel } from "./SiteHealth";
 
 /**
  * Resumen del dueño (GET /api/admin/overview): ventas, lo que hay que atender, inventario con alertas
@@ -128,9 +129,13 @@ export default function OverviewPanel({
         </button>
       </section>
 
+      <ErrorsPanel api={api} reloadKey={reloadKey} />
+
       <ReviewsModeration api={api} reloadKey={reloadKey} />
 
       <ExportOrders token={token} />
+
+      <BackupsPanel api={api} token={token} reloadKey={reloadKey} />
 
       {data.top.length > 0 && (
         <section aria-labelledby="ov-top">

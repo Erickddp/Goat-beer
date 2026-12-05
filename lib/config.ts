@@ -67,6 +67,18 @@ export const config = {
   timeZone: () => process.env.BUSINESS_TIME_ZONE?.trim() || "America/Ciudad_Juarez",
   /** Vercel Blob para fotos del catálogo (Vercel lo pone solo al conectar el store). */
   blobToken: () => process.env.BLOB_READ_WRITE_TOKEN?.trim() || null,
+  /** Minutos sin repetir el aviso de un mismo error (si sigue pasando, llega un recordatorio). */
+  errorAlertQuietMinutes: () => int(process.env.ERROR_ALERT_QUIET_MINUTES, 60),
+  /** Veces que debe repetirse un error del navegador antes de avisar (extensiones y redes malas hacen ruido). */
+  errorAlertClientThreshold: () => int(process.env.ERROR_ALERT_CLIENT_THRESHOLD, 3),
+  /** "0" apaga los avisos de error por Telegram/n8n (se siguen registrando). */
+  errorAlertsEnabled: () => process.env.ERROR_ALERTS !== "0",
+  /** Frase para cifrar los respaldos (mín. 24 caracteres). Sin ella no se respalda. */
+  backupKey: () => process.env.BACKUP_ENCRYPTION_KEY?.trim() || null,
+  /** Días que se guardan los respaldos diarios. */
+  backupKeepDays: () => int(process.env.BACKUP_KEEP_DAYS, 30),
+  /** Carpeta local para respaldos cuando no hay Vercel Blob (desarrollo, servidor propio). */
+  backupDir: () => process.env.BACKUP_DIR?.trim() || null,
   resendApiKey: () => process.env.RESEND_API_KEY ?? null,
   emailFrom: () => process.env.EMAIL_FROM ?? null,
   /** Correo(s) del negocio que reciben el aviso de pedido, separados por coma. */

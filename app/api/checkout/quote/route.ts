@@ -5,6 +5,7 @@ import { parseLines } from "@/lib/orders/validate";
 import { normalizeCouponCode, quoteErrorMessage } from "@/lib/orders/pricing";
 import { listActiveZones, quote } from "@/lib/orders/repo";
 import { rateLimit, readJson } from "@/lib/security";
+import { reportError } from "@/lib/observability/report";
 
 /**
  * POST /api/checkout/quote — total antes de pagar (para el paso de datos de entrega).
@@ -65,7 +66,7 @@ export async function POST(request: Request) {
         : { ok: false, message: quoteErrorMessage(q.errors), errors: q.errors },
     });
   } catch (err) {
-    console.error("[quote]", err);
+    await reportError({ source: "server", scope: "quote", error: err, path: "/api/checkout/quote" });
     return NextResponse.json({ error: "No pudimos calcular el total." }, { status: 503 });
   }
 }

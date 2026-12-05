@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { adminGuard } from "@/lib/admin";
 import { imageInfo } from "@/lib/media/image-info";
 import { StorageNotConfiguredError, storeImage } from "@/lib/media/storage";
+import { reportError } from "@/lib/observability/report";
 
 /** Tope de Vercel para el cuerpo de una función: 4.5 MB. El panel reduce la foto antes de subirla. */
 export const MAX_UPLOAD_BYTES = 4_000_000;
@@ -42,7 +43,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ src, width: info.width, height: info.height, type: info.type }, { status: 201 });
   } catch (err) {
     if (err instanceof StorageNotConfiguredError) return NextResponse.json({ error: err.message }, { status: 503 });
-    console.error("[uploads]", err);
+    await reportError({ source: "server", scope: "uploads", error: err, path: "/api/admin/uploads" });
     return NextResponse.json({ error: "No se pudo guardar la foto. Intenta de nuevo." }, { status: 502 });
   }
 }

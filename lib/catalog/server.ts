@@ -5,6 +5,7 @@ import { beers as contentBeers, type Beer, type BeerNote } from "@/content/beers
 import { db, hasDatabase } from "@/lib/db";
 import { AVAILABLE_UNITS, EFFECTIVE_STATUS } from "./sql";
 import { readStoreStatus, STORE_OPEN, type StoreStatus } from "@/lib/settings";
+import { reportError } from "@/lib/observability/report";
 
 /**
  * Catálogo del lado del servidor.
@@ -109,7 +110,7 @@ export async function getCatalog(): Promise<Product[]> {
   try {
     return await queryCatalog();
   } catch (err) {
-    console.error("[catalog] No se pudo leer la base de datos; se usa content/products.ts:", err);
+    await reportError({ source: "server", scope: "catalog", error: err });
     return contentProducts;
   }
 }
@@ -179,7 +180,7 @@ export async function getBeers(): Promise<Beer[]> {
     const rows = await queryBeers();
     return rows.length ? rows : contentBeers;
   } catch (err) {
-    console.error("[catalog] No se pudieron leer las cervezas; se usa content/beers.ts:", err);
+    await reportError({ source: "server", scope: "catalog", error: err });
     return contentBeers;
   }
 }
@@ -197,7 +198,7 @@ export async function getStoreStatus(): Promise<StoreStatus> {
   try {
     return await readStoreStatus();
   } catch (err) {
-    console.error("[catalog] No se pudo leer el estado de la tienda:", err);
+    await reportError({ source: "server", scope: "catalog", error: err });
     return STORE_OPEN;
   }
 }

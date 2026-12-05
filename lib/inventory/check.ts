@@ -1,6 +1,7 @@
 import "server-only";
 import { syncStockAlerts } from "./alerts.ts";
 import { notifyStockAlerts } from "../notify/index.ts";
+import { reportError } from "../observability/report.ts";
 
 /**
  * Revisa niveles y avisa lo que empeoró. Para llamar con `after()` después de cualquier cosa que mueva
@@ -12,7 +13,7 @@ export async function checkStockAlerts(): Promise<number> {
     await notifyStockAlerts(alerts);
     return alerts.length;
   } catch (err) {
-    console.error("[stock] revisión de alertas:", err);
+    await reportError({ source: "job", scope: "stock-alerts", error: err });
     return 0;
   }
 }
