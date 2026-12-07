@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
 import { Fraunces, Manrope } from "next/font/google";
 import { site } from "@/content/site";
 import SmoothScroll from "@/components/providers/SmoothScroll";
@@ -11,6 +12,7 @@ import AgeGate from "@/components/hero/AgeGate";
 import SoundToggle from "@/components/hero/SoundToggle";
 import CatalogSync from "@/components/providers/CatalogSync";
 import ErrorReporter from "@/components/providers/ErrorReporter";
+import Analytics from "@/components/providers/Analytics";
 import { getStorefront } from "@/lib/catalog/server";
 import { indexable } from "@/lib/config";
 import "./globals.css";
@@ -107,6 +109,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <CatalogSync products={catalog} beers={beers} store={store} />
         <CartRoot />
         <ErrorReporter />
+        {/* usePathname lee la URL: dentro de Suspense para no frenar el prerender. */}
+        <Suspense fallback={null}>
+          <Analytics />
+        </Suspense>
         <SoundToggle />
         <DeferredCursor />
         <div aria-hidden className="film-grain" />

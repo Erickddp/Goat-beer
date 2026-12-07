@@ -10,6 +10,7 @@ import { sendBusinessText } from "@/lib/notify/telegram";
 import { dailyDigestText } from "@/lib/notify/messages";
 import { openErrorCount, purgeOldErrors, reportError } from "@/lib/observability/report";
 import { backupWarning, readBackupStatus } from "@/lib/backup/run";
+import { purgeOldEvents } from "@/lib/analytics/server";
 
 /**
  * GET /api/cron/orders — mantenimiento de pedidos.
@@ -38,6 +39,7 @@ export async function GET(request: Request) {
   }
   const purged = await purgeRateLimits();
   await purgeOldErrors().catch((err) => reportError({ source: "job", scope: "cron", error: err }));
+  await purgeOldEvents().catch((err) => reportError({ source: "job", scope: "cron", error: err }));
   // Vencer pedidos suelta inventario; y si algo se movió fuera de las rutas, aquí se alcanza.
   const stockAlerts = await checkStockAlerts();
 

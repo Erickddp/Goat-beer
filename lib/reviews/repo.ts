@@ -100,3 +100,10 @@ export async function queryPublishedReviews(limit = 24): Promise<Review[]> {
     ...(r.city && { city: r.city }),
   }));
 }
+
+/** Calificación de reseñas publicadas por presentación (todas, no solo las 24 de la vitrina). */
+export async function publishedRatings(): Promise<{ productId: string; count: number; sum: number }[]> {
+  return db()<{ productId: string; count: number; sum: number }[]>`
+    select product_id as "productId", count(*)::int as count, sum(rating)::int as sum
+    from reviews where status = 'published' and product_id is not null group by product_id`;
+}

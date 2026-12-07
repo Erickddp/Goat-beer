@@ -5,6 +5,7 @@ import { persist, createJSONStorage, type StateStorage } from "zustand/middlewar
 import { findProduct, useCatalog } from "@/lib/catalog/store";
 import { clampQty, computeTotals, maxQtyForLine, reconcileLines } from "./logic";
 import { checkMix, lineKey, normalizeMix } from "./mix";
+import { track } from "@/lib/analytics/client";
 import type { CartLine, CartProvider, CartTotals, CheckoutResult } from "./types";
 
 /** localStorage envuelto en try/catch: modo privado, cuota llena o almacenamiento bloqueado. */
@@ -116,6 +117,7 @@ export const useCart = create<CartStore>()(
             : [...s.lines, { ...line, quantity: Math.min(max, clampQty(quantity)) }];
           return { lines, bump: s.bump + 1 };
         });
+        track("add_to_cart", { id: productId, q: Math.min(max, clampQty(quantity)) });
       },
       setQuantity: (key, quantity) => {
         set((s) => ({
@@ -162,6 +164,7 @@ export const useCart = create<CartStore>()(
 
       startCheckout: async () => {
         set({ checkoutError: null });
+        track("checkout_start");
         try {
           const res = await fetch("/api/checkout/quote", {
             method: "POST",

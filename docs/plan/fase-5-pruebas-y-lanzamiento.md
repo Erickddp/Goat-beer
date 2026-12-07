@@ -27,14 +27,15 @@
 ### Observabilidad
 - [x] Registro de errores del servidor y del navegador, con aviso por Telegram/n8n y lista en el panel (`respaldos-y-errores.md`).
 - [ ] Monitoreo externo de `/api/health` (UptimeRobot o Better Stack) al tener dominio.
-- [ ] Analítica respetuosa de privacidad (Vercel Analytics, Plausible o similar) y eventos clave: agregar al carrito, iniciar pago, compra.
+- [x] Analítica propia sin cookies con eventos clave (carrito, iniciar pago, WhatsApp) y ventas reales en el panel (`estadisticas-y-google.md`).
 - [x] Alerta de pedidos atorados: resumen diario al Telegram del negocio (pagados > 12 h sin salir y pedidos por revisar).
 - [x] Respaldo diario cifrado de la base + restauración probada (`npm run db:restore`).
 - [ ] Al lanzar: poner `BACKUP_ENCRYPTION_KEY`, activar respaldos del proveedor y hacer un ensayo de restauración.
 
 ### SEO y compartir
-- [ ] Metadatos y `og-image` con el diseño final, `sitemap.xml`, `robots.txt` (hechos, activar con `SITE_INDEXABLE=1`), datos estructurados de producto y negocio local.
-- [ ] Google Business Profile y enlaces desde Instagram/Facebook.
+- [x] Datos estructurados de producto (precios, existencias, estrellas reales) y del negocio; URL canónicas.
+- [ ] Metadatos y `og-image` con el diseño final; llenar `site.local` (dirección, horario, mapa); `SITE_INDEXABLE=1` al lanzar.
+- [ ] Google Business Profile, Search Console con el sitemap y enlaces con `utm_source` desde Instagram/Facebook.
 
 ## Semana 6 (28 dic–3 ene): lanzamiento
 

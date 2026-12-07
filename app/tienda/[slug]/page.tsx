@@ -9,7 +9,9 @@ import type { BeerNote } from "@/content/beers";
 import { site } from "@/content/site";
 import t from "@/content/i18n/es";
 import { getBeerBySlug, getBeers, getCatalog } from "@/lib/catalog/server";
-import { siteUrl } from "@/lib/config";
+import { config, siteUrl } from "@/lib/config";
+import { absoluteUrl, ldJson, productJsonLd } from "@/lib/seo/jsonld";
+import { getPublishedReviews, getRatings } from "@/lib/reviews/server";
 
 /** Una página por cerveza: ficha, notas, maridajes y sus presentaciones a la venta. */
 
@@ -22,10 +24,16 @@ export async function generateMetadata({ params }: PageProps<"/tienda/[slug]">):
   const beer = await getBeerBySlug((await params).slug);
   if (!beer) return {};
   return {
-    title: `${beer.name} · ${site.brand}`,
+    // El layout agrega " · Drunk G.O.A.T. Brewery" con su plantilla.
+    title: beer.name,
     description: beer.tagline,
     alternates: { canonical: `/tienda/${beer.slug}` },
-    openGraph: { title: beer.name, description: beer.tagline, images: [{ url: beer.image.src, alt: beer.image.alt }] },
+    openGraph: {
+      title: beer.name,
+      description: beer.tagline,
+      url: `/tienda/${beer.slug}`,
+      images: [{ url: absoluteUrl(beer.image.src, siteUrl()), alt: beer.image.alt }],
+    },
   };
 }
 
@@ -60,32 +68,34 @@ async function BeerContent({ params }: Pick<PageProps<"/tienda/[slug]">, "params
   const beer = await getBeerBySlug((await params).slug);
   if (!beer) notFound();
   const products = (await getCatalog()).filter((x) => x.beerId === beer.id);
-  const prices = products
-    .filter((x) => x.status === "available" && x.priceCents !== null)
-    .map((x) => x.priceCents! / 100);
+  const ids = new Set(products.map((x) => x.id));
+  const [ratings, published] = await Promise.all([getRatings(), getPublishedReviews()]);
+  const mine = ratings.filter((r) => ids.has(r.productId));
+  const count = mine.reduce((a, r) => a + r.count, 0);
+  // Estrellas en Google solo con suficientes reseñas reales (las mismas que el home exige para mostrarlas).
+  const rating = count >= config.reviewsMinToShow() ? { count, average: mine.reduce((a, r) => a + r.sum, 0) / count } : null;
 
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Product",
-    name: beer.name,
-    description: beer.description,
-    category: "Cerveza artesanal",
-    image: `${siteUrl()}${beer.image.src}`,
-    brand: { "@type": "Brand", name: site.brand },
-    url: `${siteUrl()}/tienda/${beer.slug}`,
-    ...(prices.length > 0 && {
-      offers: {
-        "@type": "AggregateOffer",
-        priceCurrency: "MXN",
-        lowPrice: Math.min(...prices).toFixed(2),
-        highPrice: Math.max(...prices).toFixed(2),
-        offerCount: prices.length,
-        availability: products.some((x) => x.stock !== 0)
-          ? "https://schema.org/InStock"
-          : "https://schema.org/OutOfStock",
-      },
-    }),
-  };
+  const jsonLd = productJsonLd(
+    {
+      name: beer.name,
+      slug: beer.slug,
+      description: beer.description,
+      image: beer.image.src,
+      abv: beer.specs.abv,
+      volumeMl: beer.specs.volumeMl,
+      offers: products
+        .filter((x) => x.status === "available" && x.priceCents !== null && !x.mix)
+        .map((x) => ({ sku: x.id, name: x.name, priceCents: x.priceCents!, inStock: x.stock !== 0 })),
+      rating,
+      reviews: rating
+        ? published
+            .filter((r) => ids.has(r.productId))
+            .map((r) => ({ author: r.authorName, rating: r.rating, body: r.body, date: r.createdAt }))
+        : [],
+    },
+    site,
+    siteUrl(),
+  );
 
   const stats = [
     { label: p.abv, value: `${beer.specs.abv}%` },
@@ -98,7 +108,7 @@ async function BeerContent({ params }: Pick<PageProps<"/tienda/[slug]">, "params
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
+        dangerouslySetInnerHTML={{ __html: ldJson(jsonLd) }}
       />
 
       <section aria-labelledby="beer-title" className="relative overflow-hidden pb-section pt-32 md:pt-44">

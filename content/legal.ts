@@ -111,6 +111,7 @@ export const privacyNotice: LegalDoc = {
       title: "Lo que se guarda en tu navegador",
       blocks: [
         "El sitio guarda en tu propio navegador (almacenamiento local) tu carrito, que confirmaste ser mayor de edad, tu preferencia de sonido y, para tu siguiente compra, tus datos de entrega. No usamos cookies de publicidad ni de rastreo de terceros. Puedes borrar todo esto desde la configuración de tu navegador.",
+        "Para saber cuántas personas nos visitan y qué páginas funcionan, contamos visitas con un sistema propio y sin cookies: registramos la página, de qué sitio llegaste, el tipo de dispositivo y acciones como agregar al carrito. Con tu IP y tu navegador calculamos un código que cambia cada día y no guardamos la IP, así que no podemos saber quién eres ni seguirte de un día a otro. Si activas \"No rastrear\" o Global Privacy Control en tu navegador, no se cuenta nada. Estos registros se borran a los 13 meses.",
       ],
     },
     {

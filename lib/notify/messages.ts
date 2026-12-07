@@ -247,6 +247,7 @@ export function weeklyReportText(
     customers: { new: number; returning: number };
     pickupShare: number;
     reviewsPending: number;
+    traffic?: { visitors: number; whatsappClicks: number };
   },
   adminUrl: string,
 ): string {
@@ -265,6 +266,11 @@ export function weeklyReportText(
     lines.push(`🧾 Ticket promedio: ${mxn(r.sales.avgCents)}`);
     lines.push(`👥 Clientes nuevos: ${r.customers.new} · repiten: ${r.customers.returning}`);
     if (r.pickupShare > 0) lines.push(`🏪 Recogen en la cervecería: ${Math.round(r.pickupShare * 100)}%`);
+  }
+  if (r.traffic && r.traffic.visitors > 0) {
+    const conv = r.sales.count > 0 ? ` · compran ${((r.sales.count / r.traffic.visitors) * 100).toFixed(1)}%` : "";
+    const wa = r.traffic.whatsappClicks > 0 ? ` · ${r.traffic.whatsappClicks} a WhatsApp` : "";
+    lines.push(`👀 Visitantes: ${r.traffic.visitors}${conv}${wa}`);
   }
   if (r.top.length > 0) {
     lines.push("", "🏆 <b>Lo más vendido</b>");

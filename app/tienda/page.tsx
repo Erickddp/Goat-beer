@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import ShopGrid from "@/components/shop/ShopGrid";
 import Order from "@/components/sections/Order";
 import { BarrelIcon, SnowIcon, TruckIcon } from "@/components/ui/Icons";
-import { site } from "@/content/site";
 import t from "@/content/i18n/es";
 import { getStorefront } from "@/lib/catalog/server";
 
 export const metadata: Metadata = {
-  title: `${t.shop.eyebrow} · ${site.brand}`,
+  // El layout agrega " · Drunk G.O.A.T. Brewery".
+  title: t.shop.eyebrow,
   description: t.shop.pageIntro,
+  alternates: { canonical: "/tienda" },
 };
 
 const PERK_ICONS = [TruckIcon, SnowIcon, BarrelIcon];

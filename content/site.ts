@@ -26,6 +26,28 @@ export interface SiteConfig {
     notes: string;
   };
   social: SocialLink[];
+  /**
+   * Ficha pública del negocio para Google (datos estructurados y Perfil de Negocio).
+   * Debe coincidir letra por letra con lo que se ponga en Google Business Profile.
+   * `streetAddress: null` = solo reparto a domicilio: se publica como Organización, sin dirección.
+   */
+  local: {
+    /** Calle y número del punto de venta o recogida (no el fiscal si es distinto). */
+    streetAddress: string | null;
+    locality: string;
+    region: string;
+    postalCode: string | null;
+    country: "MX";
+    geo: { lat: number; lng: number } | null;
+    /** Horario de atención/entregas. Días en formato schema.org: Mo Tu We Th Fr Sa Su. */
+    openingHours: { days: ("Mo" | "Tu" | "We" | "Th" | "Fr" | "Sa" | "Su")[]; opens: string; closes: string }[];
+    /** "$", "$$"… según el ticket típico. */
+    priceRange: string | null;
+    /** Enlace "Cómo llegar" de Google Maps, cuando exista el perfil. */
+    mapsUrl: string | null;
+    /** Zonas donde se reparte (además de la ciudad). */
+    areaServed: string[];
+  };
   legal: {
     minimumAge: number;
     responsibleDrinking: string;
@@ -67,6 +89,18 @@ export const site: SiteConfig = {
     { network: "instagram", label: "Instagram", url: null }, // TODO: confirmar
     { network: "facebook", label: "Facebook", url: null }, // TODO: confirmar
   ],
+  local: {
+    streetAddress: null, // TODO: dirección pública (cervecería o punto de recogida), si la hay
+    locality: "Ciudad Juárez",
+    region: "Chihuahua",
+    postalCode: null, // TODO
+    country: "MX",
+    geo: null, // TODO: { lat: 31.69, lng: -106.42 } exactos del punto de venta
+    openingHours: [], // TODO: horario real, p. ej. [{ days: ["Th", "Fr", "Sa"], opens: "14:00", closes: "21:00" }]
+    priceRange: "$$",
+    mapsUrl: null, // TODO: al crear el Perfil de Negocio de Google
+    areaServed: ["Ciudad Juárez"],
+  },
   legal: {
     minimumAge: 18,
     responsibleDrinking: "Evita el exceso.",
@@ -80,7 +114,7 @@ export const site: SiteConfig = {
       address: null, // TODO: domicilio fiscal
       privacyEmail: null, // TODO
     },
-    legalUpdated: "2026-12-04",
+    legalUpdated: "2026-12-07",
   },
 };
 

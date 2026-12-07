@@ -19,6 +19,8 @@ export interface WeeklyReport {
   customers: { new: number; returning: number };
   pickupShare: number;
   reviewsPending: number;
+  /** Visitas de la semana (personas por día, sumadas) y clics a WhatsApp. Opcional: reportes viejos no lo traen. */
+  traffic?: { visitors: number; whatsappClicks: number };
 }
 
 export async function weeklyReport(now = new Date()): Promise<WeeklyReport> {
@@ -66,6 +68,10 @@ export async function weeklyReport(now = new Date()): Promise<WeeklyReport> {
       where status in ${sql.unsafe(PAID)} and paid_at >= ${w.start} and paid_at < ${end}`,
     sql<{ n: number }[]>`select count(*)::int as n from reviews where status = 'pending'`,
   ]);
+  const [traffic] = await sql<{ visitors: number; whatsapp: number }[]>`
+    select count(distinct (visitor, (created_at at time zone ${tz})::date)) filter (where name = 'pageview')::int as visitors,
+           count(*) filter (where name = 'whatsapp_click')::int as whatsapp
+    from analytics_events where created_at >= ${w.start} and created_at < ${end}`;
 
   return {
     weekStart: w.week_start,
@@ -76,5 +82,6 @@ export async function weeklyReport(now = new Date()): Promise<WeeklyReport> {
     customers: { new: cust.new, returning: cust.returning },
     pickupShare: pickup.share,
     reviewsPending: rev.n,
+    traffic: { visitors: traffic.visitors, whatsappClicks: traffic.whatsapp },
   };
 }

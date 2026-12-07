@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import CatalogPanel from "./CatalogPanel";
 import OverviewPanel from "./OverviewPanel";
+import StatsPanel from "./StatsPanel";
 
-type Section = "resumen" | "pedidos" | "tienda";
-const SECTION_LABEL: Record<Section, string> = { resumen: "Resumen", pedidos: "Pedidos", tienda: "Tienda" };
+type Section = "resumen" | "pedidos" | "tienda" | "estadisticas";
+const SECTION_LABEL: Record<Section, string> = { resumen: "Resumen", pedidos: "Pedidos", tienda: "Tienda", estadisticas: "Estadísticas" };
 
 /**
  * Panel del negocio sobre /api/admin/orders. El token se guarda solo en esta pestaña (sessionStorage).
@@ -315,13 +316,13 @@ function Orders({ token, onLogout }: { token: string; onLogout: () => void }) {
         </div>
         <div className="flex flex-wrap gap-2">
           <div role="group" aria-label="Sección" className="flex rounded-md border border-gold/30 p-1">
-            {(["resumen", "pedidos", "tienda"] as const).map((s) => (
+            {(["resumen", "pedidos", "tienda", "estadisticas"] as const).map((s) => (
               <button
                 key={s}
                 type="button"
                 aria-pressed={section === s}
                 onClick={() => setSection(s)}
-                className={`min-h-9 cursor-pointer rounded px-4 text-sm transition-colors ${
+                className={`min-h-9 cursor-pointer rounded px-2.5 text-sm transition-colors sm:px-4 ${
                   section === s ? "bg-gold text-ink" : "text-foam-muted hover:text-foam"
                 }`}
               >
@@ -348,6 +349,8 @@ function Orders({ token, onLogout }: { token: string; onLogout: () => void }) {
 
       {section === "resumen" ? (
         <OverviewPanel api={api} token={token} reloadKey={reloadKey} onGo={setSection} />
+      ) : section === "estadisticas" ? (
+        <StatsPanel api={api} />
       ) : section === "tienda" ? (
         <CatalogPanel api={api} />
       ) : (

@@ -227,6 +227,11 @@ La frescura del `ts` de la firma de Mercado Pago no se valida (reenviar un aviso
 Público: `{ ok, database }`. Con `Authorization: Bearer <CRON_SECRET>`: modo e integraciones configuradas (sin valores),
 estado del respaldo (`backup: { configured, ok, lastOkAt }`) y `openErrors24h`.
 
+### Estadísticas y Google (detalle en `estadisticas-y-google.md`)
+- `POST /api/e` (público, sin cookies, 300 por IP cada 10 min): pageview, add_to_cart, checkout_start, whatsapp_click, social_click.
+- `GET /api/admin/stats?days=7|30|90|365`: visitantes, fuentes, páginas, dispositivos, embudo y ventas contra el periodo anterior.
+- JSON-LD: `lib/seo/jsonld.ts` (negocio en `/`, producto con ofertas y estrellas reales en `/tienda/[slug]`).
+
 ### Respaldos y errores (detalle en `respaldos-y-errores.md`)
 - `GET /api/cron/backup` (Bearer `CRON_SECRET`, diario 9:37 UTC): vuelca, cifra, guarda en Blob y borra los viejos.
 - `GET /api/admin/backups` estado + lista · `POST` respaldar ahora (6/h) · `GET /api/admin/backups/[name]` descarga (cifrado).
