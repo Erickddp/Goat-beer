@@ -67,7 +67,7 @@ export default function Tasting() {
             }),
         });
 
-        gsap.from(q("[data-eyebrow], [data-warmth]"), {
+        gsap.from(q("[data-warmth]"), {
           opacity: 0,
           y: 20,
           stagger: 0.15,
@@ -86,10 +86,10 @@ export default function Tasting() {
         );
 
         const cards = q<HTMLElement>("[data-card]");
-        cards.forEach((card, i) => {
+        cards.forEach((card) => {
           gsap.set(card, {
-            y: 160,
-            rotation: i % 2 ? 7 : -7,
+            y: 40,
+            rotation: 0,
             opacity: 0,
             transformOrigin: "50% 100%",
           });
@@ -136,43 +136,32 @@ export default function Tasting() {
         <div className="absolute inset-0 bg-gradient-to-b from-transparent via-ink/60 to-ink" />
       </div>
 
-      <div className="relative mx-auto max-w-site px-gutter">
-        <div className="grid gap-8 lg:grid-cols-12 lg:items-end">
-          <SectionHeader
-            index="05"
-            eyebrow={t.tasting.eyebrow}
-            title={t.tasting.title}
-            id="tasting-title"
-            className="lg:col-span-7 [perspective:800px]"
-          />
-          <p data-warmth className="max-w-md text-lg text-foam-muted lg:col-span-5 lg:justify-self-end">
-            {t.tasting.warmth}
-          </p>
+      {/* Titular fijo a la izquierda; las notas pasan a la derecha, sin cajas: se leen como una cata, de la nariz al final. */}
+      <div className="relative mx-auto grid max-w-site gap-14 px-gutter lg:grid-cols-12 lg:gap-8">
+        <div className="lg:col-span-5">
+          <div className="lg:sticky lg:top-32">
+            <SectionHeader title={t.tasting.title} id="tasting-title" className="[perspective:800px]" />
+            <p data-warmth className="mt-8 max-w-sm text-lg text-foam-muted">
+              {t.tasting.warmth}
+            </p>
+          </div>
         </div>
 
-        <ul className="mt-16 grid gap-5 sm:grid-cols-2 lg:mt-24 lg:grid-cols-4">
-          {t.tasting.notes.map((note, i) => (
-            <li key={note.id} data-card>
-              <article className="group relative flex h-full min-h-[22rem] flex-col rounded-lg bg-stout p-7 shadow-gold-sm inset-shadow-stout transition-shadow duration-300 ease-brew hover:shadow-gold-md lg:p-8">
-                <span
-                  aria-hidden
-                  className="absolute right-7 top-7 font-display text-sm tabular-nums text-foam-faint"
-                >
-                  0{i + 1}
-                </span>
-                <svg
-                  aria-hidden
-                  viewBox="0 0 48 48"
-                  className="size-14 fill-none stroke-gold transition-transform duration-500 ease-brew group-hover:-rotate-6"
-                  strokeWidth={1.5}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  {ICONS[note.id]}
-                </svg>
-                <h3 className="mt-auto pt-12 font-display text-3xl font-light text-foam">{note.title}</h3>
-                <p className="mt-3 text-foam-muted">{note.body}</p>
-              </article>
+        <ul className="space-y-14 lg:col-span-6 lg:col-start-7 lg:space-y-20 lg:pt-4">
+          {t.tasting.notes.map((note) => (
+            <li key={note.id} data-card className="grid grid-cols-[3.5rem_1fr] gap-x-6 sm:grid-cols-[4.5rem_1fr]">
+              <svg
+                aria-hidden
+                viewBox="0 0 48 48"
+                className="row-span-2 mt-1 size-14 fill-none stroke-gold sm:size-[4.5rem]"
+                strokeWidth={1.25}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                {ICONS[note.id]}
+              </svg>
+              <h3 className="font-display text-[clamp(2rem,4vw,3.25rem)] font-light leading-none text-foam">{note.title}</h3>
+              <p className="mt-4 max-w-[46ch] text-lg text-foam-muted">{note.body}</p>
             </li>
           ))}
         </ul>

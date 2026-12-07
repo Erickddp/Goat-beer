@@ -102,3 +102,12 @@ Regla de oro (literal): si en un viewport hay más de ~10% de oro, sobra oro.
 - [ ] Responsive: 375, 768, 1280, 1920 — sin scroll horizontal
 - [ ] Nada oculto detrás del header fijo
 - [ ] "Evita el exceso" y "Prohibida la venta a menores de edad" visibles
+
+## Revisión 2026-12-07: quitar lo "de plantilla"
+- **Sin eyebrows numerados** ("04 —— FICHA TÉCNICA"): las secciones del home no son una secuencia; el titular basta. Los números solo donde hay orden real (capítulos del hero: Destápala → Sírvela → Disfrútala).
+- **Etiquetas en minúscula normal** (`text-eyebrow` = 13 px, peso 500, sin tracking ni mayúsculas). La única excepción es "BREWERY" del wordmark (es logotipo).
+- **Fraunces con eje `SOFT` 100** en todo `.font-display`: letras redondas, de espuma.
+- **Una sola voz en titulares**: nada de una palabra suelta en dorado itálico ("Mezquite Stout" va completo en espuma).
+- **El momento memorable** fuera del hero es la ficha técnica dentro del **óvalo dorado de la etiqueta** (doble trazo y texto en arco); en móvil el óvalo es vertical.
+- **Menos tarjetas iguales**: notas de cata como lista abierta con titular fijo; maridaje con la foto a sangre y el texto encima; zona y redes sin cajas, separadas por una sola línea dorada.
+- La cuadrícula de la tienda se adapta a cuántos productos hay (con 2 no se estira a 4 columnas).

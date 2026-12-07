@@ -19,7 +19,7 @@ export default async function ShopPage({ locale }: { locale: Locale }) {
           className="pointer-events-none absolute left-1/2 top-0 size-[60rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-ruby/40 blur-[140px]"
         />
         <div className="relative mx-auto max-w-site px-gutter">
-          <p className="mb-5 flex items-center gap-3 text-eyebrow uppercase text-gold">
+          <p className="mb-5 flex items-center gap-3 text-eyebrow text-gold">
             <span aria-hidden className="h-px w-10 bg-gold-deep" />
             {t.shop.eyebrow}
           </p>

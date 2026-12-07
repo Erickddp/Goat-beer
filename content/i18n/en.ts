@@ -94,6 +94,7 @@ const en: Dictionary = {
     ibuNote: "Balances the mesquite sweetness without stealing the show.",
     srm: "Color",
     srmNote: "Black at first sight, ruby against the light.",
+    labelArc: "Made on the border",
     srmScaleTitle: "SRM scale",
     srmScaleLabels: ["Pilsner", "Amber", "Brown", "Stout", "Moonless night"],
     srmCaption: "Mezquite Stout hits 30 out of 40. Darker than the office coffee.",

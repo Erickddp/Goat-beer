@@ -21,7 +21,7 @@ export default function PresentationPicker({
   const name = useId();
   return (
     <fieldset className="mt-5">
-      <legend className="text-eyebrow uppercase text-foam-faint">{t.shop.presentation}</legend>
+      <legend className="text-eyebrow text-foam-faint">{t.shop.presentation}</legend>
       <div className="mt-2 flex flex-wrap gap-2">
         {options.map((o) => {
           const unit = o.unitsPerPack > 1 && o.unitPriceCents !== null ? t.language.price(o.unitPriceCents) : null;

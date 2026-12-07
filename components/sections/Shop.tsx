@@ -18,7 +18,7 @@ export default async function Shop({ locale }: { locale: Locale }) {
       />
       <div className="mx-auto max-w-site px-gutter">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <SectionHeader index="08" eyebrow={t.shop.eyebrow} title={t.shop.title} id="shop-title" />
+          <SectionHeader title={t.shop.title} id="shop-title" />
           <p className="max-w-sm text-lg text-foam-muted">{t.shop.intro}</p>
         </div>
 

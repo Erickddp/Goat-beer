@@ -36,7 +36,7 @@ export default function CheckoutModal() {
           <CloseIcon className="size-5" />
         </button>
 
-        <p className="text-eyebrow uppercase text-gold">{t.checkout.eyebrow}</p>
+        <p className="text-eyebrow text-gold">{t.checkout.eyebrow}</p>
         <h2 id="checkout-title" className="mt-3 font-display text-display-md font-light text-balance">
           {t.cart.checkoutSoonTitle}
         </h2>

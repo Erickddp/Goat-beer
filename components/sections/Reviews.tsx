@@ -28,7 +28,7 @@ function ReviewCard({ review }: { review: Review }) {
       <blockquote className="mt-5 flex-1 font-display text-xl font-light text-foam">“{review.body}”</blockquote>
       <figcaption className="mt-6 text-sm text-foam-muted">
         {review.authorName}
-        {review.city && <span className="text-foam-faint"> · {review.city}</span>}
+        {review.city && <span className="text-foam-faint">, {review.city}</span>}
         {review.verifiedPurchase && <span className="ml-2 text-gold">{t.reviews.verified}</span>}
       </figcaption>
     </figure>
@@ -46,7 +46,7 @@ function ExampleCard({ rating, hint }: { rating: number; hint: string }) {
       aria-label={`${t.reviews.exampleBadge}: ${hint}`}
       className="relative flex h-full flex-col rounded-lg border border-dashed border-gold/30 bg-stout/60 p-7"
     >
-      <span className="absolute right-5 top-5 rounded-pill border border-gold/50 px-3 py-1 text-[0.7rem] font-bold uppercase tracking-[0.18em] text-gold">
+      <span className="absolute right-5 top-5 rounded-pill border border-gold/50 px-3 py-1 text-[0.7rem] font-bold text-gold">
         {t.reviews.exampleBadge}
       </span>
       <div className="opacity-50">
@@ -105,7 +105,7 @@ export default function Reviews({ items = reviews, minToShow = 1 }: { items?: Re
     <section ref={root} id="resenas" aria-labelledby="reviews-title" className="cv-auto relative overflow-hidden bg-stout/40 py-section">
       <div className="mx-auto max-w-site px-gutter">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <SectionHeader index="09" eyebrow={t.reviews.eyebrow} title={t.reviews.title} id="reviews-title" />
+          <SectionHeader title={t.reviews.title} id="reviews-title" />
           {!hasReal && (
             <p data-note className="max-w-sm text-foam-muted">
               {t.reviews.exampleNote}

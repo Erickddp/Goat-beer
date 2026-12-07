@@ -64,11 +64,6 @@ export default function Order() {
       <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-ink via-ink/70 to-ink" />
 
       <div className="relative mx-auto flex max-w-site flex-col items-center px-gutter text-center">
-        <p data-order-fade className="mb-5 flex items-center gap-3 text-eyebrow uppercase text-gold">
-          <span className="font-display tabular-nums">10</span>
-          <span aria-hidden className="h-px w-10 bg-gold-deep" />
-          {t.order.eyebrow}
-        </p>
         <h2
           id="order-title"
           data-order-title
@@ -103,23 +98,25 @@ export default function Order() {
           )}
         </div>
 
-        <div data-order-fade className="mt-16 grid w-full max-w-3xl gap-4 text-left sm:grid-cols-2">
-          <div className="rounded-lg border border-gold/15 bg-stout/70 p-6 backdrop-blur-md">
-            <p className="flex items-center gap-2 text-eyebrow uppercase text-foam-faint">
+        {/* Zona y redes: dos datos, sin cajas; los separa una sola línea dorada. */}
+        <dl data-order-fade className="mt-20 grid w-full max-w-3xl gap-10 text-left sm:grid-cols-2 sm:gap-0">
+          <div className="sm:pr-10">
+            <dt className="flex items-center gap-2 text-eyebrow text-foam-muted">
               <PinIcon className="size-4 text-gold" />
               {t.order.deliveryZone}
-            </p>
-            <p className="mt-3 font-display text-2xl text-foam">{site.delivery.zones.join(" · ")}</p>
-            <p className="mt-2 text-sm text-foam-muted">{t.site.deliveryNotes}</p>
+            </dt>
+            <dd className="mt-3">
+              <span className="block font-display text-3xl font-light text-foam">{site.delivery.zones.join(", ")}</span>
+              <span className="mt-2 block text-foam-muted">{t.site.deliveryNotes}</span>
+            </dd>
           </div>
-          <div className="rounded-lg border border-gold/15 bg-stout/70 p-6 backdrop-blur-md">
-            <p className="text-eyebrow uppercase text-foam-faint">{t.order.follow}</p>
-            <p className="mt-3 font-display text-2xl text-foam">
-              {site.social.map((s) => s.label).join(" · ")}
-            </p>
-            <SocialLinks className="mt-4" pendingLabel={t.order.socialPending} />
+          <div className="sm:border-l sm:border-gold/25 sm:pl-10">
+            <dt className="text-eyebrow text-foam-muted">{t.order.follow}</dt>
+            <dd className="mt-3">
+              <SocialLinks withLabels pendingLabel={t.order.socialPending} />
+            </dd>
           </div>
-        </div>
+        </dl>
       </div>
     </section>
   );

@@ -114,7 +114,7 @@ async function BeerContent({ slug, locale }: { slug: Promise<string>; locale: Lo
             <Link href={pathFor(locale, "shop")} className="inline-flex min-h-11 items-center text-sm text-foam-muted hover:text-foam">
               ← {p.back}
             </Link>
-            <p className="mt-4 flex items-center gap-3 text-eyebrow uppercase text-gold">
+            <p className="mt-4 flex items-center gap-3 text-eyebrow text-gold">
               <span aria-hidden className="h-px w-10 bg-gold-deep" />
               {beer.style}
             </p>
@@ -127,7 +127,7 @@ async function BeerContent({ slug, locale }: { slug: Promise<string>; locale: Lo
             <dl className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-4">
               {stats.map((s) => (
                 <div key={s.label} className="rounded-lg border border-gold/15 bg-stout/60 p-4">
-                  <dt className="text-xs uppercase tracking-[0.16em] text-foam-faint">{s.label}</dt>
+                  <dt className="text-xs text-foam-faint">{s.label}</dt>
                   <dd className="mt-1 font-display text-2xl tabular-nums text-gold">{s.value}</dd>
                 </div>
               ))}
@@ -150,7 +150,7 @@ async function BeerContent({ slug, locale }: { slug: Promise<string>; locale: Lo
         <NoteList title={p.ingredients} items={beer.ingredients} />
         <div>
           <NoteList title={p.pairings} items={beer.pairings} />
-          <h2 className="mt-10 text-eyebrow uppercase text-gold">{p.serving}</h2>
+          <h2 className="mt-10 text-eyebrow text-gold">{p.serving}</h2>
           <p className="mt-3 text-foam-muted">{beer.serving}</p>
         </div>
       </section>
@@ -177,7 +177,7 @@ async function BeerContent({ slug, locale }: { slug: Promise<string>; locale: Lo
 function NoteList({ title, items }: { title: string; items: readonly BeerNote[] }) {
   return (
     <div>
-      <h2 className="text-eyebrow uppercase text-gold">{title}</h2>
+      <h2 className="text-eyebrow text-gold">{title}</h2>
       <ul className="mt-5 space-y-5">
         {items.map((n) => (
           <li key={n.id} className="border-l border-gold/25 pl-4">

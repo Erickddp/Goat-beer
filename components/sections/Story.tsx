@@ -114,8 +114,8 @@ export default function Story() {
 
       <div className="relative mx-auto grid max-w-site gap-14 px-gutter lg:grid-cols-12 lg:gap-10">
         <div className="lg:col-span-5 lg:pt-16">
-          <SectionHeader index="03" eyebrow={t.story.eyebrow} title={t.story.title} id="story-title" />
-          <p data-coords className="mt-6 font-display text-sm tabular-nums tracking-widest text-foam-faint">
+          <SectionHeader title={t.story.title} id="story-title" />
+          <p data-coords className="mt-6 font-display text-sm tabular-nums text-foam-faint">
             {t.story.coords}
           </p>
           <div className="mt-10 max-w-[38rem] space-y-6 text-lg text-foam-muted">
@@ -148,7 +148,7 @@ export default function Story() {
           />
           <figcaption
             data-figure-caption
-            className="absolute bottom-5 left-5 right-5 flex items-center gap-3 text-eyebrow uppercase text-foam"
+            className="absolute bottom-5 left-5 right-5 flex items-center gap-3 text-eyebrow text-foam"
           >
             <span aria-hidden className="size-1.5 rounded-full bg-gold" />
             {t.story.place}

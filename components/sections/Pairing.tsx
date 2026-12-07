@@ -117,11 +117,6 @@ export default function Pairing() {
       <div data-pin className="flex h-svh flex-col overflow-hidden py-10 md:py-16">
         <div className="mx-auto flex w-full max-w-site flex-col gap-4 px-gutter md:flex-row md:items-end md:justify-between">
           <header>
-            <p data-eyebrow className="mb-4 flex items-center gap-3 text-eyebrow uppercase text-gold">
-              <span className="font-display tabular-nums">07</span>
-              <span aria-hidden className="h-px w-10 bg-gold-deep" />
-              {t.pairing.eyebrow}
-            </p>
             <h2
               id="pairing-title"
               data-title
@@ -140,7 +135,7 @@ export default function Pairing() {
           className="mt-8 flex-1 snap-x snap-mandatory scroll-px-gutter overflow-x-auto overscroll-x-contain md:mt-12"
         >
           <ul data-track className="flex h-full w-max gap-5 px-gutter md:gap-8">
-            {t.pairing.items.map((item, i) => {
+            {t.pairing.items.map((item) => {
               const src = IMAGES[item.id];
               return (
                 <li
@@ -148,8 +143,8 @@ export default function Pairing() {
                   data-card
                   className="w-[82vw] shrink-0 snap-start sm:w-[60vw] lg:w-[38vw] xl:w-[34vw]"
                 >
-                  <article className="flex h-full flex-col overflow-hidden rounded-lg bg-ink shadow-gold-sm">
-                    <div className="relative min-h-[8rem] flex-1 overflow-hidden">
+                  <article className="relative h-full overflow-hidden rounded-sm bg-ink">
+                    <div className="absolute inset-0 overflow-hidden">
                       {src ? (
                         <div data-card-img className="absolute inset-y-0 -inset-x-[10%]">
                           <Image
@@ -172,18 +167,13 @@ export default function Pairing() {
                         </div>
                       )}
                       {!src && (
-                        <span className="absolute bottom-4 left-4 rounded-pill border border-foam/20 px-3 py-1 text-eyebrow uppercase text-foam-muted">
+                        <span className="absolute left-4 top-4 rounded-pill border border-foam/20 px-3 py-1 text-eyebrow text-foam-muted">
                           {t.pairing.imagePending}
                         </span>
                       )}
-                      <span
-                        aria-hidden
-                        className="absolute right-4 top-4 grid size-11 place-items-center rounded-full bg-ink/70 font-display text-sm tabular-nums text-gold backdrop-blur-md"
-                      >
-                        0{i + 1}
-                      </span>
                     </div>
-                    <div className="p-6 lg:p-8">
+                    <div aria-hidden className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-ink via-ink/75 to-transparent" />
+                    <div className="absolute inset-x-0 bottom-0 p-6 lg:p-10">
                       <h3 data-card-text className="font-display text-3xl font-light text-foam lg:text-4xl">
                         {item.title}
                       </h3>
@@ -200,7 +190,7 @@ export default function Pairing() {
               data-card
               className="flex w-[82vw] shrink-0 snap-start items-center sm:w-[60vw] lg:w-[34vw] xl:w-[28vw]"
             >
-              <div className="flex h-full w-full flex-col justify-center rounded-lg border border-dashed border-gold/40 p-8 lg:p-12">
+              <div className="flex h-full w-full flex-col justify-center p-8 lg:p-12">
                 <p data-card-text className="font-display text-display-md font-light italic text-foam">
                   {t.pairing.outroTitle}
                 </p>

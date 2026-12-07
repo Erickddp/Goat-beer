@@ -180,11 +180,6 @@ export default function Ingredients() {
         {/* Panel */}
         <div className="pointer-events-none relative mx-auto flex max-w-site px-gutter xl:absolute xl:inset-0 xl:items-center xl:justify-end">
           <div data-panel className="pointer-events-auto w-full max-w-xl pt-12 xl:w-[36%] xl:pt-0">
-            <p data-eyebrow className="mb-5 flex items-center gap-3 text-eyebrow uppercase text-gold">
-              <span className="font-display tabular-nums">06</span>
-              <span aria-hidden className="h-px w-10 bg-gold-deep" />
-              {t.ingredients.eyebrow}
-            </p>
             <h2
               id="ingredients-title"
               data-title

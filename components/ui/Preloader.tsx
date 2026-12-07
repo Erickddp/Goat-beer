@@ -119,7 +119,7 @@ export default function Preloader() {
             />
           </div>
         </div>
-        <p data-brand className="mt-6 text-eyebrow uppercase text-gold">
+        <p data-brand className="mt-6 text-eyebrow text-gold">
           Drunk G.O.A.T. Brewery
         </p>
         <p className="mt-2 font-display text-sm tabular-nums text-foam-faint">

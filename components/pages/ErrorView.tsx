@@ -18,7 +18,7 @@ export default function ErrorView({ error, retry }: { error: unknown; retry: () 
   return (
     <main id="contenido" className="flex flex-1 items-center">
       <section className="mx-auto max-w-xl px-gutter py-section text-center">
-        <p className="text-eyebrow uppercase text-gold">{t.eyebrow}</p>
+        <p className="text-eyebrow text-gold">{t.eyebrow}</p>
         <h1 className="mt-3 font-display text-display-md font-light">{t.heading}</h1>
         <p className="mt-6 text-lg text-foam-muted">
           {t.body}

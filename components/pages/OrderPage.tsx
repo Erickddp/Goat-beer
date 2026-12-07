@@ -89,7 +89,7 @@ async function OrderStatus({ token: tokenP, searchParams, locale }: { token: Pro
     <>
       {(paid || manualPending) && <ClearCart />}
       <LiveRefresh token={token} status={o.status} paymentId={o.status === "pending" ? paymentId : null} />
-      <p className="text-sm uppercase tracking-[0.2em] text-gold">{op.eyebrow(o.number)}</p>
+      <p className="text-sm text-gold">{op.eyebrow(o.number)}</p>
       <h1 className="mt-3 font-display text-display-md font-light" aria-live="polite">
         {heading}
       </h1>

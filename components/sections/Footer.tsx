@@ -23,7 +23,7 @@ export default function Footer({ locale }: { locale: Locale }) {
           <p className="font-display text-display-md font-light italic text-gold">
             {t.site.responsibleDrinking}
           </p>
-          <p className="text-lg font-semibold uppercase tracking-[0.12em] text-foam">
+          <p className="text-lg font-semibold text-foam">
             {t.site.underageNotice}
           </p>
         </div>
@@ -38,7 +38,7 @@ export default function Footer({ locale }: { locale: Locale }) {
         </div>
 
         <nav aria-label={t.footer.navTitle} className="lg:col-span-4">
-          <p className="text-eyebrow uppercase text-foam-faint">{t.footer.navTitle}</p>
+          <p className="text-eyebrow text-foam-faint">{t.footer.navTitle}</p>
           <ul className="mt-4 grid grid-cols-2 gap-x-6">
             {NAV.map((n) => (
               <li key={n.href}>
@@ -54,7 +54,7 @@ export default function Footer({ locale }: { locale: Locale }) {
         </nav>
 
         <div className="lg:col-span-3">
-          <p className="text-eyebrow uppercase text-foam-faint">{t.footer.socialTitle}</p>
+          <p className="text-eyebrow text-foam-faint">{t.footer.socialTitle}</p>
           <SocialLinks className="mt-4" pendingLabel={t.order.socialPending} />
         </div>
       </div>

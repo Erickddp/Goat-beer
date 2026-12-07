@@ -260,7 +260,7 @@ function DetailsForm() {
     >
       <header className="flex items-start justify-between gap-4 border-b border-gold/10 px-6 py-5">
         <div>
-          <p className="text-eyebrow uppercase text-gold">{t.checkout.eyebrow}</p>
+          <p className="text-eyebrow text-gold">{t.checkout.eyebrow}</p>
           <h2 id="checkout-details-title" className="mt-1 font-display text-2xl font-light">
             {pickup ? t.checkout.titlePickup : t.checkout.title}
           </h2>
@@ -280,7 +280,7 @@ function DetailsForm() {
 
         {hasPickup && hasDelivery && (
           <fieldset>
-            <legend className="mb-3 text-eyebrow uppercase text-foam-faint">{t.checkout.methodLegend}</legend>
+            <legend className="mb-3 text-eyebrow text-foam-faint">{t.checkout.methodLegend}</legend>
             <div className="grid grid-cols-2 gap-2" role="radiogroup">
               {(["delivery", "pickup"] as const).map((m) => (
                 <label
@@ -307,7 +307,7 @@ function DetailsForm() {
         )}
 
         <fieldset className="space-y-4">
-          <legend className="text-eyebrow uppercase text-foam-faint">{t.checkout.contact}</legend>
+          <legend className="text-eyebrow text-foam-faint">{t.checkout.contact}</legend>
           <Field label={t.checkout.name} error={errors["customer.name"]} required>
             {(p) => (
               <input
@@ -348,7 +348,7 @@ function DetailsForm() {
         </fieldset>
 
         <fieldset className="space-y-4">
-          <legend className="text-eyebrow uppercase text-foam-faint">
+          <legend className="text-eyebrow text-foam-faint">
             {pickup ? t.checkout.pickupTitle : t.checkout.address}
           </legend>
           {methodZones.length > 1 ? (
@@ -502,7 +502,7 @@ function DetailsForm() {
         </div>
 
         <section aria-labelledby="checkout-summary" className="rounded-md border border-gold/15 bg-ink/40 p-4">
-          <h3 id="checkout-summary" className="text-eyebrow uppercase text-foam-faint">
+          <h3 id="checkout-summary" className="text-eyebrow text-foam-faint">
             {t.checkout.summary}
           </h3>
           <ul className="mt-3 space-y-1 text-sm text-foam-muted">

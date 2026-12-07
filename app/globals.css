@@ -22,9 +22,11 @@
   --font-display: var(--font-fraunces), "Playfair Display", Georgia, serif;
   --font-sans: var(--font-manrope), "Inter", system-ui, sans-serif;
 
-  --text-eyebrow: 0.75rem;
-  --text-eyebrow--letter-spacing: 0.24em;
+  /* Etiquetas: en minúscula normal, sin espaciado de "plantilla". */
+  --text-eyebrow: 0.8125rem;
+  --text-eyebrow--letter-spacing: 0.005em;
   --text-eyebrow--line-height: 1.4;
+  --text-eyebrow--font-weight: 500;
   --text-display-md: clamp(2rem, 4.5vw, 3.5rem);
   --text-display-md--line-height: 1.05;
   --text-display-lg: clamp(2.75rem, 7vw, 6rem);
@@ -78,6 +80,12 @@
   :focus-visible {
     outline: 2px solid var(--color-gold);
     outline-offset: 3px;
+  }
+
+  /* Fraunces con el eje SOFT al máximo: letras redondas, de espuma, no de periódico. */
+  .font-display {
+    font-variation-settings: "SOFT" 100, "WONK" 0;
+    font-optical-sizing: auto;
   }
 
   ::selection {

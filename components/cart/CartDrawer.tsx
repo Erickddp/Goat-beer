@@ -174,7 +174,7 @@ export default function CartDrawer() {
 
             <footer className="border-t border-gold/10 px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5">
               <div className="flex items-baseline justify-between">
-                <span className="text-eyebrow uppercase text-foam-faint">{t.cart.subtotal}</span>
+                <span className="text-eyebrow text-foam-faint">{t.cart.subtotal}</span>
                 <span className="font-display text-2xl tabular-nums text-foam">
                   {subtotal ?? <span className="text-lg text-foam-muted">{t.cart.subtotalTbd}</span>}
                 </span>

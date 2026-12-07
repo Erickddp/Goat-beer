@@ -9,15 +9,24 @@ const ICON: Record<SocialLink["network"], typeof InstagramIcon> = {
 
 /** Redes desde content/site.ts. Sin URL → se muestran atenuadas con aviso "por confirmar". */
 /** `pendingLabel`: texto para redes sin enlace todavía, en el idioma de la página. */
-export default function SocialLinks({ className = "", pendingLabel }: { className?: string; pendingLabel: string }) {
+/** `withLabels`: muestra el nombre de la red junto al icono (en el bloque de pedidos). */
+export default function SocialLinks({
+  className = "",
+  pendingLabel,
+  withLabels = false,
+}: {
+  className?: string;
+  pendingLabel: string;
+  withLabels?: boolean;
+}) {
   return (
-    <ul className={`flex gap-3 ${className}`}>
+    <ul className={`flex ${withLabels ? "flex-col gap-2" : "gap-3"} ${className}`}>
       {site.social.map((s) => {
         const Icon = ICON[s.network];
         const cls =
           "grid size-11 place-items-center rounded-full border transition-colors duration-200";
         return (
-          <li key={s.network}>
+          <li key={s.network} className={withLabels ? "flex items-center gap-3" : undefined}>
             {s.url ? (
               <a
                 href={s.url}
@@ -36,6 +45,12 @@ export default function SocialLinks({ className = "", pendingLabel }: { classNam
                 className={`${cls} border-dashed border-foam/20 text-foam-faint`}
               >
                 <Icon className="size-5" />
+              </span>
+            )}
+            {withLabels && (
+              <span className={`font-display text-2xl font-light ${s.url ? "text-foam" : "text-foam-muted"}`}>
+                {s.label}
+                {!s.url && <span className="ml-2 font-sans text-sm text-foam-faint">{pendingLabel}</span>}
               </span>
             )}
           </li>

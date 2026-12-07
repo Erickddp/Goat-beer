@@ -72,7 +72,7 @@ export default function AgeGate() {
       <div className="relative flex max-w-lg flex-col items-center text-center">
         {/* eslint-disable-next-line @next/next/no-img-element -- pinta junto con el HTML, sin esperar al optimizador */}
         <img src="/media/_derived/goat-mark-176.png" alt="" width={72} height={72} className="size-18 object-contain" />
-        <p className="mt-6 text-eyebrow uppercase text-gold">{site.brand}</p>
+        <p className="mt-6 text-eyebrow text-gold">{site.brand}</p>
 
         {state === "denied" ? (
           <>
@@ -112,7 +112,7 @@ export default function AgeGate() {
             <p className="mt-6 text-sm text-foam-faint">{t.ageGate.soundNote}</p>
           </>
         )}
-        <p className="mt-10 text-xs uppercase tracking-[0.16em] text-foam-faint">{t.ageGate.legal}</p>
+        <p className="mt-10 text-xs text-foam-faint">{t.ageGate.legal}</p>
       </div>
     </div>
   );

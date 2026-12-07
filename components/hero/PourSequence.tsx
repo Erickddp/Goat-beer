@@ -221,7 +221,7 @@ export default function PourSequence() {
           data-beat
           className="absolute inset-x-0 bottom-[13svh] px-gutter text-center motion-reduce:hidden md:bottom-[14svh] md:left-[7vw] md:right-auto md:text-left"
         >
-          <p data-beat-extra className="text-eyebrow uppercase text-gold">
+          <p data-beat-extra className="text-eyebrow text-gold">
             {t.hero.eyebrow}
           </p>
           <p data-split className="mt-3 font-display text-[clamp(3.75rem,13vw,12rem)] font-light italic leading-[0.9] tracking-[-0.03em] text-foam">
@@ -238,7 +238,7 @@ export default function PourSequence() {
             <span data-line="a" className="block text-[clamp(3.5rem,12.5vw,13rem)]">
               <span data-split>Mezquite</span>
             </span>
-            <span data-line="b" className="flex items-center gap-[2vw] text-[clamp(3.5rem,12.5vw,13rem)] italic text-gold md:pl-[16vw]">
+            <span data-line="b" className="flex items-center gap-[2vw] text-[clamp(3.5rem,12.5vw,13rem)] md:pl-[16vw]">
               <span data-rule aria-hidden className="hidden h-px w-[12vw] origin-left bg-gold/70 md:block" />
               <span data-split>Stout</span>
             </span>
@@ -250,8 +250,8 @@ export default function PourSequence() {
           data-beat
           className="absolute inset-x-0 bottom-[13svh] px-gutter text-center opacity-0 motion-reduce:hidden md:bottom-[16svh] md:left-[7vw] md:right-auto md:max-w-[40vw] md:text-left"
         >
-          <p data-beat-extra className="text-eyebrow uppercase tabular-nums text-gold">
-            31.69° N · 106.42° O
+          <p data-beat-extra className="text-eyebrow tabular-nums text-gold">
+            31.69° N, 106.42° O
           </p>
           <p data-split className="mt-3 font-display text-display-lg font-light italic text-foam">
             {t.hero.beats[2]}
@@ -271,7 +271,7 @@ export default function PourSequence() {
                 key={c.label}
                 data-chapter
                 data-active={i === 0 ? "1" : "0"}
-                className="text-eyebrow uppercase text-foam-faint transition-colors duration-300 data-[active=1]:text-gold"
+                className="text-eyebrow text-foam-faint transition-colors duration-300 data-[active=1]:text-gold"
               >
                 <span className="mr-2 font-display tabular-nums">0{i + 1}</span>
                 {t.hero.chapters[i] ?? c.label}
@@ -292,7 +292,7 @@ export default function PourSequence() {
                 key={c.label}
                 data-chapter
                 data-active={i === 0 ? "1" : "0"}
-                className="text-[0.65rem] uppercase tracking-[0.18em] text-foam-faint transition-colors duration-300 data-[active=1]:text-gold"
+                className="text-[0.65rem] text-foam-faint transition-colors duration-300 data-[active=1]:text-gold"
               >
                 {t.hero.chapters[i] ?? c.label}
               </li>
@@ -305,7 +305,7 @@ export default function PourSequence() {
       <div
         data-hint
         aria-hidden
-        className="absolute bottom-6 left-1/2 flex -translate-x-1/2 flex-col items-center gap-3 text-eyebrow uppercase text-foam-faint motion-reduce:hidden"
+        className="absolute bottom-6 left-1/2 flex -translate-x-1/2 flex-col items-center gap-3 text-eyebrow text-foam-faint motion-reduce:hidden"
       >
         {t.hero.scrollHint}
         <span className="relative h-10 w-px overflow-hidden bg-foam/15">

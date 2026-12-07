@@ -15,7 +15,7 @@ export default function LegalPage({ doc, locale }: { doc: LegalDoc; locale: Loca
   return (
     <main id="contenido" className="flex-1">
       <article className="mx-auto max-w-3xl px-gutter pb-section pt-36 md:pt-44">
-        <p className="text-eyebrow uppercase text-gold">{site.brand}</p>
+        <p className="text-eyebrow text-gold">{site.brand}</p>
         <h1 className="mt-3 font-display text-display-md font-light">{doc.title}</h1>
         <p className="mt-4 text-sm text-foam-faint">{t.legal.updated(date)}</p>
         <p className="mt-4 rounded-md border border-dashed border-gold/40 px-4 py-3 text-sm text-foam-muted">
@@ -24,7 +24,7 @@ export default function LegalPage({ doc, locale }: { doc: LegalDoc; locale: Loca
         <p className="mt-8 text-lg text-foam-muted">{doc.intro}</p>
 
         <nav aria-labelledby="legal-toc" className="mt-10 border-y border-gold/10 py-6">
-          <h2 id="legal-toc" className="text-eyebrow uppercase text-foam-faint">
+          <h2 id="legal-toc" className="text-eyebrow text-foam-faint">
             {t.legal.toc}
           </h2>
           <ol className="mt-3 grid gap-1 text-sm sm:grid-cols-2">

@@ -99,6 +99,7 @@ const es = {
     ibuNote: "Equilibra el dulzor del mezquite sin robar cámara.",
     srm: "Color",
     srmNote: "Negra a la vista, rubí a contraluz.",
+    labelArc: "Hecha en la frontera",
     srmScaleTitle: "Escala SRM",
     srmScaleLabels: ["Pilsner", "Ámbar", "Brown", "Stout", "Noche sin luna"],
     srmCaption: "La Mezquite Stout llega al 30 de 40. Más oscura que el café de la oficina.",
