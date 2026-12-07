@@ -7,6 +7,7 @@ import "server-only";
  *   WHATSAPP_PHONE_NUMBER_ID  id del número del negocio
  *   WHATSAPP_API_VERSION      opcional (por defecto v21.0)
  *   WHATSAPP_TEMPLATE_LANG    opcional (por defecto es_MX)
+ *   WHATSAPP_TEMPLATE_LANG_EN opcional (por defecto en_US): pedidos hechos en /en. Misma plantilla, traducida en Meta.
  *
  * Los mensajes que inicia el negocio requieren PLANTILLAS aprobadas por Meta. Crear estas tres
  * (categoría "Utilidad") con el texto de docs/plan/automatizacion-ventas.md:
@@ -22,11 +23,11 @@ type Event = "order.created" | "order.paid" | "order.status_changed";
 export function templateFor(event: Event, o: MessageOrder): { name: string; params: string[] } {
   switch (event) {
     case "order.created":
-      return { name: "goat_pedido_recibido", params: [o.firstName, o.number, mxn(o.totalCents), o.trackingUrl] };
+      return { name: "goat_pedido_recibido", params: [o.firstName, o.number, mxn(o.totalCents, o.locale), o.trackingUrl] };
     case "order.paid":
-      return { name: "goat_pago_confirmado", params: [o.firstName, mxn(o.totalCents), o.number, o.trackingUrl] };
+      return { name: "goat_pago_confirmado", params: [o.firstName, mxn(o.totalCents, o.locale), o.number, o.trackingUrl] };
     case "order.status_changed":
-      return { name: "goat_pedido_estado", params: [o.number, statusName(o.status, o.fulfillment), o.trackingUrl] };
+      return { name: "goat_pedido_estado", params: [o.number, statusName(o.status, o.fulfillment, o.locale), o.trackingUrl] };
   }
 }
 
@@ -49,7 +50,7 @@ export async function sendCustomerWhatsApp(event: Event, o: MessageOrder): Promi
       type: "template",
       template: {
         name: t.name,
-        language: { code: config.whatsappTemplateLang() },
+        language: { code: o.locale === "en" ? config.whatsappTemplateLangEn() : config.whatsappTemplateLang() },
         components: [{ type: "body", parameters: t.params.map((text) => ({ type: "text", text })) }],
       },
     }),

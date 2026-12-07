@@ -8,9 +8,10 @@ import { useCart } from "@/lib/cart/store";
 import { useCatalog } from "@/lib/catalog/store";
 import { maxQtyFor, maxQtyForLine } from "@/lib/cart/logic";
 import { lineKey, mixCount, type MixSelection } from "@/lib/cart/mix";
-import { formatPrice, type Product } from "@/content/products";
+import type { Product } from "@/content/products";
 import { CheckIcon, PlusIcon } from "@/components/ui/Icons";
-import t from "@/content/i18n/es";
+import { useLocale, useT } from "@/lib/i18n/client";
+import { pathFor } from "@/lib/i18n/config";
 
 /** Cuántas botellas dibujar y dónde (x en %, escala, z) según la presentación. */
 const LAYOUTS: Record<number, { x: number; s: number; z: number }[]> = {
@@ -53,6 +54,8 @@ interface ProductCardProps {
 }
 
 export default function ProductCard({ product, title, description, picker, beerLink = true, mix, onAdded }: ProductCardProps) {
+  const t = useT();
+  const locale = useLocale();
   const root = useRef<HTMLElement>(null);
   const add = useCart((s) => s.add);
   const key = lineKey({ productId: product.id, ...(mix && { mix }) });
@@ -66,7 +69,7 @@ export default function ProductCard({ product, title, description, picker, beerL
   const lineMax = product.mix && mix ? maxQtyForLine(product, { mix }) : max;
   const atMax = available && !soldOut && (mixIncomplete || inCart >= lineMax);
   const lowStock = available && !soldOut && product.stock != null && product.stock <= LOW_STOCK ? product.stock : null;
-  const price = formatPrice(product.priceCents, product.currency);
+  const price = t.language.price(product.priceCents);
   const bottles = layoutFor(product.unitsPerPack);
   const beer = useCatalog((s) => (beerLink && product.beerId ? s.beers.find((b) => b.id === product.beerId) : undefined));
 
@@ -165,7 +168,7 @@ export default function ProductCard({ product, title, description, picker, beerL
         <div className="relative aspect-[4/5] overflow-hidden bg-[radial-gradient(ellipse_at_50%_75%,rgb(212_165_55/0.16),transparent_60%)]">
           {product.featured && (
             <span className="absolute left-4 top-4 z-20 rounded-pill bg-gold px-3 py-1 text-[0.7rem] font-bold uppercase tracking-[0.16em] text-ink">
-              La consentida
+              {t.shop.featured}
             </span>
           )}
           <span className="absolute right-4 top-4 z-20 rounded-pill border border-foam/15 bg-ink/50 px-3 py-1 text-[0.7rem] uppercase tracking-[0.16em] text-foam-muted backdrop-blur-md">
@@ -253,9 +256,9 @@ export default function ProductCard({ product, title, description, picker, beerL
           {picker}
 
           {available && product.priceCents !== null && (product.priceTiers?.length ?? 0) > 0 && (
-            <ul className="mt-4 space-y-1 text-sm text-gold" aria-label="Precios por volumen">
+            <ul className="mt-4 space-y-1 text-sm text-gold" aria-label={t.shop.volumePricesAria}>
               {product.priceTiers!.map((tier) => (
-                <li key={tier.minQty}>{t.shop.tierLine(tier.minQty, formatPrice(tier.priceCents) ?? "")}</li>
+                <li key={tier.minQty}>{t.shop.tierLine(tier.minQty, t.language.price(tier.priceCents) ?? "")}</li>
               ))}
             </ul>
           )}
@@ -266,7 +269,7 @@ export default function ProductCard({ product, title, description, picker, beerL
           )}
           {beer && (
             <Link
-              href={`/tienda/${beer.slug}`}
+              href={pathFor(locale, "beer", beer.slug)}
               className="mt-3 inline-flex min-h-11 items-center self-start text-sm text-gold underline-offset-4 hover:underline"
             >
               {t.shop.beerLink(beer.name)}

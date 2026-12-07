@@ -6,15 +6,16 @@ import { whatsappUrl } from "@/content/site";
 import { findProduct, useCatalog } from "@/lib/catalog/store";
 import Dialog from "@/components/ui/Dialog";
 import { CloseIcon, WhatsAppIcon } from "@/components/ui/Icons";
-import t from "@/content/i18n/es";
+import { useT } from "@/lib/i18n/client";
 
 /** Modal "Pagos en línea muy pronto". Ofrece mandar el carrito por WhatsApp. */
 export default function CheckoutModal() {
+  const t = useT();
   const { checkoutOpen, closeCheckout, lines } = useCart();
   const products = useCatalog((s) => s.products);
 
   const orderText = [
-    "¡Hola! Quiero pedir:",
+    t.site.whatsappCart,
     ...lines.map((l) => `• ${l.quantity} × ${lineLabel(l, findProduct(products, l.productId))}`),
   ].join("\n");
   const wa = whatsappUrl(orderText);
@@ -35,7 +36,7 @@ export default function CheckoutModal() {
           <CloseIcon className="size-5" />
         </button>
 
-        <p className="text-eyebrow uppercase text-gold">Checkout</p>
+        <p className="text-eyebrow uppercase text-gold">{t.checkout.eyebrow}</p>
         <h2 id="checkout-title" className="mt-3 font-display text-display-md font-light text-balance">
           {t.cart.checkoutSoonTitle}
         </h2>

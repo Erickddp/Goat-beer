@@ -4,6 +4,7 @@ import { jsonOrNull, rateLimit } from "@/lib/security";
 import { parseReviewInput } from "@/lib/reviews/validate";
 import { submitReview } from "@/lib/reviews/repo";
 import { notifyReview } from "@/lib/notify";
+import { apiMessages, localeOfBody } from "@/lib/i18n/api-messages";
 
 /**
  * POST /api/orders/[token]/review — reseña del comprador.
@@ -11,22 +12,25 @@ import { notifyReview } from "@/lib/notify";
  * Solo pedidos entregados, una por pedido. Entra "por aprobar": se publica cuando el negocio la aprueba en el panel.
  */
 export async function POST(request: Request, ctx: RouteContext<"/api/orders/[token]/review">) {
-  if (!hasDatabase()) return NextResponse.json({ error: "No disponible." }, { status: 404 });
+  if (!hasDatabase()) return NextResponse.json({ error: apiMessages().reviewUnavailable }, { status: 404 });
   const limit = await rateLimit(request, "review", 10, 3600);
-  if (!limit.ok) return NextResponse.json({ error: "Demasiados intentos. Prueba más tarde." }, { status: 429 });
+  if (!limit.ok) return NextResponse.json({ error: apiMessages().reviewTooMany }, { status: 429 });
 
-  const parsed = parseReviewInput(await jsonOrNull(request, 4_096));
-  if (!parsed.ok) return NextResponse.json({ error: "Revisa tu reseña.", fieldErrors: parsed.errors }, { status: 400 });
+  const body = await jsonOrNull(request, 4_096);
+  const locale = localeOfBody(body);
+  const m = apiMessages(locale);
+  const parsed = parseReviewInput(body, locale);
+  if (!parsed.ok) return NextResponse.json({ error: m.reviewCheck, fieldErrors: parsed.errors }, { status: 400 });
 
   const { token } = await ctx.params;
   const result = await submitReview(token, parsed.value);
   if (!result.ok) {
     const [status, error] =
       result.reason === "not_found"
-        ? [404, "Pedido no encontrado."]
+        ? [404, m.reviewNoOrder]
         : result.reason === "not_delivered"
-          ? [409, "Podrás dejar tu reseña cuando recibas tu pedido."]
-          : [409, "Ya nos dejaste tu reseña de este pedido. ¡Gracias!"];
+          ? [409, m.reviewNotDelivered]
+          : [409, m.reviewDuplicate];
     return NextResponse.json({ error }, { status });
   }
   const r = parsed.value;

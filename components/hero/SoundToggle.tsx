@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useSound } from "@/lib/sound";
 import { SoundOffIcon, SoundOnIcon } from "@/components/ui/Icons";
 import { AGE_EVENT, AGE_KEY } from "./AgeGate";
-import t from "@/content/i18n/es";
+import { useT } from "@/lib/i18n/client";
 
 /**
  * Botón fijo de sonido (encendido por defecto tras el age gate).
@@ -12,6 +12,7 @@ import t from "@/content/i18n/es";
  * la rueda del mouse no cuenta como gesto para el navegador.
  */
 export default function SoundToggle() {
+  const t = useT();
   const muted = useSound((s) => s.muted);
   const toggleMute = useSound((s) => s.toggleMute);
   const [visible, setVisible] = useState(false);

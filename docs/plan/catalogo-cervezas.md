@@ -68,6 +68,14 @@ La UI actual es una capa delgada encima de eso: `components/shop/BeerCard.tsx` (
   `components/shop/MixPackCard.tsx` es la tarjeta actual (contadores por cerveza). Rediseñar = reemplazar ese archivo.
 - Sirve igual para "arma tu caja de 12" o un four pack armable: solo cambia `mixSize`.
 
+## Textos en inglés
+
+- Cada cerveza y producto tiene una columna `translations jsonb` (`{"en": {...}}`, migración `0015`). Lo que falte cae al español, así que una cerveza nueva se puede vender en `/en/shop` sin traducir.
+- En el panel: **Tienda → Cervezas → "Textos en inglés"** (nombre, estilo, frase, descripción, notas, ingredientes, maridajes, servicio y texto alternativo de la foto) y en cada producto la sección **"Textos en inglés"** (nombre, etiqueta del paquete y descripción corta). El contador "X de Y" dice cuánto falta.
+- `GET /api/catalog?lang=en` devuelve el catálogo en inglés. Precios siempre en pesos (en inglés se muestran como `MX$`).
+- Los nombres de los productos dentro de un pedido se guardan en español (son el registro del negocio).
+- Textos fijos del sitio: `content/i18n/es.ts` y `en.ts` (una prueba revisa que tengan las mismas llaves). Textos legales en inglés: `content/legal.en.ts` (traducción de cortesía).
+
 ## Pendiente de diseño (no de backend)
 
 - Cómo se ve el selector de sabor por línea (los datos ya están: `groupByLine`).

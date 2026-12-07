@@ -6,6 +6,7 @@
  */
 
 import type { PriceTier } from "../lib/catalog/tiers.ts";
+import type { ProductTranslation, Translations } from "../lib/catalog/localize.ts";
 
 export type ProductStatus = "available" | "coming-soon";
 
@@ -59,6 +60,8 @@ export interface Product {
   priceTiers?: PriceTier[];
   /** Paquete armable ("arma tu six"): la persona elige las botellas. Ver lib/cart/mix.ts. */
   mix?: MixSpec;
+  /** Textos en otros idiomas (lo que falte sale en español). Ver lib/catalog/localize.ts. */
+  translations?: Translations<ProductTranslation>;
 }
 
 export interface MixOption {
@@ -95,6 +98,7 @@ export const products: Product[] = [
     name: "Mezquite Stout",
     style: "Oatmeal Stout con mezquite",
     shortDescription: "Una botella de 355 ml. Para el cafecito de la mañana (dirán los envidiosos).",
+    translations: { en: { style: "Oatmeal stout with mesquite", shortDescription: "One 355 ml (12 oz) bottle. For your morning coffee (or so the haters will say)." } },
     unitsPerPack: 1,
     priceCents: null,
     currency: "MXN",
@@ -111,6 +115,7 @@ export const products: Product[] = [
     name: "Mezquite Stout · Six pack",
     style: "Oatmeal Stout con mezquite",
     shortDescription: "Seis botellas. Una para ti y cinco para presumir.",
+    translations: { en: { name: "Mezquite Stout · Six-pack", style: "Oatmeal stout with mesquite", shortDescription: "Six bottles. One for you and five to show off." } },
     unitsPerPack: 6,
     priceCents: null,
     currency: "MXN",
@@ -126,6 +131,7 @@ export const products: Product[] = [
     name: "Mezquite Stout · Caja de 12",
     style: "Oatmeal Stout con mezquite",
     shortDescription: "Doce botellas. La carne asada del domingo ya tiene invitada de honor.",
+    translations: { en: { name: "Mezquite Stout · 12-pack", style: "Oatmeal stout with mesquite", shortDescription: "Twelve bottles. Sunday's carne asada just found its guest of honor." } },
     unitsPerPack: 12,
     priceCents: null,
     currency: "MXN",
@@ -141,6 +147,7 @@ export const products: Product[] = [
     name: "Próximamente",
     style: "Nuevos estilos en el fermentador",
     shortDescription: "La cabra está tramando algo. Pronto, más estilos de la frontera.",
+    translations: { en: { name: "Coming soon", style: "New styles in the fermenter", shortDescription: "The goat is up to something. More border styles soon." } },
     unitsPerPack: 1,
     priceCents: null,
     currency: "MXN",

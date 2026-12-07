@@ -1,9 +1,8 @@
 "use client";
 
 import { useId } from "react";
-import { formatPrice } from "@/content/products";
 import type { PresentationOption } from "@/lib/catalog/listing";
-import t from "@/content/i18n/es";
+import { useT } from "@/lib/i18n/client";
 
 /**
  * Selector de presentación (botella, six, caja…). Radios nativos: teclado y lector de pantalla gratis.
@@ -18,13 +17,14 @@ export default function PresentationPicker({
   value: string | null;
   onChange(productId: string): void;
 }) {
+  const t = useT();
   const name = useId();
   return (
     <fieldset className="mt-5">
       <legend className="text-eyebrow uppercase text-foam-faint">{t.shop.presentation}</legend>
       <div className="mt-2 flex flex-wrap gap-2">
         {options.map((o) => {
-          const unit = o.unitsPerPack > 1 && o.unitPriceCents !== null ? formatPrice(o.unitPriceCents) : null;
+          const unit = o.unitsPerPack > 1 && o.unitPriceCents !== null ? t.language.price(o.unitPriceCents) : null;
           const off = o.soldOut || o.status !== "available";
           return (
             <label key={o.productId} className="relative cursor-pointer">

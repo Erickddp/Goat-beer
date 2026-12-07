@@ -8,20 +8,22 @@ import { findProduct, useCatalog } from "@/lib/catalog/store";
 import { maxQtyForLine, productQuantities } from "@/lib/cart/logic";
 import { lineKey, mixSummary } from "@/lib/cart/mix";
 import { unitPriceFor } from "@/lib/catalog/tiers";
-import { formatPrice } from "@/content/products";
 import Dialog from "@/components/ui/Dialog";
 import { CloseIcon, MinusIcon, PlusIcon, TrashIcon, ArrowIcon } from "@/components/ui/Icons";
-import t from "@/content/i18n/es";
+import { useLocale, useT } from "@/lib/i18n/client";
+import { pathFor } from "@/lib/i18n/config";
 import StorePausedNotice from "@/components/shop/StorePausedNotice";
 
 export default function CartDrawer() {
+  const t = useT();
+  const locale = useLocale();
   const { lines, isOpen, close, setQuantity, remove, startCheckout, notice, dismissNotice, checkoutError } = useCart();
   const products = useCatalog((s) => s.products);
   const paused = useCatalog((s) => s.store.paused);
   const [pending, setPending] = useState(false);
   const totals = useCartTotals();
   const qtyByProduct = productQuantities(lines);
-  const subtotal = formatPrice(totals.subtotalCents);
+  const subtotal = t.language.price(totals.subtotalCents);
 
   const onCheckout = async () => {
     setPending(true);
@@ -75,7 +77,7 @@ export default function CartDrawer() {
           <div className="flex flex-1 flex-col items-center justify-center gap-6 px-8 text-center">
             <p className="max-w-[18rem] font-display text-2xl font-light italic text-foam-muted">{t.cart.empty}</p>
             <Link
-              href="/tienda"
+              href={pathFor(locale, "shop")}
               onClick={close}
               className="inline-flex min-h-12 items-center gap-2 rounded-md border border-gold/60 px-6 text-foam transition-colors duration-200 hover:border-gold hover:text-gold-soft"
             >
@@ -95,7 +97,7 @@ export default function CartDrawer() {
                   product.priceCents === null
                     ? null
                     : unitPriceFor(product.priceCents, product.priceTiers, qtyByProduct.get(product.id) ?? line.quantity);
-                const lineTotal = formatPrice(unit === null ? null : unit * line.quantity);
+                const lineTotal = t.language.price(unit === null ? null : unit * line.quantity);
                 const volume = unit !== null && product.priceCents !== null && unit < product.priceCents;
                 const detail = line.mix
                   ? mixSummary(line.mix, Object.fromEntries((product.mix?.options ?? []).map((o) => [o.id, o.label])))
@@ -120,7 +122,7 @@ export default function CartDrawer() {
                           <p className="mt-1 text-sm text-foam-faint">{detail}</p>
                           {volume && (
                             <p className="mt-1 text-xs text-gold">
-                              {t.shop.volumePrice(formatPrice(unit) ?? "")}
+                              {t.shop.volumePrice(t.language.price(unit) ?? "")}
                             </p>
                           )}
                         </div>

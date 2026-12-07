@@ -58,6 +58,7 @@ export const config = {
   whatsappPhoneNumberId: () => process.env.WHATSAPP_PHONE_NUMBER_ID ?? null,
   whatsappApiVersion: () => process.env.WHATSAPP_API_VERSION ?? "v21.0",
   whatsappTemplateLang: () => process.env.WHATSAPP_TEMPLATE_LANG ?? "es_MX",
+  whatsappTemplateLangEn: () => process.env.WHATSAPP_TEMPLATE_LANG_EN ?? "en_US",
 
   /** Umbral general de "quedan pocos" por pieza (cada pieza puede tener el suyo en el panel). */
   lowStockDefault: () => int(process.env.LOW_STOCK_DEFAULT, 12),

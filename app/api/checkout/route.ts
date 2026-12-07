@@ -7,6 +7,8 @@ import { hasDatabase } from "@/lib/db";
 import { checkoutMode, config, siteUrl } from "@/lib/config";
 import { parseCheckoutBody } from "@/lib/orders/validate";
 import { quoteErrorMessage } from "@/lib/orders/pricing";
+import { apiMessages, localeOfBody } from "@/lib/i18n/api-messages";
+import { pathFor, type Locale } from "@/lib/i18n/config";
 import { readStoreStatus } from "@/lib/settings";
 import { createOrder, expireStaleOrders, getOrderById, setPaymentUrl, transitionOrder } from "@/lib/orders/repo";
 import { isPaidLike } from "@/lib/orders/status";
@@ -30,19 +32,23 @@ const MAX_BODY_BYTES = 16_000;
  */
 export async function POST(request: Request) {
   const length = Number(request.headers.get("content-length") ?? 0);
-  if (length > MAX_BODY_BYTES) return error("Solicitud demasiado grande.", 413);
+  // Antes de leer el cuerpo no sabemos el idioma: la ruta de la página (Referer) da la pista.
+  let m = apiMessages(localeOfReferer(request));
+  if (length > MAX_BODY_BYTES) return error(m.tooLarge, 413);
 
   let body: unknown;
   try {
     const text = await request.text();
-    if (text.length > MAX_BODY_BYTES) return error("Solicitud demasiado grande.", 413);
+    if (text.length > MAX_BODY_BYTES) return error(m.tooLarge, 413);
     body = JSON.parse(text);
   } catch {
-    return error("Solicitud inválida.", 400);
+    return error(m.badRequest, 400);
   }
+  const locale = localeOfBody(body);
+  m = apiMessages(locale);
 
   const limit = await rateLimit(request, "checkout", config.checkoutRateLimit(), config.checkoutRateWindowSeconds());
-  if (!limit.ok) return error("Demasiados intentos. Espera unos minutos y vuelve a intentar.", 429);
+  if (!limit.ok) return error(m.tooMany, 429);
 
   const parsed = parseCheckoutBody(body);
   if (parsed.kind === "invalid") {
@@ -54,12 +60,12 @@ export async function POST(request: Request) {
 
   const mode = checkoutMode();
   if (parsed.kind === "cart-only" || mode === "preview" || !hasDatabase()) {
-    return validateCartOnly(parsed.kind === "cart-only" ? parsed.lines : parsed.input.lines);
+    return validateCartOnly(parsed.kind === "cart-only" ? parsed.lines : parsed.input.lines, locale);
   }
 
   if (mode === "mercadopago" && !config.mpAccessToken()) {
     await reportError({ source: "server", scope: "checkout-config", error: new Error("CHECKOUT_MODE=mercadopago sin MP_ACCESS_TOKEN"), path: "/api/checkout" });
-    return error("El pago en línea no está disponible en este momento. Pide por WhatsApp.", 503);
+    return error(m.paymentsDown, 503);
   }
 
   // Suelta reservas vencidas antes de apartar (el cron también lo hace, pero en Vercel Hobby corre una vez al día).
@@ -70,11 +76,11 @@ export async function POST(request: Request) {
     created = await createOrder({ ...parsed.input, clientHash: clientHash(request) }, mode === "manual" ? "manual" : "mercadopago");
   } catch (err) {
     await reportError({ source: "server", scope: "checkout", error: err, path: "/api/checkout" });
-    return error("No pudimos crear tu pedido. Intenta de nuevo en un momento.", 503);
+    return error(m.orderFailed, 503);
   }
   if (!created.ok) {
     const coupon = created.errors.find((e) => e.code === "coupon_invalid");
-    const message = quoteErrorMessage(coupon ? [coupon] : created.errors);
+    const message = quoteErrorMessage(coupon ? [coupon] : created.errors, locale);
     return NextResponse.json<CheckoutResult>(
       { status: "error", message, ...(coupon && { fieldErrors: { couponCode: message } }) },
       { status: 409 },
@@ -82,11 +88,11 @@ export async function POST(request: Request) {
   }
 
   const { order, reused } = created;
-  const orderUrl = `${siteUrl()}/pedido/${order.public_token}`;
+  const orderUrl = `${siteUrl()}${pathFor(locale, "order", order.public_token)}`;
 
   if (reused && order.status !== "pending") {
     if (isPaidLike(order.status)) return redirect(orderUrl, order.public_token);
-    return error("Ese intento de compra ya venció. Vuelve a intentarlo.", 409);
+    return error(m.attemptExpired, 409);
   }
 
   // El pedido nuevo apartó inventario: puede haber dejado una pieza baja o agotada.
@@ -104,6 +110,7 @@ export async function POST(request: Request) {
     const pref = await createPreference({
       orderId: order.id,
       publicToken: order.public_token,
+      locale,
       lines: (full?.items ?? []).map((i) => ({
         productId: i.product_id,
         name: i.product_name,
@@ -121,32 +128,32 @@ export async function POST(request: Request) {
   } catch (err) {
     await reportError({ source: "server", scope: "mercadopago", error: err, path: "/api/checkout" });
     await transitionOrder(order.id, "cancelled", "checkout", "No se pudo crear el pago en Mercado Pago.").catch(() => {});
-    return error("No pudimos conectar con Mercado Pago. Intenta de nuevo o pide por WhatsApp.", 502);
+    return error(m.mpFailed, 502);
   }
 }
 
 /** Modo preview: valida contra el catálogo vigente y responde "muy pronto". */
-async function validateCartOnly(lines: CartLine[]) {
+async function validateCartOnly(lines: CartLine[], locale: Locale) {
   let catalog;
   try {
     // La pausa también aplica en la demo: el carrito no avanza aunque los pagos aún no estén conectados.
     if (hasDatabase()) {
       const store = await readStoreStatus();
-      if (store.paused) return error(quoteErrorMessage([{ code: "store_paused", message: store.message }]), 409);
+      if (store.paused) return error(quoteErrorMessage([{ code: "store_paused", message: store.message }], locale), 409);
     }
     catalog = await getCatalogFresh();
   } catch (err) {
     await reportError({ source: "server", scope: "checkout", error: err, path: "/api/checkout" });
-    return error("No pudimos revisar el inventario. Intenta de nuevo en un momento.", 503);
+    return error(apiMessages(locale).stockCheckFailed, 503);
   }
   const { lines: valid, removed, reduced } = reconcileLines(lines, catalog);
-  if (valid.length === 0) return error("No hay productos disponibles en tu carrito.", 400);
+  if (valid.length === 0) return error(apiMessages(locale).cartNothingAvailable, 400);
   if (removed.length > 0 || reduced.length > 0) {
-    return error("Tu carrito cambió: algunos productos se agotaron o ya no están disponibles. Revísalo de nuevo.", 409);
+    return error(apiMessages(locale).cartChanged, 409);
   }
   return NextResponse.json<CheckoutResult>({
     status: "coming_soon",
-    message: "Los pagos en línea llegan muy pronto.",
+    message: apiMessages(locale).paymentsSoon,
   });
 }
 
@@ -156,4 +163,13 @@ function redirect(url: string, orderToken: string) {
 
 function error(message: string, status: number) {
   return NextResponse.json<CheckoutResult>({ status: "error", message }, { status });
+}
+
+/** Idioma de la página desde donde se compra (/en/… = inglés). Solo para los errores previos a leer el cuerpo. */
+function localeOfReferer(request: Request): Locale {
+  try {
+    return new URL(request.headers.get("referer") ?? "").pathname.startsWith("/en") ? "en" : "es";
+  } catch {
+    return "es";
+  }
 }

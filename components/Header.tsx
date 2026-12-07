@@ -5,10 +5,14 @@ import Link from "next/link";
 import Wordmark from "@/components/ui/Wordmark";
 import CartButton from "@/components/cart/CartButton";
 import { site } from "@/content/site";
-import t from "@/content/i18n/es";
+import LanguageSwitch from "@/components/LanguageSwitch";
+import { useLocale, useT } from "@/lib/i18n/client";
+import { pathFor, sectionHref } from "@/lib/i18n/config";
 
 /** Header fijo: transparente arriba, cristal ahumado al hacer scroll. */
 export default function Header() {
+  const t = useT();
+  const locale = useLocale();
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -31,34 +35,35 @@ export default function Header() {
         {t.meta.skipToContent}
       </a>
       <div className="mx-auto flex h-16 max-w-site items-center justify-between px-gutter md:h-20">
-        <Link href="/" aria-label={`${site.brand}, ${t.header.home}`}>
+        <Link href={pathFor(locale, "home")} aria-label={`${site.brand}, ${t.header.home}`}>
           <Wordmark />
         </Link>
-        <nav aria-label="Principal" className="flex items-center gap-2 sm:gap-6">
+        <nav aria-label={t.header.mainNav} className="flex items-center gap-2 sm:gap-6">
           <Link
-            href="/#historia"
+            href={sectionHref(locale, "historia")}
             className="hidden min-h-11 items-center text-sm text-foam-muted transition-colors hover:text-foam md:inline-flex"
           >
             {t.nav.story}
           </Link>
           <Link
-            href="/#maridaje"
+            href={sectionHref(locale, "maridaje")}
             className="hidden min-h-11 items-center text-sm text-foam-muted transition-colors hover:text-foam md:inline-flex"
           >
             {t.nav.pairing}
           </Link>
           <Link
-            href="/#pedidos"
+            href={sectionHref(locale, "pedidos")}
             className="hidden min-h-11 items-center text-sm text-foam-muted transition-colors hover:text-foam md:inline-flex"
           >
             {t.header.order}
           </Link>
           <Link
-            href="/tienda"
+            href={pathFor(locale, "shop")}
             className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-gold transition-colors hover:text-gold-soft"
           >
             {t.header.shop}
           </Link>
+          <LanguageSwitch />
           <CartButton />
         </nav>
       </div>

@@ -24,10 +24,12 @@ export interface MessageOrder {
   paymentProvider: string | null;
   needsReview: boolean;
   trackingUrl: string;
+  /** Idioma en que se hizo el pedido: los textos AL COMPRADOR van en ese idioma; los del negocio, en español. */
+  locale?: "es" | "en";
 }
 
-export const mxn = (cents: number) =>
-  new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(cents / 100);
+export const mxn = (cents: number, locale: "es" | "en" = "es") =>
+  new Intl.NumberFormat(locale === "en" ? "en-US" : "es-MX", { style: "currency", currency: "MXN" }).format(cents / 100);
 
 const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
 
@@ -56,16 +58,35 @@ export const CUSTOMER_STATUS_TEXT: Record<OrderStatus, string> = {
   refunded: "Te devolvimos el pago. Puede tardar unos días en reflejarse.",
 };
 
-type Fulfillment = MessageOrder["fulfillment"];
-
-/** Textos del comprador que cambian al recoger. */
-const PICKUP_CUSTOMER_TEXT: Partial<Record<OrderStatus, string>> = {
-  shipped: "Tu pedido está listo para recoger. Trae una identificación oficial.",
-  delivered: "Pedido entregado. ¡Salud! Cuéntanos qué te pareció.",
+export const CUSTOMER_STATUS_TEXT_EN: Record<OrderStatus, string> = {
+  pending: "We're waiting for your payment to be confirmed.",
+  paid: "Your payment is confirmed. The goat is on it.",
+  rejected: "Your payment didn't go through. You can try another method.",
+  expired: "The time to pay ran out. Put your order together again whenever you like.",
+  preparing: "We're getting your order ready. Ice cold, as it should be.",
+  shipped: "Your order is on its way. Have a government-issued ID handy.",
+  delivered: "Order delivered. Cheers! Tell us what you thought.",
+  cancelled: "Your order was cancelled. If that was a mistake, message us.",
+  refunded: "We refunded your payment. It may take a few days to show up.",
 };
 
-export const customerStatusText = (s: OrderStatus, f: Fulfillment = "delivery") =>
-  (f === "pickup" && PICKUP_CUSTOMER_TEXT[s]) || CUSTOMER_STATUS_TEXT[s];
+type Fulfillment = MessageOrder["fulfillment"];
+type Lang = "es" | "en";
+
+/** Textos del comprador que cambian al recoger. */
+const PICKUP_CUSTOMER_TEXT: Record<Lang, Partial<Record<OrderStatus, string>>> = {
+  es: {
+    shipped: "Tu pedido está listo para recoger. Trae una identificación oficial.",
+    delivered: "Pedido entregado. ¡Salud! Cuéntanos qué te pareció.",
+  },
+  en: {
+    shipped: "Your order is ready for pickup. Bring a government-issued ID.",
+    delivered: "Order delivered. Cheers! Tell us what you thought.",
+  },
+};
+
+export const customerStatusText = (s: OrderStatus, f: Fulfillment = "delivery", locale: Lang = "es") =>
+  (f === "pickup" && PICKUP_CUSTOMER_TEXT[locale][s]) || (locale === "en" ? CUSTOMER_STATUS_TEXT_EN : CUSTOMER_STATUS_TEXT)[s];
 
 /** Línea de entrega para el negocio: dirección o punto de recogida. */
 export function deliveryLine(o: Pick<MessageOrder, "fulfillment" | "address">): string {
@@ -104,8 +125,25 @@ export function businessTelegramText(o: MessageOrder, headline: string): string 
     .join("\n");
 }
 
-export const statusName = (s: OrderStatus, f: Fulfillment = "delivery") =>
-  f === "pickup" && s === "shipped"
+const STATUS_NAME_EN: Record<OrderStatus, string> = {
+  pending: "Awaiting payment",
+  paid: "Paid",
+  rejected: "Payment declined",
+  expired: "Expired",
+  preparing: "Preparing",
+  shipped: "On its way",
+  delivered: "Delivered",
+  cancelled: "Cancelled",
+  refunded: "Refunded",
+};
+
+/** Nombre corto del estado. En español para el negocio; `locale` para lo que va al comprador. */
+export const statusName = (s: OrderStatus, f: Fulfillment = "delivery", locale: Lang = "es") =>
+  locale === "en"
+    ? f === "pickup" && s === "shipped"
+      ? "Ready for pickup"
+      : STATUS_NAME_EN[s]
+    : f === "pickup" && s === "shipped"
     ? "Listo para recoger"
     : ({
     pending: "Esperando pago",
@@ -146,6 +184,7 @@ export function businessActions(
 /** Texto libre para WhatsApp (dentro de la ventana de 24 h) o para el enlace wa.me. */
 export function customerText(o: MessageOrder, event: "order.created" | "order.paid" | "order.status_changed"): string {
   const items = o.items.map((i) => `${i.quantity} × ${i.name}`).join(", ");
+  if (o.locale === "en") return customerTextEn(o, event, items);
   if (event === "order.created") {
     return `¡Hola, ${o.firstName}! Recibimos tu pedido #${o.number} (${items}) por ${mxn(o.totalCents)}. En un momento te escribimos para acordar el pago y la entrega. Síguelo aquí: ${o.trackingUrl}`;
   }
@@ -157,6 +196,21 @@ export function customerText(o: MessageOrder, event: "order.created" | "order.pa
     return `${o.firstName}, tu pedido #${o.number}: ${STATUS_EMOJI.delivered} Entregado. ¡Salud! ¿Nos cuentas qué tal? Deja tu reseña aquí: ${o.trackingUrl}#resena`;
   }
   return `${o.firstName}, tu pedido #${o.number}: ${STATUS_EMOJI[o.status]} ${customerStatusText(o.status, o.fulfillment)} ${o.trackingUrl}`;
+}
+
+function customerTextEn(o: MessageOrder, event: "order.created" | "order.paid" | "order.status_changed", items: string): string {
+  const total = mxn(o.totalCents, "en");
+  if (event === "order.created") {
+    return `Hi, ${o.firstName}! We got your order #${o.number} (${items}) for ${total}. We'll message you shortly to arrange payment and delivery. Track it here: ${o.trackingUrl}`;
+  }
+  if (event === "order.paid") {
+    const next = o.fulfillment === "pickup" ? "We'll let you know when it's ready for pickup" : "We'll let you know when it's out for delivery";
+    return `Cheers, ${o.firstName}! 🐐 We received your payment of ${total}. Your order #${o.number} is being prepared. ${next}. Track it here: ${o.trackingUrl}`;
+  }
+  if (o.status === "delivered") {
+    return `${o.firstName}, your order #${o.number}: ${STATUS_EMOJI.delivered} Delivered. Cheers! How was it? Leave your review here: ${o.trackingUrl}#resena`;
+  }
+  return `${o.firstName}, your order #${o.number}: ${STATUS_EMOJI[o.status]} ${customerStatusText(o.status, o.fulfillment, "en")} ${o.trackingUrl}`;
 }
 
 const plural = (n: number, unit: string) => `${n} ${n === 1 ? unit : unit.endsWith("a") || unit.endsWith("o") ? `${unit}s` : `${unit}es`}`;

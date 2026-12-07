@@ -36,6 +36,9 @@ Estado: `⬜ pendiente` · `🟨 en camino` · `✅ recibido`.
 | 17 | **Inventario inicial** por presentación y quién lo actualiza | Fase 2 | 4 dic | ⬜ |
 | 18 | **Ficha para Google**: ¿hay punto de venta o recogida con dirección pública? Horario, coordenadas, y quién crea el Perfil de Negocio de Google | Lanzamiento | antes de lanzar | ⬜ |
 | 19 | **Quién guarda la frase de los respaldos** (`BACKUP_ENCRYPTION_KEY`) y en qué gestor de contraseñas; sin ella no se pueden abrir | Lanzamiento | antes de lanzar | ⬜ |
+| 20 | **Versión en inglés** (`/en`): revisar el copy en inglés y decidir si se cobra/entrega a clientes de El Paso (la edad legal en EE. UU. es 21; el sitio dice 18+ porque vende y entrega en México) | Lanzamiento /en | antes de lanzar | ⬜ |
+| 21 | **Traducción legal** de aviso de privacidad y términos: el sitio aclara que prevalece la versión en español; que el abogado confirme o entregue una versión oficial | Lanzamiento /en | antes de lanzar | ⬜ |
+| 22 | **Plantillas de WhatsApp en inglés** en Meta (mismos nombres que las de español, idioma `en_US`) para avisar a quien compra desde `/en` | Avisos en inglés | con WhatsApp | ⬜ |
 
 ## Decisiones que necesitamos del cliente
 - ¿Cobro con **tarjeta, OXXO, SPEI**? ¿Solo tarjeta al inicio?

@@ -5,7 +5,7 @@ import { useRef, type ReactNode } from "react";
 import Image from "next/image";
 import { gsap, ScrollTrigger, SplitText } from "@/lib/gsap";
 import SectionHeader from "@/components/ui/SectionHeader";
-import t from "@/content/i18n/es";
+import { useT } from "@/lib/i18n/client";
 
 /** Iconos lineales propios (trazo 1.5). pathLength=1 permite "dibujarlos" con GSAP. */
 const ICONS: Record<string, ReactNode> = {
@@ -47,6 +47,7 @@ const ICONS: Record<string, ReactNode> = {
  * con un leve giro 3D.
  */
 export default function Tasting() {
+  const t = useT();
   const root = useRef<HTMLElement>(null);
 
   useSectionMotion(root, (q) => {

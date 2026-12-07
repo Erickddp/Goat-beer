@@ -1,11 +1,13 @@
 import Link from "next/link";
 import type { LegalDoc } from "@/content/legal";
 import { site } from "@/content/site";
-import t from "@/content/i18n/es";
+import { getDictionary } from "@/lib/i18n/dictionaries";
+import { LOCALE_META, pathFor, type Locale } from "@/lib/i18n/config";
 
 /** Página de texto legal (términos y aviso de privacidad), con índice y fecha de actualización. */
-export default function LegalPage({ doc }: { doc: LegalDoc }) {
-  const date = new Date(`${site.legal.legalUpdated}T12:00:00`).toLocaleDateString("es-MX", {
+export default function LegalPage({ doc, locale }: { doc: LegalDoc; locale: Locale }) {
+  const t = getDictionary(locale);
+  const date = new Date(`${site.legal.legalUpdated}T12:00:00`).toLocaleDateString(LOCALE_META[locale].intl, {
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -56,7 +58,7 @@ export default function LegalPage({ doc }: { doc: LegalDoc }) {
         ))}
 
         <Link
-          href="/"
+          href={pathFor(locale, "home")}
           className="mt-16 inline-flex min-h-12 items-center rounded-md border border-gold/60 px-6 text-foam transition-colors hover:border-gold hover:text-gold-soft"
         >
           {t.legal.back}

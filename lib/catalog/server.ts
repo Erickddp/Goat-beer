@@ -6,10 +6,13 @@ import { db, hasDatabase } from "@/lib/db";
 import { AVAILABLE_UNITS, EFFECTIVE_STATUS } from "./sql";
 import { readStoreStatus, STORE_OPEN, type StoreStatus } from "@/lib/settings";
 import { reportError } from "@/lib/observability/report";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+import { getDictionary } from "@/lib/i18n/dictionaries";
+import { localizeBeer, localizeProduct, parseBeerTranslations, parseProductTranslations } from "./localize";
 
 /**
  * Catálogo del lado del servidor.
- * - `getCatalog()`: para mostrar (tienda, home). En caché unos minutos; se invalida con `revalidateTag("catalog")`.
+ * - `getCatalog(locale)`: para mostrar (tienda, home), ya traducido. En caché unos minutos; se invalida con `revalidateTag("catalog")`.
  * - `getCatalogFresh()`: sin caché, para cobrar (checkout). Precios y stock siempre al momento.
  * Sin DATABASE_URL, ambos devuelven `content/products.ts` (modo preview).
  */
@@ -36,6 +39,7 @@ interface ProductRow {
   price_tiers: NonNullable<Product["priceTiers"]>;
   mix_size: number | null;
   mix_options: { id: string; label: string; beerId: string | null; available: number | null }[] | null;
+  translations: unknown;
 }
 
 /** Paquetes armables: cuántos se podrían armar como máximo con lo libre de todas las opciones. */
@@ -73,6 +77,7 @@ const toProduct = (r: ProductRow): Product => ({
   ...(r.presentation && { presentation: r.presentation }),
   ...(r.price_tiers?.length && { priceTiers: r.price_tiers }),
   ...mixOf(r),
+  translations: parseProductTranslations(r.translations),
 });
 
 async function queryCatalog(): Promise<Product[]> {
@@ -93,7 +98,7 @@ async function queryCatalog(): Promise<Product[]> {
                left join beers mb on mb.id = m.beer_id
                where m.product_id = p.id and coalesce(mb.status, 'available') = 'available'
              ), '[]'::json) end as mix_options,
-             coalesce(b.sort_order, 1000000) as beer_order, p.sort_order
+             p.translations, coalesce(b.sort_order, 1000000) as beer_order, p.sort_order
       from products p left join beers b on b.id = p.beer_id
     ) x
     where x.status <> 'hidden'
@@ -101,8 +106,30 @@ async function queryCatalog(): Promise<Product[]> {
   return rows.map(toProduct);
 }
 
-/** Para mostrar. Si la base falla, cae a `content/` (precios "por confirmar") en vez de romper la página. */
-export async function getCatalog(): Promise<Product[]> {
+/** Para mostrar, en un idioma. Las presentaciones de una cerveza usan el texto alternativo de su foto ya traducido. */
+export async function getCatalog(locale: Locale = DEFAULT_LOCALE): Promise<Product[]> {
+  const [products, beers] = await Promise.all([getCatalogAll(), getBeersAll()]);
+  return localizeCatalog(products, beers, locale);
+}
+
+function localizeCatalog(products: readonly Product[], beers: readonly Beer[], locale: Locale): Product[] {
+  if (locale === DEFAULT_LOCALE) return products.map((p) => localizeProduct(p, locale));
+  const t = getDictionary(locale);
+  const byId = new Map(beers.map((b) => [b.id, b]));
+  const names = new Map(beers.map((b) => [b.id, localizeBeer(b, locale).name]));
+  return products.map((p) => {
+    const out = localizeProduct(p, locale, t.shop.presentationFor, names);
+    const beer = p.beerId ? byId.get(p.beerId) : undefined;
+    // Foto heredada de la cerveza: su alt traducido, salvo que la presentación tenga uno propio.
+    if (beer && out.image && out.image.src === beer.image.src && !p.translations?.[locale as "en"]?.imageAlt) {
+      out.image = { ...out.image, alt: localizeBeer(beer, locale).image.alt };
+    }
+    return out;
+  });
+}
+
+/** Todas las presentaciones con sus traducciones. Si la base falla, cae a `content/` (precios "por confirmar") en vez de romper la página. */
+async function getCatalogAll(): Promise<Product[]> {
   "use cache";
   cacheLife("minutes");
   cacheTag(CATALOG_TAG);
@@ -130,6 +157,7 @@ interface BeerRow {
   flavor: string | null;
   tagline: string;
   description: string;
+  translations: unknown;
   specs: Beer["specs"] | null;
   notes: BeerNote[];
   ingredients: BeerNote[];
@@ -158,20 +186,26 @@ const toBeer = (r: BeerRow): Beer => {
     status: r.status,
     line: r.line,
     flavor: r.flavor,
+    translations: parseBeerTranslations(r.translations, r),
   };
 };
 
 async function queryBeers(): Promise<Beer[]> {
   const rows = await db()<BeerRow[]>`
     select id, slug, name, style, line, flavor, tagline, description, specs, notes, ingredients, pairings,
-           serving, image, status
+           serving, image, status, translations
     from beers where status <> 'hidden'
     order by sort_order, name`;
   return rows.map(toBeer);
 }
 
-/** Cervezas visibles (a la venta y próximamente). Mismo caché y misma etiqueta que el catálogo. */
-export async function getBeers(): Promise<Beer[]> {
+/** Cervezas visibles (a la venta y próximamente), en un idioma. */
+export async function getBeers(locale: Locale = DEFAULT_LOCALE): Promise<Beer[]> {
+  return (await getBeersAll()).map((b) => localizeBeer(b, locale));
+}
+
+/** Cervezas con sus traducciones. Mismo caché y misma etiqueta que el catálogo. */
+async function getBeersAll(): Promise<Beer[]> {
   "use cache";
   cacheLife("minutes");
   cacheTag(CATALOG_TAG);
@@ -185,8 +219,9 @@ export async function getBeers(): Promise<Beer[]> {
   }
 }
 
-export async function getBeerBySlug(slug: string): Promise<Beer | undefined> {
-  return (await getBeers()).find((b) => b.slug === slug);
+/** El slug es el mismo en los dos idiomas (/tienda/mezquite-stout, /en/shop/mezquite-stout). */
+export async function getBeerBySlug(slug: string, locale: Locale = DEFAULT_LOCALE): Promise<Beer | undefined> {
+  return (await getBeers(locale)).find((b) => b.slug === slug);
 }
 
 /** Tienda abierta o en pausa (lo decide el dueño en el panel). Mismo caché y etiqueta que el catálogo. */
@@ -204,7 +239,7 @@ export async function getStoreStatus(): Promise<StoreStatus> {
 }
 
 /** Cervezas + presentaciones + estado de la tienda, lo que necesita cualquier vitrina (agrupar con `buildListing`). */
-export async function getStorefront(): Promise<{ beers: Beer[]; products: Product[]; store: StoreStatus }> {
-  const [beers, products, store] = await Promise.all([getBeers(), getCatalog(), getStoreStatus()]);
+export async function getStorefront(locale: Locale = DEFAULT_LOCALE): Promise<{ beers: Beer[]; products: Product[]; store: StoreStatus }> {
+  const [beers, products, store] = await Promise.all([getBeers(locale), getCatalog(locale), getStoreStatus()]);
   return { beers, products, store };
 }

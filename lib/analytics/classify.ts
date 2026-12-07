@@ -53,7 +53,7 @@ export function trackPath(path: unknown): string | null {
   let p = path.split(/[?#]/)[0].slice(0, 200);
   if (p.length > 1) p = p.replace(/\/+$/, "");
   if (/^\/(admin|api|_next)(\/|$)/.test(p)) return null;
-  return p.replace(/^\/pedido\/[^/]+/, "/pedido");
+  return p.replace(/^\/pedido\/[^/]+/, "/pedido").replace(/^\/en\/order\/[^/]+/, "/en/order");
 }
 
 export interface TrackInput {

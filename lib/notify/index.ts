@@ -10,12 +10,13 @@ import "server-only";
  * Si no hay ningún canal configurado, solo se registra en consola.
  * Fallas no rompen el checkout ni el webhook: el cron reintenta los pedidos sin `notified_at`.
  */
+import { pathFor } from "@/lib/i18n/config";
 import { createHmac } from "node:crypto";
 import { config, siteUrl } from "../config.ts";
 import { site } from "../../content/site.ts";
 import { getOrderById, markNotified, type OrderWithItems } from "../orders/repo.ts";
 import { STATUS_LABEL_ES, type OrderStatus } from "../orders/status.ts";
-import { backupFailedText, customerText, errorAlertText, reviewText, stockAlertText, weeklyReportText, type MessageOrder, type StockAlertLine } from "./messages.ts";
+import { backupFailedText, customerText, errorAlertText, reviewText, statusName, stockAlertText, weeklyReportText, type MessageOrder, type StockAlertLine } from "./messages.ts";
 import { sendBusinessTelegram, sendBusinessText } from "./telegram.ts";
 import { sendCustomerWhatsApp } from "./whatsapp.ts";
 import { reportError } from "../observability/report.ts";
@@ -48,8 +49,8 @@ export interface OrderNotification {
   };
 }
 
-const mxn = (cents: number) =>
-  new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(cents / 100);
+const mxn = (cents: number, locale: "es" | "en" = "es") =>
+  new Intl.NumberFormat(locale === "en" ? "en-US" : "es-MX", { style: "currency", currency: "MXN" }).format(cents / 100);
 
 export function buildPayload(event: OrderEvent, o: OrderWithItems): OrderNotification {
   return {
@@ -58,7 +59,7 @@ export function buildPayload(event: OrderEvent, o: OrderWithItems): OrderNotific
     order: {
       id: o.id,
       token: o.public_token,
-      url: `${siteUrl()}/pedido/${o.public_token}`,
+      url: orderUrl(o),
       status: o.status,
       statusLabel: STATUS_LABEL_ES[o.status],
       paymentProvider: o.payment_provider,
@@ -94,6 +95,9 @@ export function buildPayload(event: OrderEvent, o: OrderWithItems): OrderNotific
   };
 }
 
+/** Página del pedido en el idioma en que se compró. */
+const orderUrl = (o: Pick<OrderWithItems, "public_token" | "locale">) => `${siteUrl()}${pathFor(o.locale === "en" ? "en" : "es", "order", o.public_token)}`;
+
 export function toMessageOrder(o: OrderWithItems): MessageOrder {
   return {
     number: shortOrderNumber(o.id),
@@ -112,7 +116,8 @@ export function toMessageOrder(o: OrderWithItems): MessageOrder {
     notes: o.notes,
     paymentProvider: o.payment_provider,
     needsReview: o.needs_review,
-    trackingUrl: `${siteUrl()}/pedido/${o.public_token}`,
+    trackingUrl: orderUrl(o),
+    locale: o.locale,
   };
 }
 
@@ -144,14 +149,18 @@ async function sendN8n(
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-function itemsHtml(o: OrderWithItems) {
+/** Tabla del pedido para correo. `en` = para un comprador que compró en inglés (el negocio siempre la recibe en español). */
+function itemsHtml(o: OrderWithItems, en = false) {
+  const money = (c: number) => mxn(c, en ? "en" : "es");
   const rows = o.items
-    .map((i) => `<tr><td>${i.quantity} × ${esc(i.product_name)}</td><td align="right">${mxn(i.unit_price_cents * i.quantity)}</td></tr>`)
+    .map((i) => `<tr><td>${i.quantity} × ${esc(i.product_name)}</td><td align="right">${money(i.unit_price_cents * i.quantity)}</td></tr>`)
     .join("");
+  const discount = en ? "Discount" : "Descuento";
+  const shipping = o.fulfillment === "pickup" ? (en ? "Pickup at the brewery" : "Recoges en cervecería") : en ? "Delivery" : "Envío";
   return `<table cellpadding="4" style="border-collapse:collapse;width:100%;max-width:480px">${rows}
-    ${o.discount_cents > 0 ? `<tr><td>Descuento${o.coupon_code ? ` (${esc(o.coupon_code)})` : ""}</td><td align="right">−${mxn(o.discount_cents)}</td></tr>` : ""}
-    <tr><td>${o.fulfillment === "pickup" ? "Recoges en cervecería" : "Envío"}</td><td align="right">${o.shipping_cents === 0 ? "Gratis" : mxn(o.shipping_cents)}</td></tr>
-    <tr><td><b>Total</b></td><td align="right"><b>${mxn(o.total_cents)}</b></td></tr></table>`;
+    ${o.discount_cents > 0 ? `<tr><td>${discount}${o.coupon_code ? ` (${esc(o.coupon_code)})` : ""}</td><td align="right">−${money(o.discount_cents)}</td></tr>` : ""}
+    <tr><td>${shipping}</td><td align="right">${o.shipping_cents === 0 ? (en ? "Free" : "Gratis") : money(o.shipping_cents)}</td></tr>
+    <tr><td><b>Total</b></td><td align="right"><b>${money(o.total_cents)}</b></td></tr></table>`;
 }
 
 async function resend(to: string[], subject: string, html: string) {
@@ -167,7 +176,7 @@ async function resend(to: string[], subject: string, html: string) {
 async function sendEmails(event: OrderEvent, o: OrderWithItems): Promise<boolean | null> {
   if (!config.resendApiKey() || !config.emailFrom()) return null;
   const num = shortOrderNumber(o.id);
-  const url = `${siteUrl()}/pedido/${o.public_token}`;
+  const url = orderUrl(o);
   const a = o.address;
   let sent = false;
 
@@ -190,22 +199,34 @@ async function sendEmails(event: OrderEvent, o: OrderWithItems): Promise<boolean
   }
 
   if (o.customer_email && event !== "order.created") {
-    const subject =
-      event === "order.paid"
+    const en = o.locale === "en";
+    const label = statusName(o.status, o.fulfillment, en ? "en" : "es");
+    const subject = en
+      ? event === "order.paid"
+        ? `Payment received! Your ${site.brand} order #${num}`
+        : `Your order #${num}: ${label}`
+      : event === "order.paid"
         ? `¡Pago recibido! Tu pedido #${num} de ${site.brand}`
-        : `Tu pedido #${num}: ${STATUS_LABEL_ES[o.status]}`;
+        : `Tu pedido #${num}: ${label}`;
+    const body = en
+      ? event === "order.paid"
+        ? "The goat is already getting your order ready."
+        : `Your order is now: <b>${esc(label)}</b>.`
+      : event === "order.paid"
+        ? "La cabra ya está preparando tu pedido."
+        : `Tu pedido ahora está: <b>${esc(label)}</b>.`;
     await resend(
       [o.customer_email],
       subject,
       `<h2>${esc(subject)}</h2>
-       <p>Hola, ${esc(o.customer_name.split(" ")[0])}. ${
-         event === "order.paid"
-           ? "La cabra ya está preparando tu pedido."
-           : `Tu pedido ahora está: <b>${STATUS_LABEL_ES[o.status]}</b>.`
-       }</p>
-       ${itemsHtml(o)}
-       <p><a href="${url}">Ver mi pedido</a></p>
-       <p style="color:#777;font-size:12px">Al entregar pediremos una identificación oficial. ${site.legal.responsibleDrinking} ${site.legal.underageNotice}</p>`,
+       <p>${en ? "Hi" : "Hola"}, ${esc(o.customer_name.split(" ")[0])}. ${body}</p>
+       ${itemsHtml(o, en)}
+       <p><a href="${url}">${en ? "View my order" : "Ver mi pedido"}</a></p>
+       <p style="color:#777;font-size:12px">${
+         en
+           ? "We'll ask for a government-issued ID on delivery. Drink responsibly. Sale to minors is prohibited."
+           : `Al entregar pediremos una identificación oficial. ${site.legal.responsibleDrinking} ${site.legal.underageNotice}`
+       }</p>`,
     );
     sent = true;
   }

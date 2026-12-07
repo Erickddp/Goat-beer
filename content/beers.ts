@@ -5,7 +5,9 @@
  * La Mezquite Stout reutiliza el copy de las secciones del home para no duplicarlo.
  */
 import t from "./i18n/es.ts";
+import en from "./i18n/en.ts";
 import type { BeerSpecs, ProductImage } from "./products.ts";
+import type { BeerTranslation, Translations } from "../lib/catalog/localize.ts";
 
 export interface BeerNote {
   id: string;
@@ -38,6 +40,8 @@ export interface Beer {
   line?: string | null;
   /** Nombre corto del sabor dentro de su línea ("Original", "Café de olla"). */
   flavor?: string | null;
+  /** Textos en otros idiomas (lo que falte sale en español). Ver lib/catalog/localize.ts. */
+  translations?: Translations<BeerTranslation>;
 }
 
 export const beers: Beer[] = [
@@ -63,6 +67,19 @@ export const beers: Beer[] = [
     status: "available",
     line: "Mezquite Stout",
     flavor: "Original",
+    translations: {
+      en: {
+        style: "Oatmeal stout with mesquite",
+        tagline: "Black at first sight, ruby against the light, with the sweetness of border mesquite pods.",
+        description:
+          "An oatmeal stout brewed with toasted mesquite pods. Dark malts with a woody, smoky backbone, the peculiar sweetness of the pechitas and a silky body that sticks around for a chat. Born on the border, meant to be sipped slowly.",
+        notes: [...en.tasting.notes],
+        ingredients: [...en.ingredients.items],
+        pairings: en.pairing.items.map(({ id, title, body }) => ({ id, title, body })),
+        serving: en.tasting.warmth,
+        imageAlt: "Amber bottle of Mezquite Stout with the golden goat label",
+      },
+    },
   },
 ];
 

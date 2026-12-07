@@ -2,9 +2,10 @@
 
 import { useCart, useCartTotals } from "@/lib/cart/store";
 import { CartIcon } from "@/components/ui/Icons";
-import t from "@/content/i18n/es";
+import { useT } from "@/lib/i18n/client";
 
 export default function CartButton() {
+  const t = useT();
   const bump = useCart((s) => s.bump);
   const open = useCart((s) => s.open);
   const count = useCartTotals().itemCount;

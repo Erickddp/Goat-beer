@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSound } from "@/lib/sound";
 import { lockScroll } from "@/lib/scroll";
 import { site } from "@/content/site";
-import t from "@/content/i18n/es";
+import { useT } from "@/lib/i18n/client";
 
 export const AGE_KEY = "goat-age-ok";
 export const AGE_EVENT = "goat:age-ok";
@@ -16,6 +16,7 @@ export const AGE_EVENT = "goat:age-ok";
  * El clic en "Sí" es el gesto que desbloquea el audio (Web Audio API).
  */
 export default function AgeGate() {
+  const t = useT();
   const [state, setState] = useState<"checking" | "ask" | "denied" | "leaving" | "ok">("checking");
   const yesRef = useRef<HTMLButtonElement>(null);
 

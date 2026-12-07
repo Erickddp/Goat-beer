@@ -237,6 +237,36 @@ test("a domicilio con tarjeta aprobada: cobra, descuenta inventario y vacía el 
   await page.context().close();
 });
 
+test("en inglés: /en/shop → Mercado Pago → /en/order, pedido guardado en inglés", { skip }, async () => {
+  const page = await newPage(1280);
+  await page.goto(`${BASE}/en/shop`, { waitUntil: "networkidle" });
+  assert.equal(await page.getAttribute("html", "lang"), "en-US");
+  const card = page.locator("article", { has: page.getByRole("heading", { name: "Mezquite Stout", exact: true }) }).first();
+  await card.getByRole("radio", { name: /^Six-pack/ }).check();
+  await card.getByRole("button", { name: /Add .*Six-pack.* to cart/i }).click();
+  await page.getByRole("button", { name: /Open cart/ }).first().click();
+  await page.getByRole("button", { name: "Checkout" }).click();
+  await page.getByLabel("Full name").fill("Automated Test");
+  await page.getByLabel(/Phone/).fill("6567654321");
+  await page.getByLabel("Street and number").fill("Av. Juárez 123");
+  await page.getByLabel(/Neighborhood/).fill("Centro");
+  await page.getByLabel("Postal code").fill("32000");
+  await page.getByLabel(/I'm 18 or older/).check();
+  await page.getByRole("checkbox").nth(1).check();
+  await page.getByText("MX$400.00").first().waitFor();
+  await page.getByRole("button", { name: /Go to payment/ }).click();
+  await page.waitForURL(new RegExp(`localhost:${MOCK_PORT}/pagar/`));
+  await page.getByRole("button", { name: /Tarjeta aprobada/ }).click();
+  await page.waitForURL(/\/en\/order\//);
+  await page.getByRole("heading", { name: "Paid" }).waitFor({ timeout: 15_000 });
+  const [o] = await sql<{ locale: string; status: string }[]>`select locale, status from orders order by created_at desc limit 1`;
+  assert.deepEqual({ ...o }, { locale: "en", status: "paid" });
+  // El selector de idioma lleva al mismo pedido en español.
+  const href = await page.getByRole("link", { name: /español/i }).getAttribute("href");
+  assert.match(href ?? "", /^\/pedido\//);
+  await page.context().close();
+});
+
 test("tarjeta rechazada y reintento con el mismo pedido", { skip }, async () => {
   const page = await newPage();
   await toCheckout(page, "Six");

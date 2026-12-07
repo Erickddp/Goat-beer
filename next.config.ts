@@ -21,11 +21,14 @@ const nextConfig: NextConfig = {
     return [
       { source: "/:path*", headers: security },
       // Datos personales: que no se guarden en cachés intermedias.
+      { source: "/en/order/:path*", headers: [{ key: "Cache-Control", value: "private, no-store" }, { key: "Referrer-Policy", value: "no-referrer" }] },
       { source: "/pedido/:path*", headers: [{ key: "Cache-Control", value: "private, no-store" }, { key: "Referrer-Policy", value: "no-referrer" }] },
       { source: "/admin", headers: [{ key: "Cache-Control", value: "private, no-store" }] },
     ];
   },
   cacheComponents: true,
+  // Dos layouts raíz (app/(es) y app/(en)): la 404 de rutas inexistentes vive en app/global-not-found.tsx.
+  experimental: { globalNotFound: true },
   partialPrefetching: true,
   turbopack: {
     rules: {

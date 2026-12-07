@@ -4,6 +4,7 @@
  * se resuelven después en servidor.
  */
 import { normalizeCouponCode } from "./pricing.ts";
+import { apiMessages, localeOfBody } from "../i18n/api-messages.ts";
 import { lineKey, normalizeMix } from "../cart/mix.ts";
 import type {
   CartLine,
@@ -105,21 +106,22 @@ export function parseLines(raw: unknown): CartLine[] | null {
 }
 
 export function parseCheckoutBody(body: unknown): ParseResult {
-  if (typeof body !== "object" || body === null) return { kind: "invalid", message: "Solicitud inválida." };
+  const locale = localeOfBody(body);
+  const m = apiMessages(locale);
+  if (typeof body !== "object" || body === null) return { kind: "invalid", message: m.badRequest };
   const b = body as Partial<Record<keyof CheckoutRequest, unknown>>;
 
   const lines = parseLines(b.lines);
   if (!lines || lines.length === 0) {
-    return { kind: "invalid", message: "Tu carrito está vacío.", fieldErrors: { lines: "Agrega al menos un producto." } };
+    return { kind: "invalid", message: m.cartEmpty, fieldErrors: { lines: m.cartEmptyField } };
   }
   if (lines.reduce((s, l) => s + l.quantity, 0) > MAX_ORDER_UNITS) {
     return {
       kind: "invalid",
-      message: `Para más de ${MAX_ORDER_UNITS} piezas en un pedido escríbenos por WhatsApp: te armamos precio de mayoreo.`,
-      fieldErrors: { lines: "Demasiadas piezas para un pedido en línea." },
+      message: m.tooManyUnits(MAX_ORDER_UNITS),
+      fieldErrors: { lines: m.tooManyUnitsField },
     };
   }
-  const locale = b.locale === "en" ? "en" : "es";
 
   // Sin datos del cliente: solo se valida el carrito (modal de la preview).
   if (b.customer === undefined && b.delivery === undefined) return { kind: "cart-only", lines, locale };
@@ -129,44 +131,44 @@ export function parseCheckoutBody(body: unknown): ParseResult {
   const errors: CheckoutFieldErrors = {};
 
   const name = cleanText(c.name, LIMITS.name);
-  if (!name || name.length < 2) errors["customer.name"] = "Escribe tu nombre.";
+  if (!name || name.length < 2) errors["customer.name"] = m.name;
 
   const phone = normalizePhone(c.phone);
-  if (!phone) errors["customer.phone"] = "Escribe un teléfono de 10 dígitos.";
+  if (!phone) errors["customer.phone"] = m.phone;
 
   let email: string | null = null;
   if (c.email !== undefined && c.email !== null && c.email !== "") {
     email = cleanText(c.email, LIMITS.email)?.toLowerCase() ?? null;
-    if (!email || !EMAIL_RE.test(email)) errors["customer.email"] = "Revisa tu correo.";
+    if (!email || !EMAIL_RE.test(email)) errors["customer.email"] = m.email;
   }
 
   const method = d.method === "pickup" ? "pickup" : "delivery";
   const zoneId = cleanText(d.zoneId, 40);
-  if (!zoneId) errors["delivery.zoneId"] = "Elige tu zona de entrega.";
+  if (!zoneId) errors["delivery.zoneId"] = m.zone;
   let street: string | null = "";
   let neighborhood: string | null = "";
   let postalCode = "";
   if (method === "delivery") {
     street = cleanText(d.street, LIMITS.street);
-    if (!street || street.length < 4) errors["delivery.street"] = "Escribe calle y número.";
+    if (!street || street.length < 4) errors["delivery.street"] = m.street;
     neighborhood = cleanText(d.neighborhood, LIMITS.neighborhood);
-    if (!neighborhood) errors["delivery.neighborhood"] = "Escribe tu colonia.";
+    if (!neighborhood) errors["delivery.neighborhood"] = m.neighborhood;
     postalCode = typeof d.postalCode === "string" ? d.postalCode.replace(/\D/g, "") : "";
-    if (!/^\d{5}$/.test(postalCode)) errors["delivery.postalCode"] = "El código postal lleva 5 dígitos.";
+    if (!/^\d{5}$/.test(postalCode)) errors["delivery.postalCode"] = m.postalCode;
   }
   const references = cleanText(d.references, LIMITS.references);
 
   let couponCode: string | null = null;
   if (typeof b.couponCode === "string" && b.couponCode.trim() !== "") {
     couponCode = normalizeCouponCode(b.couponCode);
-    if (!couponCode) errors.couponCode = "Ese código no parece válido.";
+    if (!couponCode) errors.couponCode = m.couponFormat;
   }
 
-  if (b.ageConfirmed !== true) errors.ageConfirmed = "Confirma que eres mayor de 18 años.";
-  if (b.termsAccepted !== true) errors.termsAccepted = "Acepta los términos y el aviso de privacidad.";
+  if (b.ageConfirmed !== true) errors.ageConfirmed = m.age;
+  if (b.termsAccepted !== true) errors.termsAccepted = m.terms;
 
   if (Object.keys(errors).length > 0) {
-    return { kind: "invalid", message: "Revisa los datos marcados.", fieldErrors: errors };
+    return { kind: "invalid", message: m.checkFields, fieldErrors: errors };
   }
 
   const idem = cleanText(b.idempotencyKey, LIMITS.idempotencyKey);

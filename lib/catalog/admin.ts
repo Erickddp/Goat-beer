@@ -4,6 +4,7 @@ import "server-only";
  * recetas de inventario (qué piezas consume cada producto), existencias por pieza, zonas y cupones. Cada cambio deja rastro en `admin_audit`.
  * Imports relativos con extensión .ts para poder probarse con `node --test --conditions=react-server`.
  */
+import type { BeerTranslation, ProductTranslation, Translations } from "./localize";
 import type postgres from "postgres";
 import { db } from "../db/index.ts";
 import { presentationLabel } from "./listing.ts";
@@ -55,6 +56,8 @@ export interface AdminProduct {
   /** Paquete armable: botellas por paquete (null = receta fija). */
   mix_size: number | null;
   mix_options: { item_id: string; label: string; beer_id: string | null }[];
+  /** Textos en inglés (lo que falte se muestra en español). */
+  translations: Translations<ProductTranslation>;
 }
 
 export interface AdminItem {
@@ -94,7 +97,7 @@ const PAID = "('paid', 'preparing', 'shipped', 'delivered')";
 async function listProducts(sql: postgres.Sql | Tx): Promise<AdminProduct[]> {
   return sql<AdminProduct[]>`
     select p.id, p.name, p.beer_id, p.presentation, p.featured, p.short_description, p.image,
-      p.units_per_pack, p.price_cents, p.status, p.sort_order, p.price_tiers, p.mix_size,
+      p.units_per_pack, p.price_cents, p.status, p.sort_order, p.price_tiers, p.mix_size, p.translations,
       coalesce((select json_agg(json_build_object('item_id', c.item_id, 'quantity', c.quantity) order by c.item_id)
                 from product_components c where c.product_id = p.id), '[]'::json) as components,
       coalesce((select json_agg(json_build_object('item_id', m.item_id, 'label', m.label, 'beer_id', m.beer_id) order by m.sort_order, m.label)
@@ -239,6 +242,13 @@ export async function updateProduct(id: string, patch: ProductPatch): Promise<Up
         for (const [i, o] of want.entries()) await tx`insert into product_mix_options ${tx({ product_id: id, ...o, sort_order: i })}`;
         await audit(tx, "component", id, { mix_options: { from: current, to: want } }, patch.note ?? null);
         productChanges.mix_options = { from: current.length, to: want.length };
+      }
+    }
+    if (patch.translations !== undefined) {
+      const [cur] = await tx<{ translations: AdminProduct["translations"] }[]>`select translations from products where id = ${id}`;
+      if (!same(cur.translations, patch.translations)) {
+        productChanges.translations = { from: cur.translations, to: patch.translations };
+        await tx`update products set translations = ${tx.json(patch.translations as never)} where id = ${id}`;
       }
     }
     if (patch.image !== undefined) {
@@ -483,11 +493,13 @@ export interface AdminBeer {
   image: { src: string; alt: string; width: number; height: number } | null;
   status: AdminProductStatus;
   sort_order: number;
+  /** Textos en inglés (lo que falte se muestra en español). */
+  translations: Translations<BeerTranslation>;
   /** Presentaciones que apuntan a esta cerveza (incluidas ocultas). */
   product_ids: string[];
 }
 
-const BEER_COLS = "id, slug, name, style, line, flavor, tagline, description, specs, notes, ingredients, pairings, serving, image, status, sort_order";
+const BEER_COLS = "id, slug, name, style, line, flavor, tagline, description, specs, notes, ingredients, pairings, serving, image, status, sort_order, translations";
 
 async function listBeers(sql: postgres.Sql | Tx, id?: string): Promise<AdminBeer[]> {
   return sql<AdminBeer[]>`
@@ -515,9 +527,10 @@ const BEER_FIELDS = {
   image: "image",
   status: "status",
   sortOrder: "sort_order",
+  translations: "translations",
 } as const satisfies Record<Exclude<keyof BeerPatch, "note">, keyof AdminBeer>;
 
-const JSON_COLS = new Set(["specs", "notes", "ingredients", "pairings", "image"]);
+const JSON_COLS = new Set(["specs", "notes", "ingredients", "pairings", "image", "translations"]);
 /** Igualdad de valores JSON sin importar el orden de las llaves (jsonb las reordena). */
 const stable = (v: unknown): unknown =>
   Array.isArray(v)
@@ -620,6 +633,7 @@ export async function createProduct(input: ProductInput): Promise<CreateProductR
       presentation: input.presentation ?? null,
       sort_order: input.sortOrder ?? input.unitsPerPack,
       image: input.image ? tx.json(input.image as never) : null,
+      translations: tx.json((input.translations ?? {}) as never),
     };
     await tx`insert into products ${tx(row)}`;
     for (const c of comps) {

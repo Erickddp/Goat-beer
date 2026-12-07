@@ -5,7 +5,7 @@ import { indexable, siteUrl } from "@/lib/config";
 export default function robots(): MetadataRoute.Robots {
   if (!indexable()) return { rules: { userAgent: "*", disallow: "/" } };
   return {
-    rules: { userAgent: "*", allow: "/", disallow: ["/api/", "/admin", "/pedido/"] },
+    rules: { userAgent: "*", allow: "/", disallow: ["/api/", "/admin", "/pedido/", "/en/order/"] },
     sitemap: `${siteUrl()}/sitemap.xml`,
   };
 }

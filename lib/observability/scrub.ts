@@ -25,11 +25,11 @@ export function scrubText(text: string, max = 500): string {
   return out.length > max ? `${out.slice(0, max - 1)}…` : out;
 }
 
-/** Ruta sin query string y sin el token de /pedido/<token> (el token da acceso al pedido). */
+/** Ruta sin query string y sin el token de /pedido/<token> o /en/order/<token> (el token da acceso al pedido). */
 export function scrubPath(path: string | null | undefined): string | null {
   if (!path) return null;
   const clean = path.split(/[?#]/)[0].slice(0, 200);
-  return clean.replace(/^\/(pedido|api\/orders)\/[^/]+/, "/$1/[token]");
+  return clean.replace(/^\/(pedido|en\/order|api\/orders)\/[^/]+/, "/$1/[token]");
 }
 
 /**

@@ -5,7 +5,8 @@ import { useRef } from "react";
 import { gsap } from "@/lib/gsap";
 import SectionHeader from "@/components/ui/SectionHeader";
 import { products } from "@/content/products";
-import t from "@/content/i18n/es";
+import { useT } from "@/lib/i18n/client";
+import type { Dictionary } from "@/lib/i18n/dictionaries";
 
 const specs = products.find((p) => p.featured)?.specs ?? { abv: 6, ibu: 25, srm: 30, volumeMl: 355 };
 const SRM_MAX = 40;
@@ -15,13 +16,13 @@ const srmPct = (specs.srm / SRM_MAX) * 100;
 const SRM_GRADIENT =
   "linear-gradient(90deg,#f6eaa6 0%,#f2d36a 6%,#e9b545 12%,#d99234 20%,#c0742c 28%,#9b5424 38%,#743a1c 50%,#4e2416 62%,#35160f 72%,#24100b 82%,#160a07 92%,#0f0806 100%)";
 
-const stats = [
+const statsFor = (t: Dictionary) => [
   { key: "abv", label: t.specs.abv, value: specs.abv, suffix: "%", unit: "ABV", note: t.specs.abvNote },
   { key: "ibu", label: t.specs.ibu, value: specs.ibu, suffix: "", unit: "IBU", note: t.specs.ibuNote },
   { key: "srm", label: t.specs.srm, value: specs.srm, suffix: "", unit: "SRM", note: t.specs.srmNote },
 ];
 
-const scaleLabels = t.specs.srmScaleLabels.map((label, i) => ({
+const scaleLabelsFor = (t: Dictionary) => t.specs.srmScaleLabels.map((label, i) => ({
   label,
   // Pilsner ~3, Ámbar ~10, Brown ~20, Stout ~30, Noche ~40
   at: [3, 10, 20, 30, 40][i] / SRM_MAX,
@@ -34,6 +35,9 @@ const scaleLabels = t.specs.srmScaleLabels.map((label, i) => ({
  * SRM se llena del tono stout amarrada al scroll, con el marcador viajando.
  */
 export default function Specs() {
+  const t = useT();
+  const stats = statsFor(t);
+  const scaleLabels = scaleLabelsFor(t);
   const root = useRef<HTMLElement>(null);
 
   useSectionMotion(root, (q) => {

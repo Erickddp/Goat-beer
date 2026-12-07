@@ -2,6 +2,7 @@
  * Validación de los cambios de catálogo que llegan del panel. Pura, para probarse con `node --test`.
  * Montos en centavos enteros; `null` en precio o envío = "por confirmar".
  */
+import { parseBeerTranslations, parseProductTranslations, type BeerTranslation, type ProductTranslation, type Translations } from "./localize.ts";
 import { parseTiers, type PriceTier } from "./tiers.ts";
 
 export const PRODUCT_STATUSES = ["available", "coming-soon", "hidden"] as const;
@@ -32,6 +33,8 @@ export interface ProductPatch {
   mixSize?: number | null;
   /** Opciones del paquete armable (reemplaza las anteriores). */
   mixOptions?: MixOptionInput[];
+  /** Textos en inglés ({ en: { name, shortDescription, … } }). Reemplaza todos; vacío = sin traducción. */
+  translations?: Translations<ProductTranslation>;
   note?: string | null;
 }
 
@@ -124,7 +127,13 @@ export function parseProductPatch(body: unknown): Parsed<ProductPatch> {
 }
 
 /** Campos de vitrina de un producto (comunes a crear y editar). Devuelve el error o null. */
+const isPlainObject = (v: unknown) => typeof v === "object" && v !== null && !Array.isArray(v);
+
 function parseProductExtras(b: Record<string, unknown>, out: ProductPatch): string | null {
+  if (has(b, "translations")) {
+    if (!isPlainObject(b.translations)) return "Traducción inválida.";
+    out.translations = parseProductTranslations(b.translations);
+  }
   if (has(b, "beerId")) {
     if (b.beerId !== null && !(typeof b.beerId === "string" && ITEM_ID.test(b.beerId))) return "Cerveza inválida.";
     out.beerId = b.beerId as string | null;
@@ -435,6 +444,8 @@ export interface BeerPatch {
   image?: ImageInput | null;
   status?: AdminProductStatus;
   sortOrder?: number;
+  /** Textos en inglés ({ en: { name, tagline, notes… } }). Reemplaza todos; vacío = sin traducción. */
+  translations?: Translations<BeerTranslation>;
   note?: string | null;
 }
 
@@ -543,6 +554,10 @@ export function parseBeerPatch(body: unknown): Parsed<BeerPatch> {
   if (has(b, "sortOrder")) {
     if (!isInt(b.sortOrder, -10_000, 10_000)) return { ok: false, error: "Orden inválido." };
     out.sortOrder = b.sortOrder as number;
+  }
+  if (has(b, "translations")) {
+    if (!isPlainObject(b.translations)) return { ok: false, error: "Traducción inválida." };
+    out.translations = parseBeerTranslations(b.translations);
   }
   if (typeof b.note === "string" && b.note.trim()) out.note = b.note.trim().slice(0, 300);
   if (!Object.keys(out).some((k) => k !== "note")) return { ok: false, error: "Nada que cambiar." };

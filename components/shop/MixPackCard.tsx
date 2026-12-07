@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { MixListing } from "@/lib/catalog/listing";
 import { mixCount, type MixSelection } from "@/lib/cart/mix";
 import { MinusIcon, PlusIcon } from "@/components/ui/Icons";
-import t from "@/content/i18n/es";
+import { useT } from "@/lib/i18n/client";
 import ProductCard from "./ProductCard";
 
 /**
@@ -12,6 +12,7 @@ import ProductCard from "./ProductCard";
  * (lib/catalog/listing.ts); la validación real (tamaño, opciones, inventario) la hace el servidor.
  */
 export default function MixPackCard({ listing }: { listing: MixListing }) {
+  const t = useT();
   const { product, size, options } = listing;
   const [mix, setMix] = useState<Record<string, number>>({});
   const total = mixCount(mix);

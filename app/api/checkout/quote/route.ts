@@ -3,6 +3,7 @@ import { hasDatabase } from "@/lib/db";
 import { checkoutMode } from "@/lib/config";
 import { parseLines } from "@/lib/orders/validate";
 import { normalizeCouponCode, quoteErrorMessage } from "@/lib/orders/pricing";
+import { apiMessages, localeOfBody } from "@/lib/i18n/api-messages";
 import { listActiveZones, quote } from "@/lib/orders/repo";
 import { rateLimit, readJson } from "@/lib/security";
 import { reportError } from "@/lib/observability/report";
@@ -18,12 +19,14 @@ export async function POST(request: Request) {
   if (!hasDatabase()) return NextResponse.json({ mode: "preview", zones: [] });
 
   const limit = await rateLimit(request, "quote", 60, 600);
-  if (!limit.ok) return NextResponse.json({ error: "Demasiados intentos." }, { status: 429 });
+  if (!limit.ok) return NextResponse.json({ error: apiMessages().tooManyShort }, { status: 429 });
 
   let body: { lines?: unknown; zoneId?: unknown; couponCode?: unknown } = {};
   const read = await readJson(request);
-  if (!read.ok) return NextResponse.json({ error: "Solicitud inválida." }, { status: read.status });
+  if (!read.ok) return NextResponse.json({ error: apiMessages().badRequest }, { status: read.status });
   if (typeof read.body === "object" && read.body !== null) body = read.body as typeof body;
+  const locale = localeOfBody(read.body);
+  const m = apiMessages(locale);
 
   try {
     const zones = (await listActiveZones()).map((z) => ({
@@ -57,16 +60,16 @@ export async function POST(request: Request) {
             coupon: q.coupon ? { code: q.coupon.code, kind: q.coupon.kind, value: q.coupon.value } : null,
             couponError:
               rawCoupon && !couponCode
-                ? "Ese código no parece válido."
+                ? m.couponFormat
                 : q.couponError
-                  ? quoteErrorMessage([q.couponError])
+                  ? quoteErrorMessage([q.couponError], locale)
                   : null,
             lines: q.lines,
           }
-        : { ok: false, message: quoteErrorMessage(q.errors), errors: q.errors },
+        : { ok: false, message: quoteErrorMessage(q.errors, locale), errors: q.errors },
     });
   } catch (err) {
     await reportError({ source: "server", scope: "quote", error: err, path: "/api/checkout/quote" });
-    return NextResponse.json({ error: "No pudimos calcular el total." }, { status: 503 });
+    return NextResponse.json({ error: m.quoteFailed }, { status: 503 });
   }
 }

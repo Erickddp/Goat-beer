@@ -2,12 +2,14 @@ import Link from "next/link";
 import SectionHeader from "@/components/ui/SectionHeader";
 import ShopGrid from "@/components/shop/ShopGrid";
 import { ArrowIcon } from "@/components/ui/Icons";
-import t from "@/content/i18n/es";
 import { getStorefront } from "@/lib/catalog/server";
+import { getDictionary } from "@/lib/i18n/dictionaries";
+import { pathFor, type Locale } from "@/lib/i18n/config";
 
 /** 08 · Tienda (preview en la home). La página completa vive en /tienda. */
-export default async function Shop() {
-  const { beers, products } = await getStorefront();
+export default async function Shop({ locale }: { locale: Locale }) {
+  const t = getDictionary(locale);
+  const { beers, products } = await getStorefront(locale);
   return (
     <section id="tienda" aria-labelledby="shop-title" className="cv-auto relative py-section">
       <div
@@ -27,7 +29,7 @@ export default async function Shop() {
         <div className="mt-12 flex justify-center">
           <Link
             data-magnetic
-            href="/tienda"
+            href={pathFor(locale, "shop")}
             className="group inline-flex min-h-12 items-center gap-3 rounded-md border border-gold/60 px-7 text-foam transition-colors duration-200 hover:border-gold hover:text-gold-soft"
           >
             {t.shop.viewAll}

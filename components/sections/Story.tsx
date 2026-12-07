@@ -5,7 +5,7 @@ import { useRef } from "react";
 import Image from "next/image";
 import { gsap, SplitText } from "@/lib/gsap";
 import SectionHeader from "@/components/ui/SectionHeader";
-import t from "@/content/i18n/es";
+import { useT } from "@/lib/i18n/client";
 
 /**
  * 03 · La historia
@@ -14,6 +14,7 @@ import t from "@/content/i18n/es";
  * una frase que se "enciende" palabra por palabra al ritmo del scroll.
  */
 export default function Story() {
+  const t = useT();
   const root = useRef<HTMLElement>(null);
 
   useSectionMotion(root, (q) => {

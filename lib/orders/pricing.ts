@@ -5,6 +5,8 @@
 import type { CartLine } from "../cart/types.ts";
 import { checkMix, lineKey, mixComponents, mixSummary, type MixProblem, type MixSelection } from "../cart/mix.ts";
 import { unitPriceFor, type PriceTier } from "../catalog/tiers.ts";
+import { apiMessages, apiMoney } from "../i18n/api-messages.ts";
+import type { Locale } from "../i18n/config.ts";
 
 export interface PricedProduct {
   id: string;
@@ -252,54 +254,52 @@ export function normalizeCouponCode(raw: unknown): string | null {
   return /^[A-Z0-9][A-Z0-9_-]{2,29}$/.test(c) ? c : null;
 }
 
-const mxn = (cents: number) =>
-  new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(cents / 100);
-
-/** Mensaje para la persona que compra (voz de la marca, sin tecnicismos). */
-export function quoteErrorMessage(errors: readonly QuoteError[]): string {
+/** Mensaje para la persona que compra (voz de la marca, sin tecnicismos), en su idioma. */
+export function quoteErrorMessage(errors: readonly QuoteError[], locale: Locale = "es"): string {
+  const m = apiMessages(locale);
   const e = errors[0];
-  if (!e) return "No pudimos armar tu pedido.";
+  if (!e) return m.quoteGeneric;
   switch (e.code) {
     case "unavailable":
-      return `${e.name ?? "Un producto"} ya no está disponible. Revisa tu carrito.`;
+      return m.unavailable(e.name ?? null);
     case "out_of_stock":
-      return e.available > 0
-        ? `De ${e.name} solo quedan ${e.available}. Ajusta la cantidad.`
-        : `${e.name} se nos acabó. La cabra ya está fermentando más.`;
+      return e.available > 0 ? m.fewLeft(e.name, e.available) : m.soldOut(e.name);
     case "price_pending":
-      return `${e.name} todavía no tiene precio confirmado. Pídela por WhatsApp.`;
+      return m.pricePending(e.name);
     case "mix_invalid":
-      if (e.problem === "wrong_size" || e.problem === "missing") return `Tu ${e.name} debe llevar ${e.size ?? "las"} botellas. Revisa tu selección.`;
-      if (e.problem === "option_unavailable") return `Una de las cervezas de tu ${e.name} ya no está disponible. Arma tu paquete de nuevo.`;
-      return `${e.name} no se puede armar. Revisa tu carrito.`;
+      if (e.problem === "wrong_size" || e.problem === "missing") return m.mixSize(e.name, e.size ?? null);
+      if (e.problem === "option_unavailable") return m.mixOption(e.name);
+      return m.mixInvalid(e.name);
     case "zone_unavailable":
-      return "Por ahora no entregamos en esa zona.";
+      return m.zoneUnavailable;
     case "shipping_pending":
-      return `Aún estamos definiendo el costo de envío en ${e.zone}. Pide por WhatsApp.`;
+      return m.shippingPending(e.zone);
     case "below_minimum":
-      return `El pedido mínimo es de ${mxn(e.minOrderCents)}. Llevas ${mxn(e.subtotalCents)}.`;
+      return m.belowMinimum(apiMoney(e.minOrderCents, locale), apiMoney(e.subtotalCents, locale));
     case "coupon_invalid":
-      return couponErrorMessage(e.reason, e.minSubtotalCents);
+      return couponErrorMessage(e.reason, e.minSubtotalCents, locale);
     case "too_many_open":
-      return "Ya tienes pedidos esperando pago. Termina de pagarlos o espera a que venzan para hacer otro.";
+      return m.tooManyOpen;
     case "store_paused":
-      return e.message || "La tienda está en pausa por hoy. Escríbenos por WhatsApp y te avisamos cuando volvamos.";
+      // El mensaje del dueño está en español: en otro idioma va el genérico.
+      return (locale === "es" && e.message) || m.storePaused;
   }
 }
 
-export function couponErrorMessage(reason: CouponRejection, minSubtotalCents?: number): string {
+export function couponErrorMessage(reason: CouponRejection, minSubtotalCents?: number, locale: Locale = "es"): string {
+  const m = apiMessages(locale);
   switch (reason) {
     // Mismo mensaje para "no existe", "pausado", "vencido" y "aún no empieza": no ayuda a adivinar códigos.
     case "not_found":
     case "inactive":
     case "expired":
     case "not_started":
-      return "Ese código no es válido o ya no está vigente. Revisa que esté bien escrito.";
+      return m.couponInvalid;
     case "exhausted":
-      return "Ese código ya se agotó. Llegaste tarde a la fiesta.";
+      return m.couponExhausted;
     case "already_used":
-      return "Ya usaste ese código en otro pedido.";
+      return m.couponUsed;
     case "min_subtotal":
-      return `Ese código aplica en compras desde ${mxn(minSubtotalCents ?? 0)}.`;
+      return m.couponMin(apiMoney(minSubtotalCents ?? 0, locale));
   }
 }

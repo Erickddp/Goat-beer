@@ -7,6 +7,7 @@
  * `null` se muestra "por confirmar".
  */
 import { site } from "./site";
+import { privacyNoticeEn, salesTermsEn } from "./legal.en";
 
 export type LegalBlock = string | { list: string[] };
 
@@ -193,3 +194,9 @@ export const salesTerms: LegalDoc = {
     },
   ],
 };
+
+/** Documento legal por idioma. El inglés es traducción de cortesía; prevalece el español. */
+export function legalDoc(locale: "es" | "en", kind: "privacy" | "terms"): LegalDoc {
+  if (locale === "en") return kind === "privacy" ? privacyNoticeEn : salesTermsEn;
+  return kind === "privacy" ? privacyNotice : salesTerms;
+}

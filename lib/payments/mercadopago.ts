@@ -2,11 +2,14 @@
  * Cliente mínimo de Mercado Pago (Checkout Pro) por REST, sin SDK.
  * Credenciales: MP_ACCESS_TOKEN (de prueba o de producción). MP_API_URL solo se cambia para pruebas locales.
  */
+import { pathFor, type Locale } from "@/lib/i18n/config";
 import { config, siteUrl } from "../config.ts";
 
 export interface MpPreferenceInput {
   orderId: string;
   publicToken: string;
+  /** Idioma del pedido: Mercado Pago regresa a /pedido/… o /en/order/…. */
+  locale?: Locale;
   lines: { productId: string; name: string; unitPriceCents: number; quantity: number }[];
   shippingCents: number;
   /** Descuento de cupón. Mercado Pago no acepta precios negativos: con descuento se manda una sola línea por el total. */
@@ -65,7 +68,7 @@ const pesos = (cents: number) => Math.round(cents) / 100;
 
 /** Crea la preferencia de Checkout Pro y devuelve la URL de pago. */
 export async function createPreference(input: MpPreferenceInput): Promise<{ id: string; url: string }> {
-  const back = `${siteUrl()}/pedido/${input.publicToken}`;
+  const back = `${siteUrl()}${pathFor(input.locale ?? "es", "order", input.publicToken)}`;
   let items = input.lines.map((l) => ({
     id: l.productId,
     title: l.name,

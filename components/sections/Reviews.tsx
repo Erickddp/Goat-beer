@@ -6,9 +6,10 @@ import { gsap } from "@/lib/gsap";
 import SectionHeader from "@/components/ui/SectionHeader";
 import { StarIcon } from "@/components/ui/Icons";
 import { reviews, reviewPlaceholders, type Review } from "@/content/reviews";
-import t from "@/content/i18n/es";
+import { useT } from "@/lib/i18n/client";
 
 function Stars({ rating }: { rating: number }) {
+  const t = useT();
   return (
     <div role="img" aria-label={t.reviews.ratingLabel(rating)} className="flex gap-1 text-gold">
       {[1, 2, 3, 4, 5].map((n) => (
@@ -20,6 +21,7 @@ function Stars({ rating }: { rating: number }) {
 
 /** Reseña real (de la base, ya aprobada en el panel). */
 function ReviewCard({ review }: { review: Review }) {
+  const t = useT();
   return (
     <figure className="flex h-full flex-col rounded-lg bg-stout p-7 shadow-gold-sm">
       <Stars rating={review.rating} />
@@ -38,6 +40,7 @@ const shimmer =
 
 /** Tarjeta esqueleto, marcada claramente como "Ejemplo". No es un testimonio. */
 function ExampleCard({ rating, hint }: { rating: number; hint: string }) {
+  const t = useT();
   return (
     <article
       aria-label={`${t.reviews.exampleBadge}: ${hint}`}
@@ -72,6 +75,7 @@ function ExampleCard({ rating, hint }: { rating: number; hint: string }) {
  * desde un mismo eje, como cartas abiertas en la mano.
  */
 export default function Reviews({ items = reviews, minToShow = 1 }: { items?: Review[]; minToShow?: number }) {
+  const t = useT();
   const root = useRef<HTMLElement>(null);
   // Con pocas reseñas reales se siguen viendo los "Ejemplo" (no se mezclan con las reales).
   const hasReal = items.length >= Math.max(1, minToShow);
@@ -116,9 +120,9 @@ export default function Reviews({ items = reviews, minToShow = 1 }: { items?: Re
                   <ReviewCard review={r} />
                 </li>
               ))
-            : reviewPlaceholders.map((p) => (
+            : reviewPlaceholders.map((p, i) => (
                 <li key={p.id} data-review>
-                  <ExampleCard rating={p.rating} hint={p.hint} />
+                  <ExampleCard rating={p.rating} hint={t.reviews.exampleHints[i] ?? p.hint} />
                 </li>
               ))}
         </ul>

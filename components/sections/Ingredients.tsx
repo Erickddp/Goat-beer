@@ -4,7 +4,7 @@ import { useSectionMotion } from "@/lib/useSectionMotion";
 import { useRef, useState } from "react";
 import Image from "next/image";
 import { gsap, SplitText } from "@/lib/gsap";
-import t from "@/content/i18n/es";
+import { useT } from "@/lib/i18n/client";
 
 /** Posición de cada hotspot en % sobre ingredients.png (2752×1536). */
 const HOTSPOTS: Record<string, { x: number; y: number }> = {
@@ -44,6 +44,7 @@ const LENS = {
  * El titular entra por letras desde el desenfoque.
  */
 export default function Ingredients() {
+  const t = useT();
   const root = useRef<HTMLElement>(null);
   const [active, setActive] = useState<string>(t.ingredients.items[0].id);
 

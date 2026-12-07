@@ -1,6 +1,5 @@
 import { site, type SocialLink } from "@/content/site";
 import { FacebookIcon, InstagramIcon } from "@/components/ui/Icons";
-import t from "@/content/i18n/es";
 
 const ICON: Record<SocialLink["network"], typeof InstagramIcon> = {
   instagram: InstagramIcon,
@@ -9,7 +8,8 @@ const ICON: Record<SocialLink["network"], typeof InstagramIcon> = {
 };
 
 /** Redes desde content/site.ts. Sin URL → se muestran atenuadas con aviso "por confirmar". */
-export default function SocialLinks({ className = "" }: { className?: string }) {
+/** `pendingLabel`: texto para redes sin enlace todavía, en el idioma de la página. */
+export default function SocialLinks({ className = "", pendingLabel }: { className?: string; pendingLabel: string }) {
   return (
     <ul className={`flex gap-3 ${className}`}>
       {site.social.map((s) => {
@@ -30,8 +30,8 @@ export default function SocialLinks({ className = "" }: { className?: string }) 
               </a>
             ) : (
               <span
-                title={`${s.label}: ${t.order.socialPending}`}
-                aria-label={`${s.label}: ${t.order.socialPending}`}
+                title={`${s.label}: ${pendingLabel}`}
+                aria-label={`${s.label}: ${pendingLabel}`}
                 role="img"
                 className={`${cls} border-dashed border-foam/20 text-foam-faint`}
               >

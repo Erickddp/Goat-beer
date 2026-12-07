@@ -48,6 +48,10 @@ try {
       } else {
         await tx`insert into beers ${tx(row)} on conflict (id) do nothing`;
       }
+      // Traducciones: solo si la cerveza aún no tiene (no pisa lo que el negocio escribió en el panel).
+      if (b.translations && Object.keys(b.translations).length) {
+        await tx`update beers set translations = ${json(b.translations)} where id = ${b.id} and translations = '{}'::jsonb`;
+      }
     }
 
     for (const [i, p] of products.entries()) {
@@ -76,6 +80,9 @@ try {
       await tx`
         insert into products ${tx(row)}
         on conflict (id) do update set ${tx(row, ...update)}`;
+      if (p.translations && Object.keys(p.translations).length) {
+        await tx`update products set translations = ${json(p.translations)} where id = ${p.id} and translations = '{}'::jsonb`;
+      }
     }
 
     await tx`

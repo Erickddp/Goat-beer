@@ -4,7 +4,7 @@ import { useSectionMotion } from "@/lib/useSectionMotion";
 import { useRef } from "react";
 import Image from "next/image";
 import { gsap, ScrollTrigger, SplitText } from "@/lib/gsap";
-import t from "@/content/i18n/es";
+import { useT } from "@/lib/i18n/client";
 
 const IMAGES: Record<string, string | null> = {
   chocolate: "/media/pairing-chocolate.png",
@@ -20,6 +20,7 @@ const IMAGES: Record<string, string | null> = {
  * al entrar al cuadro. Sin movimiento: carrusel nativo con scroll-snap.
  */
 export default function Pairing() {
+  const t = useT();
   const root = useRef<HTMLElement>(null);
 
   useSectionMotion(root, (q) => {

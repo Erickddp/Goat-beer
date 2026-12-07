@@ -7,7 +7,7 @@ import { gsap, SplitText } from "@/lib/gsap";
 import SocialLinks from "@/components/ui/SocialLinks";
 import { PinIcon, WhatsAppIcon } from "@/components/ui/Icons";
 import { site, whatsappUrl } from "@/content/site";
-import t from "@/content/i18n/es";
+import { useT } from "@/lib/i18n/client";
 
 /**
  * 10 · Dónde comprar / Pedidos
@@ -15,6 +15,7 @@ import t from "@/content/i18n/es";
  * scroll, como si la botella cayera en cuadro; el titular se escribe por letras.
  */
 export default function Order() {
+  const t = useT();
   const root = useRef<HTMLElement>(null);
   const wa = whatsappUrl();
 
@@ -109,14 +110,14 @@ export default function Order() {
               {t.order.deliveryZone}
             </p>
             <p className="mt-3 font-display text-2xl text-foam">{site.delivery.zones.join(" · ")}</p>
-            <p className="mt-2 text-sm text-foam-muted">{site.delivery.notes}</p>
+            <p className="mt-2 text-sm text-foam-muted">{t.site.deliveryNotes}</p>
           </div>
           <div className="rounded-lg border border-gold/15 bg-stout/70 p-6 backdrop-blur-md">
             <p className="text-eyebrow uppercase text-foam-faint">{t.order.follow}</p>
             <p className="mt-3 font-display text-2xl text-foam">
               {site.social.map((s) => s.label).join(" · ")}
             </p>
-            <SocialLinks className="mt-4" />
+            <SocialLinks className="mt-4" pendingLabel={t.order.socialPending} />
           </div>
         </div>
       </div>

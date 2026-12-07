@@ -6,11 +6,11 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type R
 import Link from "next/link";
 import { useCart } from "@/lib/cart/store";
 import { findProduct, useCatalog } from "@/lib/catalog/store";
-import { formatPrice } from "@/content/products";
 import type { CheckoutField, CheckoutFieldErrors, CheckoutRequest, CheckoutResult } from "@/lib/cart/types";
 import Dialog from "@/components/ui/Dialog";
 import { CloseIcon, ArrowIcon } from "@/components/ui/Icons";
-import t from "@/content/i18n/es";
+import { useLocale, useT } from "@/lib/i18n/client";
+import { pathFor } from "@/lib/i18n/config";
 
 /** Datos de contacto recordados en este navegador para la siguiente compra (nunca se mandan solos). */
 const SAVED_KEY = "goat-checkout-contact";
@@ -110,6 +110,8 @@ export default function CheckoutDetails() {
 }
 
 function DetailsForm() {
+  const t = useT();
+  const locale = useLocale();
   const { closeDetails, open: openCart, lines, zones, checkoutMode } = useCart();
   const products = useCatalog((s) => s.products);
   const [form, setForm] = useState<FormState>(() => {
@@ -139,7 +141,7 @@ function DetailsForm() {
     fetch("/api/checkout/quote", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ lines, zoneId: form.zoneId, couponCode: coupon || undefined }),
+      body: JSON.stringify({ lines, zoneId: form.zoneId, couponCode: coupon || undefined, locale }),
       signal: ctrl.signal,
     })
       .then((r) => (r.ok ? r.json() : null))
@@ -148,7 +150,7 @@ function DetailsForm() {
         if (!ctrl.signal.aborted) setQuoted({ key: quoteKey, quote: null });
       });
     return () => ctrl.abort();
-  }, [form.zoneId, lines, coupon, quoteKey]);
+  }, [form.zoneId, lines, coupon, quoteKey, locale]);
 
   const set = useCallback(<K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
@@ -185,7 +187,7 @@ function DetailsForm() {
     setMessage(null);
     const body: CheckoutRequest = {
       lines,
-      locale: "es",
+      locale,
       customer: { name: form.name, phone: form.phone, email: form.email || undefined },
       delivery:
         form.method === "pickup"
@@ -513,20 +515,20 @@ function DetailsForm() {
           <dl className="mt-4 space-y-1 border-t border-gold/10 pt-3 text-sm" aria-live="polite" aria-busy={quoting}>
             {!quoting && quote?.ok ? (
               <>
-                <Row label={t.checkout.subtotal} value={formatPrice(quote.subtotalCents)} />
+                <Row label={t.checkout.subtotal} value={t.language.price(quote.subtotalCents)} />
                 {quote.discountCents > 0 && (
                   <Row
                     label={`${t.checkout.discount}${quote.coupon ? ` (${quote.coupon.code})` : ""}`}
-                    value={`−${formatPrice(quote.discountCents)}`}
+                    value={`−${t.language.price(quote.discountCents)}`}
                   />
                 )}
                 <Row
                   label={pickup ? t.checkout.pickupShipping : t.checkout.shipping}
-                  value={quote.shippingCents === 0 ? t.checkout.free : formatPrice(quote.shippingCents)}
+                  value={quote.shippingCents === 0 ? t.checkout.free : t.language.price(quote.shippingCents)}
                 />
                 <div className="flex items-baseline justify-between pt-2">
                   <dt className="text-foam">{t.checkout.total}</dt>
-                  <dd className="font-display text-2xl tabular-nums text-gold">{formatPrice(quote.totalCents)}</dd>
+                  <dd className="font-display text-2xl tabular-nums text-gold">{t.language.price(quote.totalCents)}</dd>
                 </div>
               </>
             ) : !quoting && quote && !quote.ok ? (
@@ -536,14 +538,14 @@ function DetailsForm() {
             )}
             {okQuote && !pickup && okQuote.freeShippingRemainingCents !== null ? (
               <p className="pt-1 text-xs text-gold">
-                {t.checkout.freeShippingLeft(formatPrice(okQuote.freeShippingRemainingCents) ?? "")}
+                {t.checkout.freeShippingLeft(t.language.price(okQuote.freeShippingRemainingCents) ?? "")}
               </p>
             ) : okQuote && !pickup && zone?.freeShippingFromCents != null && okQuote.shippingCents === 0 ? (
               <p className="pt-1 text-xs text-gold">{t.checkout.freeShippingReached}</p>
             ) : null}
             {zone?.minOrderCents ? (
               <p className="pt-1 text-xs text-foam-faint">
-                {t.checkout.minOrder(formatPrice(zone.minOrderCents) ?? "")}
+                {t.checkout.minOrder(t.language.price(zone.minOrderCents) ?? "")}
               </p>
             ) : null}
           </dl>
@@ -556,7 +558,7 @@ function DetailsForm() {
           <Check checked={form.termsAccepted} onChange={(v) => set("termsAccepted", v)} error={errors.termsAccepted}>
             {t.checkout.termsConfirm}{" "}
             <Link
-              href="/terminos"
+              href={pathFor(locale, "terms")}
               target="_blank"
               className="text-gold underline underline-offset-2 hover:text-gold-soft"
             >
@@ -564,7 +566,7 @@ function DetailsForm() {
             </Link>{" "}
             {t.checkout.and}{" "}
             <Link
-              href="/aviso-de-privacidad"
+              href={pathFor(locale, "privacy")}
               target="_blank"
               className="text-gold underline underline-offset-2 hover:text-gold-soft"
             >
@@ -648,6 +650,7 @@ function Field({
     className: string;
   }) => ReactNode;
 }) {
+  const t = useT();
   const id = useId();
   const describedBy = [hint && `${id}-hint`, error && `${id}-err`].filter(Boolean).join(" ") || undefined;
   return (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { gsap, ScrollTrigger, SplitText } from "@/lib/gsap";
 import { useSectionMotion } from "@/lib/useSectionMotion";
@@ -10,7 +10,7 @@ import { beats, chapters, source } from "@/content/hero";
 import KeyframeLayer from "./KeyframeLayer";
 import FrameCanvas from "./FrameCanvas";
 import type { SequenceLayerHandle } from "./types";
-import t from "@/content/i18n/es";
+import { useT } from "@/lib/i18n/client";
 
 /** Recorrido pinned extra: 300% + el propio viewport = 4 alturas de pantalla. */
 const PIN_LENGTH = "+=300%";
@@ -24,12 +24,19 @@ const PIN_LENGTH = "+=300%";
  * prefers-reduced-motion: sin pin, imagen fija con el titular.
  */
 export default function PourSequence() {
+  const t = useT();
   const root = useRef<HTMLElement>(null);
   const layer = useRef<SequenceLayerHandle>(null);
   const overlay = useRef<SequenceLayerHandle>(null);
   const deferred = useDeferredMount();
   const [posterHidden, setPosterHidden] = useState(false);
   const frames = source.kind === "frames" ? source : null;
+  // Textos alternativos en el idioma de la página (las rutas de las imágenes no cambian).
+  const mainSeq = useMemo(() => (frames ? { ...frames.main, alt: t.hero.sequenceAlt } : null), [frames, t]);
+  const keyframes = useMemo(
+    () => (source.kind === "keyframes" ? { ...source, keyframes: source.keyframes.map((k, i) => ({ ...k, alt: t.hero.keyframeAlts[i] ?? k.alt })) } : null),
+    [t],
+  );
 
   useSectionMotion(
     root,
@@ -178,11 +185,11 @@ export default function PourSequence() {
               />
             </picture>
             <div data-main className="absolute inset-0 motion-reduce:hidden">
-              <FrameCanvas ref={layer} seq={frames.main} preload={deferred} onReady={() => setPosterHidden(true)} />
+              <FrameCanvas ref={layer} seq={mainSeq ?? frames.main} preload={deferred} onReady={() => setPosterHidden(true)} />
             </div>
           </>
         ) : source.kind === "keyframes" ? (
-          <KeyframeLayer ref={layer} source={source} />
+          <KeyframeLayer ref={layer} source={keyframes ?? source} />
         ) : null}
 
         {/* Destello del pop */}
@@ -267,7 +274,7 @@ export default function PourSequence() {
                 className="text-eyebrow uppercase text-foam-faint transition-colors duration-300 data-[active=1]:text-gold"
               >
                 <span className="mr-2 font-display tabular-nums">0{i + 1}</span>
-                {c.label}
+                {t.hero.chapters[i] ?? c.label}
               </li>
             ))}
           </ol>
@@ -287,7 +294,7 @@ export default function PourSequence() {
                 data-active={i === 0 ? "1" : "0"}
                 className="text-[0.65rem] uppercase tracking-[0.18em] text-foam-faint transition-colors duration-300 data-[active=1]:text-gold"
               >
-                {c.label}
+                {t.hero.chapters[i] ?? c.label}
               </li>
             ))}
           </ol>

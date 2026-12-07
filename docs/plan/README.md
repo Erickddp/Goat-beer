@@ -53,6 +53,7 @@ Cada lunes (o al cierre de cada semana):
 | 2026-11-21 | Fase 1 avanzada: build, lint y capturas OK; Lighthouse móvil home 85 / tienda 80. Falta desplegar a Vercel y enviar al cliente. |
 | 2026-12-02 | **Backend de Fase 3 terminado** (y servidor de Fase 4: avisos y estados): checkout real con 3 modos (`preview`/`manual`/`mercadopago`), webhook con firma e idempotencia, apartado de inventario sin sobreventa, `/pedido/[token]`, API de admin, cron, avisos n8n/correo, límite de peticiones. 26 pruebas (incluye Postgres real). Falta UI del paso de entrega y credenciales/decisiones del cliente. |
 | 2026-12-04 | **Compra completa en el sitio**: paso de datos de entrega con total en vivo, panel del negocio `/admin`, borradores de términos y aviso de privacidad, resumen diario por Telegram, cabeceras de seguridad, robots/sitemap y 404/error. 33 pruebas y compra de punta a punta en navegador (modo `manual`). Para cobrar solo falta lo del cliente: credenciales, precios, datos fiscales y validación legal. |
+| 2026-12-07 | **Versión en inglés** en `/en` (`/en/shop`, `/en/shop/[slug]`, `/en/order/[token]`, `/en/privacy`, `/en/terms`) con su propio `<html lang>`, selector ES/EN, hreflang y sitemap bilingüe. Catálogo traducible desde el panel (`translations.en`, cae al español si falta); el pedido guarda su idioma y el comprador recibe mensajes, correos y errores de la API en inglés. El negocio sigue todo en español. Ver [catálogo](catalogo-cervezas.md#textos-en-inglés). |
 
 ## Reglas que se mantienen durante todo el proyecto
 

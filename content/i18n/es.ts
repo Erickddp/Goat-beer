@@ -1,11 +1,41 @@
 /**
- * Textos en español (idioma por defecto). `en.ts` debe exportar un objeto
- * `satisfies Dictionary` con las mismas llaves.
+ * Textos en español (idioma por defecto). `en.ts` exporta un `Dictionary` con las mismas llaves:
+ * si aquí se agrega una, TypeScript marca que falta en inglés.
+ * Importa con extensión .ts para poder probarse con `node --test`.
  */
+import { formatMoney } from "../../lib/i18n/config.ts";
 
 const es = {
   meta: {
     skipToContent: "Saltar al contenido",
+    title: "Mezquite Stout · Drunk G.O.A.T. Brewery",
+    keywords: ["cerveza artesanal", "stout", "mezquite", "Ciudad Juárez", "El Paso", "cervecería", "Mezquite Stout"],
+    ogImageAlt: "Botella de Mezquite Stout iluminada sobre fondo negro",
+    shopDescription: "Mezquite Stout en botella, six y caja. Entrega a domicilio en Ciudad Juárez.",
+    privacyDescription: "Qué datos pedimos al comprar, para qué los usamos y cómo ejercer tus derechos ARCO.",
+    termsDescription: "Venta solo a mayores de 18, precios, pagos, entregas, cancelaciones y reembolsos.",
+    orderTitle: "Tu pedido",
+    notFoundTitle: "No encontrada",
+  },
+  /** Datos del sitio que cambian por idioma (el resto vive en content/site.ts). */
+  site: {
+    description:
+      "Cerveza artesanal de la frontera Ciudad Juárez · El Paso. Mezquite Stout: stout con pechitas de mezquite y avena.",
+    whatsappMessage: "¡Hola! Quiero pedir Mezquite Stout 🐐",
+    whatsappOrder: (firstName: string, number: number | string) => `¡Hola! Soy ${firstName}. Mi pedido es el #${number} 🐐`,
+    whatsappCart: "¡Hola! Quiero pedir:",
+    deliveryNotes: "Entregas a domicilio en Ciudad Juárez. Pronto más zonas.",
+    responsibleDrinking: "Evita el exceso.",
+    underageNotice: "Prohibida la venta a menores de edad.",
+  },
+  /** Selector de idioma: el texto y el destino son del OTRO idioma. */
+  language: {
+    switchLabel: "EN",
+    switchName: "English",
+    switchAria: "View this page in English",
+    /** Formato de precios: siempre pesos mexicanos. */
+    price: (cents: number | null) => (cents === null ? null : formatMoney(cents, "es")),
+    currencyNote: "Precios en pesos mexicanos (MXN).",
   },
   ageGate: {
     title: "¿Eres mayor de 18?",
@@ -36,6 +66,16 @@ const es = {
     eyebrow: "Drunk G.O.A.T. Brewery",
     scrollHint: "Desliza para servir",
     tagline: "Evita el exceso.",
+    /** Indicador lateral (mismo orden que `chapters` en content/hero.ts). */
+    chapters: ["Destápala", "Sírvela", "Disfrútala"],
+    sequenceAlt: "Se destapa una botella de Mezquite Stout y se sirve en copa hasta que la espuma se desborda",
+    /** Mismo orden que `keyframesSource.keyframes`. */
+    keyframeAlts: [
+      "Botella cerrada de Mezquite Stout junto a una copa vacía con el logo de la cabra",
+      "La corcholata salta de la botella de Mezquite Stout",
+      "La botella se inclina y sirve la stout en la copa",
+      "La copa llena de Mezquite Stout con la espuma desbordándose",
+    ],
   },
   story: {
     eyebrow: "La historia",
@@ -112,12 +152,14 @@ const es = {
     pageTitle: "La tienda de la cabra",
     pageIntro: "Escoge tu presentación, arma tu carrito y nosotros nos encargamos del resto. Pagos en línea muy pronto; mientras, pedidos por WhatsApp.",
     viewAll: "Ver la tienda completa",
+    featured: "La consentida",
     add: "Agregar",
     added: "Agregado",
     addAria: (name: string) => `Agregar ${name} al carrito`,
     comingSoon: "Próximamente",
     priceTbd: "Precio por confirmar",
     soldOut: "Agotada",
+    pausedDefault: "La tienda está en pausa por hoy. Escríbenos por WhatsApp y te avisamos cuando volvamos.",
     lowStock: (n: number) => (n === 1 ? "¡Queda 1!" : `Quedan ${n}`),
     bottles: (n: number) => (n === 1 ? "1 botella" : `${n} botellas`),
     beerLink: (name: string) => `Conoce la ${name}`,
@@ -149,6 +191,10 @@ const es = {
       srm: "Color (SRM)",
       volume: "Botella",
     },
+    productsHeading: "Productos",
+    volumePricesAria: "Precios por volumen",
+    /** Nombre de la presentación cuando el negocio no le puso uno. */
+    presentationFor: (units: number) => (units === 1 ? "Botella" : units === 6 ? "Six" : units === 4 ? "Four pack" : `Caja de ${units}`),
     perks: [
       { title: "Entrega local", body: "A domicilio en Ciudad Juárez." },
       { title: "Bien fría", body: "Llega lista para destapar." },
@@ -250,6 +296,12 @@ const es = {
     exampleNote: "Estas tarjetas son de ejemplo. Aquí aparecerán las reseñas reales de quienes ya probaron la Mezquite Stout.",
     ratingLabel: (n: number) => `${n} de 5 estrellas`,
     verified: "Compra verificada",
+    /** Mismo orden que `reviewPlaceholders`. */
+    exampleHints: [
+      "Aquí aparecerá la opinión de un cliente real sobre el sabor.",
+      "Aquí aparecerá una reseña verificada sobre el maridaje.",
+      "Aquí aparecerá una reseña sobre la experiencia de compra.",
+    ],
   },
   order: {
     eyebrow: "Dónde comprar",
@@ -262,7 +314,90 @@ const es = {
     socialPending: "Enlace por confirmar",
     splashAlt: "Botella de Mezquite Stout entre salpicaduras de cerveza y vainas de mezquite",
   },
+  orderPage: {
+    loading: "Buscando tu pedido…",
+    eyebrow: (n: number | string) => `Pedido #${n}`,
+    progressAria: "Avance del pedido",
+    steps: { paid: "Pagado", preparing: "Preparando", shipped: "En camino", shippedPickup: "Listo para recoger", delivered: "Entregado" },
+    status: {
+      pending: "Esperando pago",
+      paid: "Pagado",
+      rejected: "Pago rechazado",
+      expired: "Vencido",
+      preparing: "Preparando tu pedido",
+      shipped: "En camino",
+      shippedPickup: "Listo para recoger",
+      delivered: "Entregado",
+      cancelled: "Cancelado",
+      refunded: "Reembolsado",
+    },
+    rejectedHeading: "Pago no aprobado",
+    leads: {
+      manual: "Recibimos tu pedido. Te escribimos por WhatsApp para acordar el pago y la entrega.",
+      rejectedRetry: (until: string) => `Tu pago no se aprobó. Pasa seguido: intenta con otra tarjeta u otro método.${until ? ` Tu cerveza sigue apartada ${until}` : ""}`,
+      ticket: (until: string) => `Ya generaste tu ficha de pago. En cuanto pagues en OXXO o por SPEI, esta página cambia sola.${until ? ` Tu cerveza queda apartada ${until}` : ""}`,
+      waiting: (until: string) => `Estamos esperando la confirmación de tu pago; esta página se actualiza sola.${until ? ` Tu cerveza queda apartada ${until}` : ""}`,
+      paid: (name: string, pickup: boolean) =>
+        `¡Salud, ${name}! Tu pago quedó confirmado. La cabra ya está en eso; te avisamos por WhatsApp cuando ${pickup ? "esté lista para recoger" : "salga a ruta"}.`,
+      preparing: (name: string) => `${name}, ya estamos preparando tu pedido. Bien fría, como debe ser.`,
+      shippedPickup: (place: string) => `Ya está listo en ${place}: trae una identificación oficial para recogerlo.`,
+      shipped: "Tu pedido va en camino. Ten a la mano una identificación oficial para recibirlo.",
+      delivered: "Entregado. Que la disfrutes, y si nos cuentas qué tal, mejor.",
+      rejected: "Tu pago no se aprobó. Puedes intentarlo con otra tarjeta o escribirnos por WhatsApp.",
+      expired: "El tiempo para pagar este pedido se terminó y liberamos la cerveza apartada. Puedes armarlo de nuevo en la tienda.",
+      cancelled: "Este pedido se canceló. Si ya habías pagado, el reembolso va en camino por el mismo medio de pago.",
+      refunded: "Te reembolsamos este pedido. Según tu banco, puede tardar unos días en reflejarse.",
+    },
+    /** Fecha límite del apartado: "hasta las 12:48 p. m." (hoy) o "hasta el lunes 7 a las 12:18 p. m.". */
+    untilToday: (time: string) => `hasta las ${time}`,
+    untilDate: (date: string, time: string) => `hasta el ${date} a las ${time}`,
+    discount: "Descuento",
+    pickupAt: (place: string) => `Recoges en ${place}`,
+    shippingTo: (place: string) => `Envío a ${place}`,
+    free: "Gratis",
+    total: "Total",
+    retry: "Intentar de nuevo",
+    pay: "Ir a pagar",
+    whatsapp: "Escríbenos por WhatsApp",
+    backShop: "Volver a la tienda",
+    backHome: "Volver al inicio",
+    reviewPublished: "Tu reseña ya está publicada. ¡Gracias por contarnos!",
+    reviewPending: "Gracias por tu reseña. La publicamos en cuanto la revisemos.",
+    idNotice: "Al entregar pediremos una identificación oficial.",
+  },
+  reviewForm: {
+    title: "¿Qué tal estuvo?",
+    intro: "Tu opinión ayuda a otros fronterizos a escoger. Revisamos cada reseña antes de publicarla.",
+    rating: "Calificación",
+    stars: (n: number) => `${n} de 5 estrellas`,
+    which: "¿De cuál nos cuentas?",
+    body: "Tu reseña",
+    bodyPlaceholder: "Sabor, con qué la acompañaste, cómo llegó…",
+    name: "Nombre con el que se publica",
+    city: "Ciudad (opcional)",
+    defaultCity: "Ciudad Juárez",
+    consent: "Autorizo que publiquen mi reseña con este nombre en el sitio de Drunk G.O.A.T. Brewery.",
+    submit: "Enviar reseña",
+    sending: "Enviando…",
+    error: "No pudimos enviar tu reseña.",
+    networkError: "No pudimos enviar tu reseña. Revisa tu conexión.",
+    thanks: "¡Gracias! Tu reseña llegó a la cabra. La publicamos en cuanto la revisemos.",
+  },
+  notFound: {
+    heading: "Esta página se fue por pechitas",
+    body: "No encontramos lo que buscas. Si llegaste desde un enlace de pedido, revisa que esté completo.",
+    shop: "Ir a la tienda",
+    home: "Volver al inicio",
+  },
+  error: {
+    eyebrow: "Error",
+    heading: "Se nos derramó algo",
+    body: "Algo falló de nuestro lado. Ya estamos trapeando. Intenta de nuevo en un momento.",
+    retry: "Intentar de nuevo",
+    home: "Volver al inicio",
+  },
   header: {
+    mainNav: "Principal",
     home: "Inicio",
     shop: "Tienda",
     order: "Pedidos",
@@ -274,6 +409,7 @@ const es = {
     privacy: "Aviso de privacidad",
     terms: "Términos de venta",
     rights: "Todos los derechos reservados.",
+    legalNav: "Legal",
   },
   legal: {
     updated: (date: string) => `Última actualización: ${date}`,

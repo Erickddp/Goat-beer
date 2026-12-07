@@ -1,5 +1,6 @@
 "use client";
 
+import { localeOfPath } from "@/lib/i18n/config";
 import { create } from "zustand";
 import { persist, createJSONStorage, type StateStorage } from "zustand/middleware";
 import { findProduct, useCatalog } from "@/lib/catalog/store";
@@ -146,7 +147,7 @@ export const useCart = create<CartStore>()(
           const res = await fetch("/api/checkout", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ lines: get().lines, locale: "es" }),
+            body: JSON.stringify({ lines: get().lines, locale: localeOfPath(window.location.pathname) }),
           });
           result = (await res.json()) as CheckoutResult;
         } catch {
