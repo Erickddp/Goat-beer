@@ -46,6 +46,13 @@ Todas tienen RLS activado sin políticas: la API pública de Supabase no puede l
 3. Migrar desde tu máquina con la URL **pública** del Postgres (`DATABASE_PUBLIC_URL`): `DATABASE_URL="…" npm run db:migrate && npm run db:seed`.
 4. Comando de inicio: `npm run start` (Railway asigna `PORT`; `next start` lo respeta).
 
+### Producción actual (2026-12-07): Railway (base) + Vercel (sitio)
+- Base: proyecto **goat-beer** en Railway, servicio Postgres en `us-east4` (junto a Vercel `iad1`), con proxy TCP público.
+- En Vercel (solo **Production**): `DATABASE_URL` = `DATABASE_PUBLIC_URL` del Postgres de Railway + `?sslmode=require`.
+- Cada despliegue de producción corre `npm run db:migrate && npm run db:seed` antes de `next build` (script `vercel-build`).
+  La semilla solo agrega lo que falta: no pisa precios, inventario ni textos editados en el panel.
+  Los previews no tocan la base (no tienen `DATABASE_URL`).
+
 ## Operación diaria (mientras no hay panel)
 
 Desde el editor SQL de Supabase, la pestaña Data de Railway o `psql`:

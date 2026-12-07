@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "vercel-build": "if [ \"$VERCEL_ENV\" = \"production\" ] && [ -n \"$DATABASE_URL\" ]; then npm run db:migrate && npm run db:seed; fi && next build",
     "start": "next start",
     "lint": "eslint",
     "e2e": "node --test --test-concurrency=1 --disable-warning=MODULE_TYPELESS_PACKAGE_JSON e2e/*.e2e.ts",
