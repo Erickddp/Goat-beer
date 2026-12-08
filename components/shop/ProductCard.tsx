@@ -167,15 +167,15 @@ export default function ProductCard({ product, title, description, picker, beerL
         {/* Vitrina: escenario oscuro para que el vidrio ámbar luzca, también en el sitio claro */}
         <div className="theme-dark relative aspect-[4/5] overflow-hidden bg-ink bg-[radial-gradient(ellipse_at_50%_75%,rgb(212_165_55/0.16),transparent_60%)]">
           {product.featured && (
-            <span className="absolute left-4 top-4 z-20 rounded-pill bg-gold px-3 py-1 text-[0.7rem] font-bold text-ink">
+            <span className="absolute left-4 top-4 z-20 rounded-pill bg-gold px-3 py-1 text-xs font-bold text-ink">
               {t.shop.featured}
             </span>
           )}
-          <span className="absolute right-4 top-4 z-20 rounded-pill border border-foam/15 bg-ink/50 px-3 py-1 text-[0.7rem] text-foam-muted backdrop-blur-md">
+          <span className="absolute right-4 top-4 z-20 rounded-pill border border-foam/15 bg-ink/50 px-3 py-1 text-xs text-foam-muted backdrop-blur-md">
             {soldOut ? t.shop.soldOut : available ? t.shop.bottles(product.unitsPerPack) : t.shop.comingSoon}
           </span>
           {lowStock !== null && (
-            <span className="absolute bottom-4 left-4 z-20 rounded-pill bg-ruby px-3 py-1 text-[0.7rem] font-bold text-foam">
+            <span className="absolute bottom-4 left-4 z-20 rounded-pill bg-ruby px-3 py-1 text-xs font-bold text-foam">
               {t.shop.lowStock(lowStock)}
             </span>
           )}

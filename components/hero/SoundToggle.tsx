@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { useSound } from "@/lib/sound";
 import { SoundOffIcon, SoundOnIcon } from "@/components/ui/Icons";
 import { AGE_EVENT, AGE_KEY } from "./AgeGate";
@@ -16,6 +17,9 @@ export default function SoundToggle() {
   const muted = useSound((s) => s.muted);
   const toggleMute = useSound((s) => s.toggleMute);
   const [visible, setVisible] = useState(false);
+  // El sonido solo vive en el destape de la portada: en la tienda y demás páginas el botón estorba.
+  const pathname = usePathname();
+  const onHome = pathname === "/" || pathname === "/en";
 
   useEffect(() => {
     const show = () => setVisible(true);
@@ -38,7 +42,7 @@ export default function SoundToggle() {
     };
   }, []);
 
-  if (!visible) return null;
+  if (!visible || !onHome) return null;
 
   return (
     <button
@@ -48,7 +52,7 @@ export default function SoundToggle() {
       aria-pressed={!muted}
       aria-label={t.sound.toggle}
       title={muted ? t.sound.off : t.sound.on}
-      className="fixed bottom-5 right-5 z-40 grid size-12 cursor-pointer place-items-center rounded-full border border-gold/40 bg-ink/70 text-gold backdrop-blur-md transition-colors duration-200 hover:border-gold motion-safe:animate-[fade-up_0.5s_var(--ease-brew)]"
+      className="sound-toggle fixed bottom-5 right-5 z-40 grid size-12 cursor-pointer place-items-center rounded-full border border-gold/40 bg-ink/70 text-gold backdrop-blur-md transition-colors duration-200 hover:border-gold motion-safe:animate-[fade-up_0.5s_var(--ease-brew)]"
     >
       {muted ? <SoundOffIcon className="size-5" /> : <SoundOnIcon className="size-5" />}
       <span className="sr-only" aria-live="polite">

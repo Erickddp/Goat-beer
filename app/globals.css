@@ -114,6 +114,8 @@
 @layer base {
   html {
     color-scheme: light;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
     background: var(--color-ink);
   }
 
@@ -354,4 +356,33 @@ html:has(dialog[open]) .custom-cursor {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* ---------- Celular primero: toque rápido, zonas seguras y espacio para la barra del carrito ---------- */
+a,
+button,
+[role="button"],
+input,
+select,
+textarea,
+label {
+  touch-action: manipulation;
+}
+
+.mobile-cartbar {
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+@media (max-width: 1023.98px) {
+  /* El espacio va dentro del footer (oscuro), no en el body: así no queda una franja clara al final. */
+  html[data-cartbar] .site-footer {
+    padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+  html[data-cartbar] .sound-toggle {
+    bottom: calc(5.25rem + env(safe-area-inset-bottom));
+  }
+}
+
+.sound-toggle {
+  margin-bottom: env(safe-area-inset-bottom);
 }

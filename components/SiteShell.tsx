@@ -7,6 +7,7 @@ import Preloader from "@/components/ui/Preloader";
 import DeferredCursor from "@/components/ui/DeferredCursor";
 import AgeGate from "@/components/hero/AgeGate";
 import SoundToggle from "@/components/hero/SoundToggle";
+import MobileCartBar from "@/components/cart/MobileCartBar";
 import CatalogSync from "@/components/providers/CatalogSync";
 import ErrorReporter from "@/components/providers/ErrorReporter";
 import Analytics from "@/components/providers/Analytics";
@@ -47,7 +48,11 @@ export default async function SiteShell({ locale, children }: { locale: Locale; 
           <Suspense fallback={null}>
             <Analytics />
           </Suspense>
-          <SoundToggle />
+          {/* Leen la ruta (usePathname): dentro de Suspense, igual que Analytics. */}
+          <Suspense fallback={null}>
+            <SoundToggle />
+            <MobileCartBar />
+          </Suspense>
           <DeferredCursor />
         </LocaleProvider>
         <div aria-hidden className="film-grain" />

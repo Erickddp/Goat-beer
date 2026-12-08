@@ -46,7 +46,7 @@ function ExampleCard({ rating, hint }: { rating: number; hint: string }) {
       aria-label={`${t.reviews.exampleBadge}: ${hint}`}
       className="relative flex h-full flex-col rounded-lg border border-dashed border-gold/30 bg-stout/60 p-7"
     >
-      <span className="absolute right-5 top-5 rounded-pill border border-gold/50 px-3 py-1 text-[0.7rem] font-bold text-gold">
+      <span className="absolute right-5 top-5 rounded-pill border border-gold/50 px-3 py-1 text-xs font-bold text-gold">
         {t.reviews.exampleBadge}
       </span>
       <div className="opacity-50">

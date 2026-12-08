@@ -37,7 +37,9 @@ export default function Header() {
       // Lo que queda justo debajo de la barra (sin contar la barra misma).
       const y = header.offsetHeight - 2;
       const below = document.elementsFromPoint(window.innerWidth / 2, y).find((el) => !header.contains(el));
-      setOverDark(Boolean(below?.closest(".theme-dark")));
+      // Solo zonas oscuras de ancho completo (hero, pedidos, footer): una vitrina oscura no cuenta.
+      const dark = below?.closest(".theme-dark");
+      setOverDark(Boolean(dark && dark.getBoundingClientRect().width >= window.innerWidth - 24));
     };
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(check);
@@ -73,7 +75,7 @@ export default function Header() {
         {t.meta.skipToContent}
       </a>
       <div className="mx-auto flex h-16 max-w-site items-center justify-between gap-4 px-gutter md:h-20">
-        <Link href={pathFor(locale, "home")} aria-label={`${site.brand}, ${t.header.home}`}>
+        <Link href={pathFor(locale, "home")} aria-label={`${site.brand}, ${t.header.home}`} className="flex min-h-11 items-center">
           <Wordmark />
         </Link>
 

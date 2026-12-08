@@ -214,7 +214,7 @@ export default function Specs() {
             </div>
           </div>
 
-          <ul className="relative mt-4 h-5 text-[0.7rem] text-foam-faint sm:text-eyebrow">
+          <ul className="relative mt-4 h-5 text-xs text-foam-faint sm:text-eyebrow">
             {scaleLabels.map(({ label, at }, i) => (
               <li
                 key={label}

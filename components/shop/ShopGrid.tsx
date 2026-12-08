@@ -4,9 +4,12 @@ import { useRef } from "react";
 import type { Product } from "@/content/products";
 import type { Beer } from "@/content/beers";
 import { useListing } from "@/lib/catalog/use-listing";
+import { useLocale, useT } from "@/lib/i18n/client";
+import { pathFor } from "@/lib/i18n/config";
 import BeerCard from "./BeerCard";
 import ProductCard from "./ProductCard";
 import MixPackCard from "./MixPackCard";
+import ComingSoonCard from "./ComingSoonCard";
 import { useGridReveal } from "./ProductGrid";
 import StorePausedNotice from "./StorePausedNotice";
 
@@ -21,7 +24,11 @@ const COLUMNS: Record<number, string> = {
   4: "sm:grid-cols-2 xl:grid-cols-4",
 };
 
-/** Vitrina: una tarjeta por cerveza (con selector) y los productos sueltos (surtidos, próximamente). */
+/**
+ * Vitrina: arriba lo que se puede comprar (una tarjeta por cerveza con selector, surtidos); abajo, en
+ * tarjetas compactas, lo que viene. En celular así la compra queda a un pulgar y no detrás de 3 pantallas
+ * de siluetas.
+ */
 export default function ShopGrid({
   beers,
   products,
@@ -31,29 +38,65 @@ export default function ShopGrid({
   products: Product[];
   limit?: number;
 }) {
+  const t = useT();
+  const locale = useLocale();
   const root = useRef<HTMLUListElement>(null);
   const listing = useListing({ beers, products });
   useGridReveal(root);
-  const shown = limit ? listing.slice(0, limit) : listing;
+  const ready = listing.filter((l) => l.status !== "coming-soon");
+  const soon = listing.filter((l) => l.status === "coming-soon");
+  const shown = limit ? ready.slice(0, limit) : ready;
   return (
     <>
       <StorePausedNotice className="mb-6" />
-      <ul ref={root} className={`grid gap-6 ${COLUMNS[Math.min(shown.length, 4)] ?? COLUMNS[4]}`}>
-        {shown.map((l) => (
-          <li
-            key={l.kind === "beer" ? `beer:${l.beer.id}` : l.product.id}
-            data-grid-item
-          >
-            {l.kind === "beer" ? (
-              <BeerCard listing={l} />
-            ) : l.kind === "mix" ? (
-              <MixPackCard listing={l} />
-            ) : (
-              <ProductCard product={l.product} />
+      {shown.length > 0 && (
+        <ul ref={root} className={`grid gap-6 ${COLUMNS[Math.min(shown.length, 4)] ?? COLUMNS[4]}`}>
+          {shown.map((l) => (
+            <li key={l.kind === "beer" ? `beer:${l.beer.id}` : l.product.id} data-grid-item>
+              {l.kind === "beer" ? (
+                <BeerCard listing={l} />
+              ) : l.kind === "mix" ? (
+                <MixPackCard listing={l} />
+              ) : (
+                <ProductCard product={l.product} />
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {soon.length > 0 && (
+        <div className={shown.length > 0 ? "mt-14" : ""}>
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
+            <h3 className="font-display text-2xl font-light text-foam">{t.shop.soonHeading}</h3>
+            <p className="text-sm text-foam-muted">{t.shop.soonBody}</p>
+          </div>
+          <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {soon.map((l) =>
+              l.kind === "beer" ? (
+                <li key={`beer:${l.beer.id}`}>
+                  <ComingSoonCard
+                    name={l.beer.name}
+                    style={l.beer.style}
+                    description={l.beer.tagline}
+                    href={pathFor(locale, "beer", l.beer.slug)}
+                    badge={t.header.soon}
+                  />
+                </li>
+              ) : (
+                <li key={l.product.id}>
+                  <ComingSoonCard
+                    name={l.product.name}
+                    style={l.product.style}
+                    description={l.product.shortDescription}
+                    badge={t.header.soon}
+                  />
+                </li>
+              ),
             )}
-          </li>
-        ))}
-      </ul>
+          </ul>
+        </div>
+      )}
     </>
   );
 }

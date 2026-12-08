@@ -18,7 +18,7 @@ export default function Footer({ locale, beers }: { locale: Locale; beers: Beer[
     { href: sectionHref(locale, "pedidos"), label: t.nav.order },
   ];
   return (
-    <footer className="theme-dark cv-auto relative bg-ink">
+    <footer className="site-footer theme-dark cv-auto relative bg-ink">
       {/* Leyenda principal */}
       <div className="border-b border-gold/10">
         <div className="mx-auto flex max-w-site flex-col items-center gap-3 px-gutter py-12 text-center md:flex-row md:justify-between md:text-left">
@@ -63,7 +63,7 @@ export default function Footer({ locale, beers }: { locale: Locale; beers: Beer[
               <li key={n.href}>
                 <Link
                   href={n.href}
-                  className="inline-flex min-h-11 items-center text-foam transition-colors duration-200 hover:text-gold-soft"
+                  className="flex min-h-11 w-full items-center text-foam transition-colors duration-200 hover:text-gold-soft"
                 >
                   {n.label}
                 </Link>

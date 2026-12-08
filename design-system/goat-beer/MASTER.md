@@ -24,6 +24,14 @@ Los tokens son de rol, no de tono (`ink` = fondo, `stout` = superficie, `foam` =
 
 La tabla siguiente describe la paleta `.theme-dark`.
 
+## Celular primero (2026-12-08, revisión con `ui-ux-pro-max`)
+
+- Lo que se compra va arriba; lo que viene ("En el fermentador") va abajo en tarjetas horizontales compactas (`ComingSoonCard`).
+- Barra del carrito en la zona del pulgar (`MobileCartBar`, < lg): aparece con el primer artículo y abre el cajón; respeta `env(safe-area-inset-bottom)` (`viewport-fit=cover`).
+- Toques ≥ 44×44 px, 8 px entre objetivos, `touch-action: manipulation`; etiquetas de 12 px como mínimo.
+- El botón de sonido solo aparece en la portada (único lugar con audio).
+- El header solo se oscurece sobre zonas oscuras de ancho completo, no sobre vitrinas.
+
 ## Color
 
 | Rol | Hex | Token Tailwind | Uso | Contraste sobre `ink` |

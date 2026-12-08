@@ -43,7 +43,7 @@ export default function PresentationPicker({
               >
                 <span>{o.label}</span>
                 {(unit || o.savingsPct > 0) && (
-                  <span className="text-[0.7rem] tabular-nums text-foam-faint">
+                  <span className="text-xs tabular-nums text-foam-faint">
                     {[unit && t.shop.perBottle(unit), o.savingsPct > 0 && t.shop.savings(o.savingsPct)].filter(Boolean).join(" · ")}
                   </span>
                 )}
