@@ -40,11 +40,16 @@ export default function MobileCartBar() {
         aria-label={t.cart.open(totals.itemCount)}
         className="flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-pill border border-gold/30 bg-ink/92 py-2 pl-2 pr-5 text-left text-foam shadow-gold-md backdrop-blur-md transition-colors duration-200 active:bg-stout"
       >
-        <span key={bump} className="relative grid size-10 shrink-0 place-items-center rounded-full bg-gold text-ink motion-safe:animate-[cart-bump_0.45s_var(--ease-brew)]">
+        <span key={bump} data-cart-target className="relative grid size-10 shrink-0 place-items-center rounded-full bg-gold text-ink motion-safe:animate-[cart-bump_0.45s_var(--ease-brew)]">
           <CartIcon className="size-5" />
+          <span className="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-pill bg-foam px-1 text-xs font-bold tabular-nums leading-5 text-ink">
+            {totals.itemCount}
+          </span>
         </span>
-        <span className="flex-1 font-semibold">{t.cart.barLabel(totals.itemCount)}</span>
-        <span className="font-display tabular-nums text-gold">{subtotal ?? t.cart.subtotalTbd}</span>
+        <span className="min-w-0 flex-1 truncate font-semibold">{t.cart.barLabel}</span>
+        <span className={`shrink-0 tabular-nums text-gold ${subtotal ? "font-display text-lg" : "text-sm"}`}>
+          {subtotal ?? t.cart.subtotalTbd}
+        </span>
       </button>
     </div>
   );

@@ -154,6 +154,24 @@
   to { opacity: 1; transform: none; }
 }
 
+/* Menú móvil: cada fila entra un poco después de la anterior (--i = su orden). */
+@keyframes menu-in {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .menu-stagger > * {
+    animation: menu-in 0.55s var(--ease-brew) both;
+    animation-delay: calc(80ms + var(--i, 0) * 45ms);
+  }
+}
+
+/* "?" de las cervezas que vienen: respira despacio, como algo que todavía fermenta. */
+@keyframes soon-breathe {
+  0%, 100% { opacity: 0.55; transform: translateY(0); }
+  50% { opacity: 1; transform: translateY(-2px); }
+}
+
 /* Diálogos nativos: drawer del carrito y modal */
 .ui-drawer,
 .ui-modal {
@@ -385,4 +403,53 @@ label {
 
 .sound-toggle {
   margin-bottom: env(safe-area-inset-bottom);
+}
+
+/* Progreso de lectura bajo el header: animación ligada al scroll, sin JS (donde no hay soporte, no se ve). */
+.read-progress {
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .read-progress {
+      animation: read-progress linear both;
+      animation-timeline: scroll(root block);
+    }
+  }
+}
+@keyframes read-progress {
+  to { transform: scaleX(1); }
+}
+
+/* Respuesta al presionar en pantallas táctiles: el botón se hunde un poco (sin hover en el teléfono). */
+@media (hover: none) and (prefers-reduced-motion: no-preference) {
+  :is(a, button)[class*="bg-gold"],
+  :is(a, button)[class*="rounded-pill"],
+  :is(a, button)[class*="rounded-md"] {
+    transition-property: transform, background-color, color, border-color, box-shadow;
+    transition-duration: 160ms;
+  }
+  :is(a, button)[class*="bg-gold"]:active,
+  :is(a, button)[class*="rounded-pill"]:active,
+  :is(a, button)[class*="rounded-md"]:active {
+    transform: scale(0.97);
+  }
+}
+
+/* Brillo que cruza el CTA principal cada pocos segundos: invita a tocar sin gritar. */
+@media (prefers-reduced-motion: no-preference) {
+  .cta-shine::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 35%, rgb(255 244 214 / 0.55) 50%, transparent 65%);
+    transform: translateX(-120%);
+    animation: cta-shine 4.5s var(--ease-brew) 1.5s infinite;
+    pointer-events: none;
+  }
+}
+@keyframes cta-shine {
+  0%, 60% { transform: translateX(-120%); }
+  100% { transform: translateX(120%); }
 }

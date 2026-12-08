@@ -208,7 +208,7 @@ const en: Dictionary = {
     emptyCta: "Go to the shop",
     subtotal: "Subtotal",
     subtotalTbd: "To be confirmed",
-    barLabel: (n: number) => `View cart · ${n} ${n === 1 ? "item" : "items"}`,
+    barLabel: "View cart",
     taxesNote: "Prices in Mexican pesos (MXN). Shipping is confirmed with your order.",
     checkout: "Checkout",
     checkingOut: "One moment…",

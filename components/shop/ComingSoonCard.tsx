@@ -33,7 +33,7 @@ export default function ComingSoonCard({
             className="object-contain opacity-40 blur-[1px] grayscale"
           />
         </div>
-        <span className="absolute inset-0 grid place-items-center font-display text-3xl font-light italic text-gold/80">?</span>
+        <span className="absolute inset-0 grid place-items-center font-display text-3xl font-light italic text-gold motion-safe:animate-[soon-breathe_3.2s_ease-in-out_infinite] group-hover:text-gold-soft">?</span>
       </div>
       <div className="flex min-w-0 flex-1 flex-col py-1">
         <div className="flex items-start justify-between gap-3">
@@ -48,7 +48,7 @@ export default function ComingSoonCard({
     </>
   );
   const cls =
-    "group flex min-h-28 gap-4 rounded-lg border border-foam/10 bg-stout/60 p-3 pr-4 transition-colors duration-200";
+    "group flex min-h-28 gap-4 rounded-lg border border-foam/10 bg-stout/60 p-3 pr-4 transition-[border-color,background-color,transform] duration-200 active:scale-[0.98]";
   return href ? (
     <Link href={href} className={`${cls} hover:border-gold/40`}>
       {body}

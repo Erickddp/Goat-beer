@@ -11,6 +11,8 @@ import ProductCard from "./ProductCard";
 import MixPackCard from "./MixPackCard";
 import ComingSoonCard from "./ComingSoonCard";
 import { useGridReveal } from "./ProductGrid";
+import { useSectionMotion } from "@/lib/useSectionMotion";
+import { gsap } from "@/lib/gsap";
 import StorePausedNotice from "./StorePausedNotice";
 
 /**
@@ -43,6 +45,18 @@ export default function ShopGrid({
   const root = useRef<HTMLUListElement>(null);
   const listing = useListing({ beers, products });
   useGridReveal(root);
+  const soonRoot = useRef<HTMLDivElement>(null);
+  // Las que vienen entran en cascada desde la derecha, como botellas que se acomodan en el anaquel.
+  useSectionMotion(soonRoot, (q) => {
+    gsap.from(q("[data-soon]"), {
+      opacity: 0,
+      x: 40,
+      duration: 0.9,
+      stagger: 0.09,
+      ease: "expo.out",
+      scrollTrigger: { trigger: soonRoot.current, start: "top 85%" },
+    });
+  });
   const ready = listing.filter((l) => l.status !== "coming-soon");
   const soon = listing.filter((l) => l.status === "coming-soon");
   const shown = limit ? ready.slice(0, limit) : ready;
@@ -66,7 +80,7 @@ export default function ShopGrid({
       )}
 
       {soon.length > 0 && (
-        <div className={shown.length > 0 ? "mt-14" : ""}>
+        <div ref={soonRoot} className={shown.length > 0 ? "mt-14" : ""}>
           <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
             <h3 className="font-display text-2xl font-light text-foam">{t.shop.soonHeading}</h3>
             <p className="text-sm text-foam-muted">{t.shop.soonBody}</p>
@@ -74,7 +88,7 @@ export default function ShopGrid({
           <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {soon.map((l) =>
               l.kind === "beer" ? (
-                <li key={`beer:${l.beer.id}`}>
+                <li key={`beer:${l.beer.id}`} data-soon>
                   <ComingSoonCard
                     name={l.beer.name}
                     style={l.beer.style}
@@ -84,7 +98,7 @@ export default function ShopGrid({
                   />
                 </li>
               ) : (
-                <li key={l.product.id}>
+                <li key={l.product.id} data-soon>
                   <ComingSoonCard
                     name={l.product.name}
                     style={l.product.style}

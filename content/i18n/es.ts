@@ -214,7 +214,7 @@ const es = {
     emptyCta: "Ir a la tienda",
     subtotal: "Subtotal",
     subtotalTbd: "Por confirmar",
-    barLabel: (n: number) => `Ver carrito · ${n} ${n === 1 ? "artículo" : "artículos"}`,
+    barLabel: "Ver carrito",
     taxesNote: "Precios en MXN. El costo de envío se confirma con tu pedido.",
     checkout: "Pagar",
     checkingOut: "Un momento…",

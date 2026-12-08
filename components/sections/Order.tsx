@@ -82,7 +82,7 @@ export default function Order() {
               href={wa}
               target="_blank"
               rel="noopener noreferrer"
-              className={`${ctaCls} bg-gold text-ink shadow-gold-glow transition-[background-color] duration-200 hover:bg-gold-soft`}
+              className={`${ctaCls} cta-shine relative overflow-hidden bg-gold text-ink shadow-gold-glow transition-[background-color] duration-200 hover:bg-gold-soft`}
             >
               <WhatsAppIcon className="size-6" />
               {t.order.whatsappCta}

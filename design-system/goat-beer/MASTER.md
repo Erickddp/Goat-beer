@@ -31,6 +31,7 @@ La tabla siguiente describe la paleta `.theme-dark`.
 - Toques ≥ 44×44 px, 8 px entre objetivos, `touch-action: manipulation`; etiquetas de 12 px como mínimo.
 - El botón de sonido solo aparece en la portada (único lugar con audio).
 - El header solo se oscurece sobre zonas oscuras de ancho completo, no sobre vitrinas.
+- Movimiento con propósito: la botella vuela al carrito al agregar (+ vibración de 12 ms); menú móvil con entrada escalonada; reseñas en carrusel con puntos en celular (abanico en escritorio); "?" de las próximas que respira; línea de progreso de lectura bajo el header (CSS `animation-timeline`, sin JS); botones que se hunden al tocar; brillo periódico en el CTA de WhatsApp. Todo se apaga con `prefers-reduced-motion`.
 
 ## Color
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import Wordmark from "@/components/ui/Wordmark";
 import CartButton from "@/components/cart/CartButton";
@@ -117,6 +117,7 @@ export default function Header() {
           </button>
         </div>
       </div>
+      <div aria-hidden className="read-progress pointer-events-none absolute inset-x-0 bottom-0 h-0.5 bg-gold/70" />
       <MobileMenu open={menu} onClose={() => setMenu(false)} beers={beers} locale={locale} />
     </header>
   );
@@ -127,9 +128,9 @@ function BeerList({ beers, locale, onPick, large = false }: { beers: Beer[]; loc
   const t = useT();
   const sorted = [...beers].sort((a, b) => Number(a.status === "coming-soon") - Number(b.status === "coming-soon"));
   return (
-    <ul className={large ? "divide-y divide-foam/10 border-y border-foam/10" : "space-y-1"}>
-      {sorted.map((b) => (
-        <li key={b.id}>
+    <ul className={large ? "menu-stagger divide-y divide-foam/10 border-y border-foam/10" : "space-y-1"}>
+      {sorted.map((b, i) => (
+        <li key={b.id} style={large ? ({ "--i": i + 2 } as CSSProperties) : undefined}>
           <Link
             href={pathFor(locale, "beer", b.slug)}
             onClick={onPick}
@@ -219,7 +220,7 @@ function MobileMenu({ open, onClose, beers, locale }: { open: boolean; onClose: 
   ];
   return (
     <Dialog open={open} onClose={close} labelledBy={titleId} variant="drawer" className="theme-paper">
-      <div className="flex h-full flex-col overflow-y-auto bg-ink px-6 pb-10 pt-4 text-foam">
+      <div className="menu-stagger flex h-full flex-col overflow-y-auto bg-ink px-6 pb-10 pt-4 text-foam">
         <div className="flex items-center justify-between">
           <p id={titleId} className="text-sm text-foam-faint">
             {t.header.menu}
@@ -237,19 +238,20 @@ function MobileMenu({ open, onClose, beers, locale }: { open: boolean; onClose: 
         <Link
           href={pathFor(locale, "shop")}
           onClick={close}
+          style={{ "--i": 0 } as CSSProperties}
           className="mt-6 flex min-h-14 items-center justify-center rounded-md bg-gold font-semibold text-ink transition-colors hover:bg-gold-soft"
         >
           {t.header.shop}
         </Link>
 
-        <h2 className="mt-10 text-sm text-foam-faint">{t.header.beers}</h2>
+        <h2 style={{ "--i": 1 } as CSSProperties} className="mt-10 text-sm text-foam-faint">{t.header.beers}</h2>
         <div className="mt-2">
           <BeerList beers={beers} locale={locale} onPick={close} large />
         </div>
 
-        <ul className="mt-8 grid grid-cols-2 gap-x-6">
-          {sections.map((s) => (
-            <li key={s.href}>
+        <ul className="menu-stagger mt-8 grid grid-cols-2 gap-x-6">
+          {sections.map((s, i) => (
+            <li key={s.href} style={{ "--i": beers.length + 2 + i } as CSSProperties}>
               <Link href={s.href} onClick={close} className="inline-flex min-h-12 items-center text-foam-muted hover:text-foam">
                 {s.label}
               </Link>
@@ -257,7 +259,7 @@ function MobileMenu({ open, onClose, beers, locale }: { open: boolean; onClose: 
           ))}
         </ul>
 
-        <div className="mt-auto flex items-center justify-between gap-4 pt-10">
+        <div style={{ "--i": beers.length + 6 } as CSSProperties} className="mt-auto flex items-center justify-between gap-4 pt-10">
           <LanguageSwitch />
           <p className="text-right text-xs text-foam-faint">{t.site.underageNotice}</p>
         </div>

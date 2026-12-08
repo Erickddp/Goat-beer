@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { gsap, useGSAP } from "@/lib/gsap";
 import { useCart } from "@/lib/cart/store";
+import { flyToCart } from "@/lib/fly-to-cart";
 import { useCatalog } from "@/lib/catalog/store";
 import { maxQtyFor, maxQtyForLine } from "@/lib/cart/logic";
 import { lineKey, mixCount, type MixSelection } from "@/lib/cart/mix";
@@ -288,8 +289,10 @@ export default function ProductCard({ product, title, description, picker, beerL
               <button
                 data-magnetic
                 type="button"
-                onClick={() => {
+                onClick={(e) => {
                   add(product.id, 1, mix ?? undefined);
+                  const bottles = root.current?.querySelectorAll("[data-bottle]");
+                  flyToCart(bottles?.length ? bottles[bottles.length - 1] : e.currentTarget, product.image?.src);
                   setAdded(true);
                   onAdded?.();
                 }}

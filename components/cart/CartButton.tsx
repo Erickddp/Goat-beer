@@ -13,6 +13,7 @@ export default function CartButton() {
   return (
     <button
       data-magnetic
+      data-cart-target
       type="button"
       onClick={open}
       aria-label={t.cart.open(count)}

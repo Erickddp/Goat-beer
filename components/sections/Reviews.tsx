@@ -1,7 +1,7 @@
 "use client";
 
 import { useSectionMotion } from "@/lib/useSectionMotion";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { gsap } from "@/lib/gsap";
 import SectionHeader from "@/components/ui/SectionHeader";
 import { StarIcon } from "@/components/ui/Icons";
@@ -69,6 +69,21 @@ function ExampleCard({ rating, hint }: { rating: number; hint: string }) {
   );
 }
 
+/** Puntos del carrusel en celular: decorativos (el carrusel ya se recorre con el dedo o el teclado). */
+function Dots({ count, active }: { count: number; active: number }) {
+  if (count < 2) return null;
+  return (
+    <div aria-hidden className="mt-5 flex justify-center gap-2 md:hidden">
+      {Array.from({ length: count }, (_, i) => (
+        <span
+          key={i}
+          className={`h-1.5 rounded-pill transition-all duration-300 ease-brew ${i === active ? "w-6 bg-gold" : "w-1.5 bg-foam/20"}`}
+        />
+      ))}
+    </div>
+  );
+}
+
 /**
  * 09 · Reseñas
  * Entrada: "abanico" — las tarjetas se despliegan desde el centro, rotando
@@ -79,6 +94,23 @@ export default function Reviews({ items = reviews, minToShow = 1 }: { items?: Re
   const root = useRef<HTMLElement>(null);
   // Con pocas reseñas reales se siguen viendo los "Ejemplo" (no se mezclan con las reales).
   const hasReal = items.length >= Math.max(1, minToShow);
+  const count = hasReal ? Math.min(items.length, 6) : reviewPlaceholders.length;
+  const list = useRef<HTMLUListElement>(null);
+  const [active, setActive] = useState(0);
+
+  // Qué tarjeta está a la vista en el carrusel (solo importa en celular).
+  useEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    const onScroll = () => {
+      const first = el.firstElementChild as HTMLElement | null;
+      if (!first) return;
+      const step = first.offsetWidth + 16;
+      setActive(Math.min(count - 1, Math.round(el.scrollLeft / step)));
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => el.removeEventListener("scroll", onScroll);
+  }, [count]);
 
   useSectionMotion(root, (q) => {
         gsap.from(q("[data-eyebrow], [data-title], [data-note]"), {
@@ -88,6 +120,18 @@ export default function Reviews({ items = reviews, minToShow = 1 }: { items?: Re
           scrollTrigger: { trigger: root.current, start: "top 75%" },
         });
         const cards = q("[data-review]");
+        // Celular: carrusel deslizable, las tarjetas entran en fila desde la derecha (el abanico es de escritorio).
+        if (!window.matchMedia("(min-width: 768px)").matches) {
+          gsap.from(cards, {
+            opacity: 0,
+            x: 80,
+            duration: 1.1,
+            ease: "expo.out",
+            stagger: 0.1,
+            scrollTrigger: { trigger: q("[data-review-list]")[0], start: "top 85%" },
+          });
+          return;
+        }
         gsap.from(cards, {
           opacity: 0,
           y: 60,
@@ -113,19 +157,26 @@ export default function Reviews({ items = reviews, minToShow = 1 }: { items?: Re
           )}
         </div>
 
-        <ul data-review-list className="mt-14 grid gap-5 md:grid-cols-3 lg:mt-20">
+        {/* Celular: carrusel con snap a sangre (se asoma la siguiente tarjeta); desde md, tres columnas. */}
+        <ul
+          ref={list}
+          data-review-list
+          aria-label={t.reviews.title}
+          className="-mx-gutter mt-10 flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain scroll-px-gutter px-gutter pb-2 [scrollbar-width:none] md:mx-0 md:mt-14 md:grid md:grid-cols-3 md:gap-5 md:overflow-visible md:px-0 lg:mt-20 [&::-webkit-scrollbar]:hidden"
+        >
           {hasReal
             ? items.slice(0, 6).map((r) => (
-                <li key={r.id} data-review>
+                <li key={r.id} data-review className="w-[84%] shrink-0 snap-start md:w-auto">
                   <ReviewCard review={r} />
                 </li>
               ))
             : reviewPlaceholders.map((p, i) => (
-                <li key={p.id} data-review>
+                <li key={p.id} data-review className="w-[84%] shrink-0 snap-start md:w-auto">
                   <ExampleCard rating={p.rating} hint={t.reviews.exampleHints[i] ?? p.hint} />
                 </li>
               ))}
         </ul>
+        <Dots count={count} active={active} />
       </div>
     </section>
   );
