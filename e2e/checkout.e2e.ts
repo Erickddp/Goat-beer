@@ -388,7 +388,7 @@ test("panel: clave incorrecta, alta y pausa de cupón", { skip }, async () => {
   await page.goto(`${BASE}/admin`, { waitUntil: "networkidle" });
   await page.getByLabel("Clave de acceso").fill("clave-equivocada-123456");
   await page.keyboard.press("Enter");
-  await page.getByText("No autorizado.").waitFor();
+  await page.getByText("Clave incorrecta.").waitFor();
   await page.getByLabel("Clave de acceso").fill(ADMIN_TOKEN);
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Tienda", exact: true }).click();
@@ -427,4 +427,90 @@ test("panel: clave incorrecta, alta y pausa de cupón", { skip }, async () => {
   const e2e = page.locator("article", { has: page.getByRole("heading", { name: "E2E10" }) });
   assert.match(await e2e.innerText(), /Pagados\s+1/);
   await page.context().close();
+});
+
+test("panel: recordar dispositivo, Face ID/huella (llave virtual), clave propia y sesiones", { skip }, async () => {
+  const page = await newPage(390);
+  const ctx = page.context();
+  // Autenticador virtual de Chromium: hace las veces del Face ID del celular.
+  const cdp = await ctx.newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
+  });
+
+  await page.goto(`${BASE}/admin`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Entrar con Face ID o huella" }).waitFor();
+
+  // Entrar con la llave maestra; "Recordar este dispositivo" viene marcado.
+  assert.equal(await page.getByLabel("Recordar este dispositivo 30 días").isChecked(), true);
+  await page.getByLabel("Clave de acceso").fill(ADMIN_TOKEN);
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("heading", { name: "Resumen" }).waitFor();
+  const cookie = (await ctx.cookies()).find((c: { name: string }) => c.name === "goat_admin");
+  assert.ok(cookie, "cookie de sesión");
+  assert.equal(cookie.httpOnly, true);
+  assert.equal(cookie.sameSite, "Strict");
+  const days = (cookie.expires * 1000 - Date.now()) / 86_400_000;
+  assert.ok(days > 29 && days <= 30, `recordada 30 días (${days})`);
+
+  // Al volver a abrir el panel ya no pide clave.
+  await page.reload({ waitUntil: "networkidle" });
+  await page.getByRole("heading", { name: "Resumen" }).waitFor();
+
+  // Ajustes → activar Face ID / huella en este dispositivo.
+  await page.getByRole("button", { name: "Ajustes", exact: true }).click();
+  await page.getByRole("heading", { name: "Face ID y huella" }).waitFor();
+  await page.getByLabel("Nombre (opcional)").fill("iPhone de prueba");
+  await page.getByRole("button", { name: "Activar en este dispositivo" }).click();
+  await page.getByText(/^Listo\./).waitFor();
+  await page.getByText("iPhone de prueba").waitFor();
+
+  // Clave propia: con la llave maestra como clave actual.
+  await page.getByLabel("Llave maestra").fill(ADMIN_TOKEN);
+  await page.getByLabel("Clave nueva", { exact: true }).fill("cabra-negra-en-el-desierto");
+  await page.getByLabel("Repite la clave nueva").fill("cabra-negra-en-el-desierto");
+  await page.getByRole("button", { name: "Guardar clave" }).click();
+  await page.getByText(/^Clave guardada\./).waitFor();
+  const [pw] = await sql<{ hash: string }[]>`select hash from admin_password`;
+  assert.match(pw.hash, /^scrypt\$/);
+
+  // Salir y volver a entrar solo con Face ID / huella.
+  await page.getByRole("button", { name: "Salir" }).click();
+  await page.getByRole("button", { name: "Entrar con Face ID o huella" }).click();
+  await page.getByRole("heading", { name: "Resumen" }).waitFor();
+  const [last] = await sql<{ method: string }[]>`select method from admin_sessions order by id desc limit 1`;
+  assert.equal(last.method, "passkey");
+  const [key] = await sql<{ name: string; last_used_at: Date | null }[]>`select name, last_used_at from admin_passkeys`;
+  assert.equal(key.name, "iPhone de prueba");
+  assert.ok(key.last_used_at);
+
+  // Otro dispositivo entra con la clave nueva, sin recordar (cookie de pestaña)…
+  const other = await newPage(1280);
+  await other.goto(`${BASE}/admin`, { waitUntil: "networkidle" });
+  await other.getByLabel("Recordar este dispositivo 30 días").uncheck();
+  await other.getByLabel("Clave de acceso").fill("cabra-negra-en-el-desierto");
+  await other.getByRole("button", { name: "Entrar", exact: true }).click();
+  await other.getByRole("heading", { name: "Resumen" }).waitFor();
+  const tabCookie = (await other.context().cookies()).find((c: { name: string }) => c.name === "goat_admin");
+  assert.equal(tabCookie.expires, -1, "sin recordar: se borra al cerrar el navegador");
+
+  // …y desde el primero se cierra a distancia.
+  await page.getByRole("button", { name: "Ajustes", exact: true }).click();
+  await page.getByRole("button", { name: "Cerrar todos los demás" }).click();
+  await waitFor(async () => (await sql`select 1 from admin_sessions`).length === 1, 10_000, "que se cierre la otra sesión");
+  await other.getByRole("button", { name: "Actualizar" }).click();
+  await other.getByLabel("Clave de acceso").waitFor();
+
+  // Con la cookie, un cambio pedido desde otro sitio se rechaza.
+  const sessionCookie = (await ctx.cookies()).find((c: { name: string }) => c.name === "goat_admin");
+  const csrf = await fetch(`${BASE}/api/admin/sessions`, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json", Cookie: `goat_admin=${sessionCookie.value}`, Origin: "https://malo.example" },
+    body: JSON.stringify({ others: true }),
+  });
+  assert.equal(csrf.status, 403);
+
+  await other.context().close();
+  await ctx.close();
 });

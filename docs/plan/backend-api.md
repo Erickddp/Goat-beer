@@ -108,7 +108,16 @@ Errores de campo junto a cada input, botón bloqueado mientras se envía, misma 
 Los datos de contacto se recuerdan en el navegador para la siguiente compra. En modo `preview` sigue el modal "muy pronto".
 
 ### Panel del negocio: `/admin`
-Página para el celular que usa la API de admin. Se entra con el `ADMIN_TOKEN` (se guarda solo en la pestaña).
+Página para el celular que usa la API de admin. Ver [Acceso al panel](#acceso-al-panel).
+
+### Acceso al panel
+
+- **Face ID / huella (passkeys, WebAuthn):** se activa por dispositivo en *Ajustes*. La llave queda atada al dominio con que se registró: si el sitio cambia de dominio (p. ej. de `goat-beer.vercel.app` a uno propio), hay que activarla otra vez.
+- **Clave:** la clave propia del negocio (hash scrypt en `admin_password`) o el `ADMIN_TOKEN`, que sigue funcionando como llave maestra si se olvida la otra. Cambiar la clave cierra las sesiones de los demás dispositivos.
+- **Sesión:** cookie `__Host-goat_admin` (HttpOnly, Secure, SameSite=Strict). "Recordar este dispositivo" = 30 días; sin marcar, 12 h y se borra al cerrar el navegador. En la base solo va el hash del token (`admin_sessions`). Los cambios con cookie exigen el mismo origen (anti-CSRF).
+- **Bloqueo:** 10 claves o llaves fallidas por IP en 15 min → fuera 15 min.
+- Rutas: `GET/POST/DELETE /api/admin/session`, `GET/DELETE /api/admin/sessions`, `GET/PUT /api/admin/password`, `GET/POST /api/admin/passkeys`, `POST /api/admin/passkeys/options`, `DELETE /api/admin/passkeys/:id`, `POST /api/admin/passkeys/login/options`, `POST /api/admin/passkeys/login`.
+- Scripts, n8n y hojas siguen usando `Authorization: Bearer <ADMIN_TOKEN>`.
 Pestañas **Por atender** (pagados + preparando), **En camino**, **Esperando pago**, **Revisar** y **Todos**, con contadores;
 se actualiza sola cada 30 s. El detalle trae WhatsApp y teléfono del cliente, dirección con enlace al mapa,
 artículos, total, botones de estado (💵 Ya pagó, 🍺 Preparando, 🛵 En camino, ✅ Entregado, cancelar/reembolsar con

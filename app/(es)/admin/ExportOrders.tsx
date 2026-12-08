@@ -3,11 +3,11 @@
 import { useState } from "react";
 import { input } from "./styles";
 
-/** Descarga el CSV de pedidos (GET /api/admin/orders/export) con la clave de la sesión del panel. */
+/** Descarga el CSV de pedidos (GET /api/admin/orders/export) con la sesión del panel (cookie). */
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Ciudad_Juarez" }).format(new Date());
 const monthStart = () => `${today().slice(0, 8)}01`;
 
-export default function ExportOrders({ token }: { token: string }) {
+export default function ExportOrders() {
   const [from, setFrom] = useState(monthStart);
   const [to, setTo] = useState(today);
   const [all, setAll] = useState(false);
@@ -19,7 +19,6 @@ export default function ExportOrders({ token }: { token: string }) {
     setError(null);
     try {
       const res = await fetch(`/api/admin/orders/export?from=${from}&to=${to}${all ? "&all=1" : ""}`, {
-        headers: { Authorization: `Bearer ${token}` },
         cache: "no-store",
       });
       if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `Error ${res.status}`);

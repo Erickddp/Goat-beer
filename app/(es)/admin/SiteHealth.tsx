@@ -152,7 +152,7 @@ const COUNT_LABEL: Record<string, string> = {
   coupons: "cupones",
 };
 
-export function BackupsPanel({ api, token, reloadKey }: { api: Api; token: string; reloadKey: number }) {
+export function BackupsPanel({ api, reloadKey }: { api: Api; reloadKey: number }) {
   const [info, setInfo] = useState<BackupInfo | null>(null);
   const [fail, setFail] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -183,7 +183,7 @@ export function BackupsPanel({ api, token, reloadKey }: { api: Api; token: strin
 
   const download = async (name: string) => {
     try {
-      const res = await fetch(`/api/admin/backups/${encodeURIComponent(name)}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+      const res = await fetch(`/api/admin/backups/${encodeURIComponent(name)}`, { cache: "no-store" });
       if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `Error ${res.status}`);
       const url = URL.createObjectURL(await res.blob());
       const a = document.createElement("a");

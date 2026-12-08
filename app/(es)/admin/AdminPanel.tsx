@@ -4,12 +4,13 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import CatalogPanel from "./CatalogPanel";
 import OverviewPanel from "./OverviewPanel";
 import StatsPanel from "./StatsPanel";
+import AccessPanel from "./AccessPanel";
 
-type Section = "resumen" | "pedidos" | "tienda" | "estadisticas";
-const SECTION_LABEL: Record<Section, string> = { resumen: "Resumen", pedidos: "Pedidos", tienda: "Tienda", estadisticas: "Estadísticas" };
+type Section = "resumen" | "pedidos" | "tienda" | "estadisticas" | "ajustes";
+const SECTION_LABEL: Record<Section, string> = { resumen: "Resumen", pedidos: "Pedidos", tienda: "Tienda", estadisticas: "Estadísticas", ajustes: "Ajustes" };
 
 /**
- * Panel del negocio sobre /api/admin/orders. El token se guarda solo en esta pestaña (sessionStorage).
+ * Panel del negocio sobre /api/admin/*. Se entra con Face ID / huella o con clave; la sesión es una cookie HttpOnly.
  * Pensado para el celular: lista por pestañas, detalle con WhatsApp del cliente y botones de estado.
  */
 
@@ -109,7 +110,6 @@ const TABS = [
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
-const TOKEN_KEY = "goat-admin-token";
 const DANGER: Status[] = ["cancelled", "refunded"];
 
 const money = (cents: number) => (cents / 100).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
@@ -131,97 +131,163 @@ function statusClass(s: Status) {
   return "bg-ruby/50 text-foam";
 }
 
-function savedToken(): string | null {
-  try {
-    return window.sessionStorage.getItem(TOKEN_KEY);
-  } catch {
-    return null;
-  }
-}
-
-/** Se carga solo en el navegador (ver AdminClient), así que puede leer sessionStorage al iniciar. */
+/** Se carga solo en el navegador (ver AdminClient). La sesión vive en una cookie HttpOnly. */
 export default function AdminPanel() {
-  const [token, setToken] = useState<string | null>(savedToken);
+  const [authed, setAuthed] = useState<boolean | null>(null);
 
-  const logout = useCallback(() => {
-    try {
-      window.sessionStorage.removeItem(TOKEN_KEY);
-    } catch {
-      /* noop */
-    }
-    setToken(null);
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/admin/session", { cache: "no-store" })
+      .then((r) => alive && setAuthed(r.ok))
+      .catch(() => alive && setAuthed(false));
+    return () => {
+      alive = false;
+    };
   }, []);
 
-  if (!token) return <Login onToken={setToken} />;
-  return <Orders token={token} onLogout={logout} />;
+  /** Cuando el servidor dice que la sesión terminó (401). */
+  const expired = useCallback(() => setAuthed(false), []);
+  const logout = useCallback(async () => {
+    await fetch("/api/admin/session", { method: "DELETE" }).catch(() => {});
+    setAuthed(false);
+  }, []);
+
+  if (authed === null) return <p className="text-foam-muted">Cargando…</p>;
+  if (!authed) return <Login onIn={() => setAuthed(true)} />;
+  return <Orders onExpired={expired} onLogout={logout} />;
 }
 
-function Login({ onToken }: { onToken: (t: string) => void }) {
+function Login({ onIn }: { onIn: () => void }) {
   const [value, setValue] = useState("");
+  const [remember, setRemember] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"password" | "passkey" | null>(null);
+  const [canPasskey] = useState(() => typeof window !== "undefined" && "PublicKeyCredential" in window);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    setBusy(true);
+    setBusy("password");
     setError(null);
     try {
-      const res = await fetch("/api/admin/orders?limit=1", {
-        headers: { Authorization: `Bearer ${value.trim()}` },
+      const res = await fetch("/api/admin/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: value.trim(), remember }),
       });
-      if (res.ok) {
-        try {
-          window.sessionStorage.setItem(TOKEN_KEY, value.trim());
-        } catch {
-          /* solo en memoria */
-        }
-        onToken(value.trim());
-        return;
-      }
+      if (res.ok) return onIn();
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       setError(data.error ?? "No se pudo entrar.");
     } catch {
       setError("Sin conexión.");
     } finally {
-      setBusy(false);
+      setBusy(null);
+    }
+  };
+
+  const withPasskey = async () => {
+    setBusy("passkey");
+    setError(null);
+    try {
+      const { startAuthentication } = await import("@simplewebauthn/browser");
+      const opts = await fetch("/api/admin/passkeys/login/options", { method: "POST" });
+      const optionsJSON = await opts.json();
+      if (!opts.ok) throw new Error(optionsJSON.error ?? "No se pudo empezar.");
+      const response = await startAuthentication({ optionsJSON });
+      const res = await fetch("/api/admin/passkeys/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ response, remember }),
+      });
+      if (res.ok) return onIn();
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      setError(data.error ?? "No se pudo entrar.");
+    } catch (err) {
+      const name = (err as Error).name;
+      // Cancelar el Face ID no es un error que haya que gritar.
+      setError(
+        name === "NotAllowedError" || name === "AbortError"
+          ? "No se usó Face ID ni huella. Si todavía no lo activas en este celular, entra con tu clave y actívalo en Ajustes."
+          : (err as Error).message,
+      );
+    } finally {
+      setBusy(null);
     }
   };
 
   return (
-    <form onSubmit={submit} className="mx-auto max-w-md">
+    <div className="mx-auto max-w-md">
       <p className="text-eyebrow uppercase text-gold">Negocio</p>
       <h1 className="mt-3 font-display text-display-md font-light">Pedidos</h1>
-      <label htmlFor="admin-token" className="mt-8 block text-sm text-foam">
-        Clave de acceso
-      </label>
-      <input
-        id="admin-token"
-        type="password"
-        autoComplete="current-password"
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        className="mt-2 block w-full rounded-md border border-foam/15 bg-ink/60 px-4 py-3 text-foam focus:border-gold focus:outline-none"
-      />
-      {error && (
-        <p role="alert" className="mt-3 text-sm text-ruby-bright">
-          {error}
-        </p>
+
+      {canPasskey && (
+        <>
+          <button
+            type="button"
+            onClick={withPasskey}
+            disabled={busy !== null}
+            className="mt-8 flex min-h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-md bg-gold px-6 font-semibold text-ink transition-colors hover:bg-gold-soft disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <FaceIcon />
+            {busy === "passkey" ? "Esperando…" : "Entrar con Face ID o huella"}
+          </button>
+          <p className="mt-6 flex items-center gap-3 text-xs text-foam-faint">
+            <span className="h-px flex-1 bg-foam/10" aria-hidden />o con tu clave<span className="h-px flex-1 bg-foam/10" aria-hidden />
+          </p>
+        </>
       )}
-      <button
-        type="submit"
-        disabled={busy || value.trim().length < 16}
-        className="mt-6 min-h-12 w-full cursor-pointer rounded-md bg-gold px-6 font-semibold text-ink transition-colors hover:bg-gold-soft disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        {busy ? "Entrando…" : "Entrar"}
-      </button>
+
+      <form onSubmit={submit}>
+        {/* Usuario fijo y oculto: así el llavero del celular guarda la clave con un nombre reconocible. */}
+        <input type="text" name="username" autoComplete="username" value="Panel Drunk G.O.A.T." readOnly hidden />
+        <label htmlFor="admin-token" className={`${canPasskey ? "mt-6" : "mt-8"} block text-sm text-foam`}>
+          Clave de acceso
+        </label>
+        <input
+          id="admin-token"
+          type="password"
+          name="password"
+          autoComplete="current-password"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          className="mt-2 block w-full rounded-md border border-foam/15 bg-ink/60 px-4 py-3 text-foam focus:border-gold focus:outline-none"
+        />
+        <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-sm text-foam-muted">
+          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="size-4 accent-[var(--color-gold)]" />
+          Recordar este dispositivo 30 días
+        </label>
+        {error && (
+          <p role="alert" className="mt-3 text-sm text-ruby-bright">
+            {error}
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={busy !== null || value.trim().length < 10}
+          className={`mt-4 min-h-12 w-full cursor-pointer rounded-md px-6 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+            canPasskey ? "border border-gold/60 text-foam hover:border-gold" : "bg-gold text-ink hover:bg-gold-soft"
+          }`}
+        >
+          {busy === "password" ? "Entrando…" : "Entrar"}
+        </button>
+      </form>
       <p className="mt-4 text-xs text-foam-faint">
-        La clave es el ADMIN_TOKEN configurado en el hosting. Se olvida al cerrar la pestaña.
+        Usa tu clave del negocio o la llave maestra. Activa Face ID o huella en <span className="text-foam-muted">Ajustes</span> después de
+        entrar. En un celular que no es tuyo, quita “Recordar”.
       </p>
-    </form>
+    </div>
   );
 }
 
-function Orders({ token, onLogout }: { token: string; onLogout: () => void }) {
+function FaceIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+      <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2" />
+      <path d="M9 9.5v1M15 9.5v1M12 9.5v3.5h-1M9.5 15.5a3.5 3.5 0 0 0 5 0" />
+    </svg>
+  );
+}
+
+function Orders({ onExpired, onLogout }: { onExpired: () => void; onLogout: () => void }) {
   const [tab, setTab] = useState<TabId>("todo");
   const [orders, setOrders] = useState<OrderSummary[]>([]);
   const [counts, setCounts] = useState<{
@@ -239,7 +305,6 @@ function Orders({ token, onLogout }: { token: string; onLogout: () => void }) {
       const res = await fetch(path, {
         ...init,
         headers: {
-          Authorization: `Bearer ${token}`,
           // Con FormData (fotos) el navegador pone el Content-Type con su separador.
           ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
           ...init?.headers,
@@ -247,7 +312,7 @@ function Orders({ token, onLogout }: { token: string; onLogout: () => void }) {
         cache: "no-store",
       });
       if (res.status === 401) {
-        onLogout();
+        onExpired();
         throw new Error("La sesión terminó.");
       }
       const data = (await res.json().catch(() => ({}))) as T & {
@@ -256,7 +321,7 @@ function Orders({ token, onLogout }: { token: string; onLogout: () => void }) {
       if (!res.ok) throw new Error(data.error ?? `Error ${res.status}`);
       return data;
     },
-    [token, onLogout],
+    [onExpired],
   );
 
   useEffect(() => {
@@ -339,6 +404,16 @@ function Orders({ token, onLogout }: { token: string; onLogout: () => void }) {
           </button>
           <button
             type="button"
+            aria-pressed={section === "ajustes"}
+            onClick={() => setSection("ajustes")}
+            className={`min-h-11 cursor-pointer rounded-md border px-4 text-sm transition-colors ${
+              section === "ajustes" ? "border-gold bg-gold/15 text-foam" : "border-foam/20 text-foam hover:border-gold/60"
+            }`}
+          >
+            Ajustes
+          </button>
+          <button
+            type="button"
             onClick={onLogout}
             className="min-h-11 cursor-pointer rounded-md px-4 text-sm text-foam-muted hover:text-foam"
           >
@@ -348,9 +423,11 @@ function Orders({ token, onLogout }: { token: string; onLogout: () => void }) {
       </div>
 
       {section === "resumen" ? (
-        <OverviewPanel api={api} token={token} reloadKey={reloadKey} onGo={setSection} />
+        <OverviewPanel api={api} reloadKey={reloadKey} onGo={setSection} />
       ) : section === "estadisticas" ? (
         <StatsPanel api={api} />
+      ) : section === "ajustes" ? (
+        <AccessPanel api={api} reloadKey={reloadKey} />
       ) : section === "tienda" ? (
         <CatalogPanel api={api} />
       ) : (

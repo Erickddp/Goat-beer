@@ -47,11 +47,10 @@ const LEVEL: Record<Level, { label: string; cls: string }> = {
 
 export default function OverviewPanel({
   api,
-  token,
   reloadKey,
   onGo,
 }: {
-  token: string; api: Api; reloadKey: number; onGo: (s: "pedidos" | "tienda") => void }) {
+  api: Api; reloadKey: number; onGo: (s: "pedidos" | "tienda") => void }) {
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -133,9 +132,9 @@ export default function OverviewPanel({
 
       <ReviewsModeration api={api} reloadKey={reloadKey} />
 
-      <ExportOrders token={token} />
+      <ExportOrders />
 
-      <BackupsPanel api={api} token={token} reloadKey={reloadKey} />
+      <BackupsPanel api={api} reloadKey={reloadKey} />
 
       {data.top.length > 0 && (
         <section aria-labelledby="ov-top">
