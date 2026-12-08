@@ -106,11 +106,6 @@ export default function Story() {
       aria-labelledby="story-title"
       className="relative overflow-hidden py-section"
     >
-      {/* Brasa rubí de fondo */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -left-1/4 top-1/4 size-[70vw] rounded-full bg-ruby/40 blur-[120px]"
-      />
 
       <div className="relative mx-auto grid max-w-site gap-14 px-gutter lg:grid-cols-12 lg:gap-10">
         <div className="lg:col-span-5 lg:pt-16">
@@ -129,7 +124,7 @@ export default function Story() {
 
         <figure
           data-figure
-          className="relative aspect-[4/5] overflow-hidden rounded-lg shadow-gold-sm sm:aspect-[16/10] lg:col-span-7 lg:aspect-[4/5]"
+          className="theme-dark relative aspect-[4/5] overflow-hidden rounded-lg shadow-gold-sm sm:aspect-[16/10] lg:col-span-7 lg:aspect-[4/5]"
         >
           <div data-parallax className="absolute inset-x-0 -inset-y-[10%]">
             <div data-figure-img className="relative size-full">

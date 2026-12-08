@@ -8,10 +8,10 @@ import { formatMoney } from "../../lib/i18n/config.ts";
 const es = {
   meta: {
     skipToContent: "Saltar al contenido",
-    title: "Mezquite Stout · Drunk G.O.A.T. Brewery",
-    keywords: ["cerveza artesanal", "stout", "mezquite", "Ciudad Juárez", "El Paso", "cervecería", "Mezquite Stout"],
+    title: "Drunk G.O.A.T. Brewery · Cerveza artesanal de Ciudad Juárez",
+    keywords: ["cerveza artesanal", "cerveza artesanal Ciudad Juárez", "cervecería en Juárez", "cerveza a domicilio Juárez", "Mezquite Stout", "stout", "mezquite", "El Paso", "cerveza mexicana"],
     ogImageAlt: "Botella de Mezquite Stout iluminada sobre fondo negro",
-    shopDescription: "Mezquite Stout en botella, six y caja. Entrega a domicilio en Ciudad Juárez.",
+    shopDescription: "Compra cerveza artesanal de Ciudad Juárez: Mezquite Stout en botella, six y caja, y nuevos estilos en camino. Entrega a domicilio en Juárez.",
     privacyDescription: "Qué datos pedimos al comprar, para qué los usamos y cómo ejercer tus derechos ARCO.",
     termsDescription: "Venta solo a mayores de 18, precios, pagos, entregas, cancelaciones y reembolsos.",
     orderTitle: "Tu pedido",
@@ -20,7 +20,7 @@ const es = {
   /** Datos del sitio que cambian por idioma (el resto vive en content/site.ts). */
   site: {
     description:
-      "Cerveza artesanal de la frontera Ciudad Juárez · El Paso. Mezquite Stout: stout con pechitas de mezquite y avena.",
+      "Cervecería artesanal de la frontera Ciudad Juárez · El Paso. Mezquite Stout con pechitas de mezquite y avena, y más estilos en camino. Entrega a domicilio en Juárez.",
     whatsappMessage: "¡Hola! Quiero pedir Mezquite Stout 🐐",
     whatsappOrder: (firstName: string, number: number | string) => `¡Hola! Soy ${firstName}. Mi pedido es el #${number} 🐐`,
     whatsappCart: "¡Hola! Quiero pedir:",
@@ -191,6 +191,9 @@ const es = {
       ibu: "Amargor",
       srm: "Color (SRM)",
       volume: "Botella",
+      comingSoon: "Próximamente",
+      comingSoonBody: "Todavía está en el fermentador. Estilo, nombre y números por confirmar; mientras sale, la Mezquite Stout ya te está esperando.",
+      comingSoonCta: "Ver lo que ya hay",
     },
     productsHeading: "Productos",
     volumePricesAria: "Precios por volumen",
@@ -402,10 +405,16 @@ const es = {
     home: "Inicio",
     shop: "Tienda",
     order: "Pedidos",
+    beers: "Cervezas",
+    menu: "Menú",
+    closeMenu: "Cerrar menú",
+    allBeers: "Ver toda la tienda",
+    soon: "Pronto",
   },
   footer: {
     tagline: "Cerveza artesanal de la frontera Ciudad Juárez · El Paso.",
     navTitle: "Explora",
+    beersTitle: "Cervezas",
     socialTitle: "Redes",
     privacy: "Aviso de privacidad",
     terms: "Términos de venta",

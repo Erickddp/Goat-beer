@@ -38,7 +38,7 @@ export default async function SiteShell({ locale, children }: { locale: Locale; 
           <SmoothScroll>
             <Header />
             {children}
-            <Footer locale={locale} />
+            <Footer locale={locale} beers={beers} />
           </SmoothScroll>
           <CatalogSync products={catalog} beers={beers} store={store} />
           <CartRoot />

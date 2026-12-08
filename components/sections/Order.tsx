@@ -55,7 +55,7 @@ export default function Order() {
     "inline-flex min-h-14 items-center justify-center gap-3 rounded-md px-8 text-lg font-semibold";
 
   return (
-    <section ref={root} id="pedidos" aria-labelledby="order-title" className="cv-auto relative overflow-hidden py-section">
+    <section ref={root} id="pedidos" aria-labelledby="order-title" className="theme-dark cv-auto relative overflow-hidden bg-ink py-section">
       <div aria-hidden className="absolute inset-0 opacity-45">
         <div data-splash className="relative size-full">
           <Image src="/media/splash.png" alt="" fill sizes="100vw" className="object-cover" />

@@ -167,7 +167,7 @@ export default function PourSequence() {
       id="inicio"
       ref={root}
       aria-label={`${t.hero.beats[1]}. ${t.hero.tagline}`}
-      className="relative h-svh overflow-hidden bg-ink"
+      className="theme-dark relative h-svh overflow-hidden bg-ink"
     >
       <div data-stage className="absolute inset-0 will-change-transform">
         {frames ? (
@@ -322,15 +322,15 @@ export default function PourSequence() {
           style={{ transform: "translateY(100%)" }}
         >
           {deferred && <Image src="/media/texture-foam.jpg" alt="" fill sizes="100vw" quality={60} className="object-cover" />}
-          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-ink/40 via-55% to-ink" />
+          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-paper/40 via-55% to-paper" />
         </div>
       )}
 
-      {/* Empalme con La historia */}
+      {/* Empalme con La historia: la espuma termina en el papel de la página */}
       <div
         data-handoff
         aria-hidden
-        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-ink/30 via-50% to-ink opacity-0"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-paper/30 via-50% to-paper opacity-0"
       />
     </section>
   );

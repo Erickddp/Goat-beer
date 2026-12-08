@@ -90,7 +90,7 @@ export default function Preloader() {
     <div
       ref={root}
       aria-hidden
-      className="preloader fixed inset-0 z-[90] grid place-items-center bg-ink"
+      className="theme-dark preloader fixed inset-0 z-[90] grid place-items-center bg-ink"
     >
       <div data-goat-wrap className="relative flex flex-col items-center">
         <div className="relative h-40 w-32">

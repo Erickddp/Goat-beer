@@ -143,7 +143,7 @@ export default function Pairing() {
                   data-card
                   className="w-[82vw] shrink-0 snap-start sm:w-[60vw] lg:w-[38vw] xl:w-[34vw]"
                 >
-                  <article className="relative h-full overflow-hidden rounded-sm bg-ink">
+                  <article className="theme-dark relative h-full overflow-hidden rounded-sm bg-ink">
                     <div className="absolute inset-0 overflow-hidden">
                       {src ? (
                         <div data-card-img className="absolute inset-y-0 -inset-x-[10%]">

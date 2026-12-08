@@ -5,18 +5,26 @@
  * Fuente de verdad: design-system/goat-beer/MASTER.md
  */
 @theme {
-  /* Color */
-  --color-ink: #0a0806;
-  --color-stout: #1c120c;
-  --color-stout-2: #2a1c13;
-  --color-gold: #d4a537;
-  --color-gold-soft: #e6c068;
-  --color-gold-deep: #9c7a28;
-  --color-foam: #e9d6b0;
-  --color-foam-muted: #b9a684;
-  --color-foam-faint: #9b896a;
-  --color-ruby: #5a1e14;
-  --color-ruby-bright: #c2553f;
+  /* Color.
+   * Sitio híbrido: por defecto PAPEL (fondo claro de etiqueta, texto café stout, oro viejo legible);
+   * el hero, el footer y lo que va sobre foto usan `.theme-dark` (noche + oro de etiqueta).
+   * Los nombres son de rol, no de tono: ink = fondo, stout = superficie, foam = texto, gold = acento.
+   * Contraste AA verificado para texto foam/foam-muted/foam-faint/gold sobre ink y stout en ambos temas. */
+  --color-ink: #fbf9f5;
+  --color-stout: #f3eee6;
+  --color-stout-2: #e7dfd2;
+  --color-gold: #8a6316;
+  --color-gold-soft: #6f4f0f;
+  --color-gold-deep: #5e440e;
+  --color-foam: #1c120c;
+  --color-foam-muted: #574535;
+  --color-foam-faint: #6f5e4b;
+  --color-ruby: #f1d9d1;
+  --color-ruby-bright: #a3361f;
+  /* Fijos en los dos temas */
+  --color-paper: #fbf9f5;
+  --color-night: #0a0806;
+  --color-label-gold: #d4a537;
 
   /* Tipografía (variables inyectadas por next/font en layout.tsx) */
   --font-display: var(--font-fraunces), "Playfair Display", Georgia, serif;
@@ -47,12 +55,12 @@
   --radius-xl: 32px;
   --radius-pill: 9999px;
 
-  /* Sombras doradas */
-  --shadow-gold-sm: 0 0 0 1px rgb(212 165 55 / 0.25), 0 2px 8px rgb(0 0 0 / 0.5);
-  --shadow-gold-md: 0 0 0 1px rgb(212 165 55 / 0.35), 0 12px 32px -8px rgb(212 165 55 / 0.25);
-  --shadow-gold-lg: 0 0 0 1px rgb(212 165 55 / 0.45), 0 24px 64px -12px rgb(212 165 55 / 0.35);
-  --shadow-gold-glow: 0 0 48px 4px rgb(212 165 55 / 0.3);
-  --inset-shadow-stout: inset 0 1px 0 rgb(233 214 176 / 0.06);
+  /* Sombras (en papel: cálidas y bajas; en .theme-dark: halo dorado) */
+  --shadow-gold-sm: 0 0 0 1px rgb(138 99 22 / 0.18), 0 2px 6px rgb(28 18 12 / 0.06);
+  --shadow-gold-md: 0 0 0 1px rgb(138 99 22 / 0.22), 0 14px 30px -14px rgb(28 18 12 / 0.22);
+  --shadow-gold-lg: 0 0 0 1px rgb(138 99 22 / 0.28), 0 26px 60px -20px rgb(28 18 12 / 0.28);
+  --shadow-gold-glow: 0 18px 50px -12px rgb(138 99 22 / 0.3);
+  --inset-shadow-stout: inset 0 1px 0 rgb(255 255 255 / 0.7);
 
   /* Movimiento */
   --ease-brew: cubic-bezier(0.22, 1, 0.36, 1);
@@ -63,9 +71,49 @@
   --z-agegate: 80;
 }
 
+/* Papel dentro de una zona oscura (p. ej. el menú de cervezas cuando la barra va sobre el hero). */
+.theme-paper {
+  --color-ink: #fbf9f5;
+  --color-stout: #f3eee6;
+  --color-stout-2: #e7dfd2;
+  --color-gold: #8a6316;
+  --color-gold-soft: #6f4f0f;
+  --color-gold-deep: #5e440e;
+  --color-foam: #1c120c;
+  --color-foam-muted: #574535;
+  --color-foam-faint: #6f5e4b;
+  --color-ruby: #f1d9d1;
+  --color-ruby-bright: #a3361f;
+  --shadow-gold-lg: 0 0 0 1px rgb(138 99 22 / 0.28), 0 26px 60px -20px rgb(28 18 12 / 0.28);
+  color-scheme: light;
+  color: var(--color-foam);
+}
+
+/* Zonas oscuras: hero, footer, age gate, preloader y texto sobre foto. Mismos nombres, valores de noche. */
+.theme-dark {
+  --color-ink: #0a0806;
+  --color-stout: #1c120c;
+  --color-stout-2: #2a1c13;
+  --color-gold: #d4a537;
+  --color-gold-soft: #e6c068;
+  --color-gold-deep: #9c7a28;
+  --color-foam: #e9d6b0;
+  --color-foam-muted: #b9a684;
+  --color-foam-faint: #9b896a;
+  --color-ruby: #5a1e14;
+  --color-ruby-bright: #c2553f;
+  --shadow-gold-sm: 0 0 0 1px rgb(212 165 55 / 0.25), 0 2px 8px rgb(0 0 0 / 0.5);
+  --shadow-gold-md: 0 0 0 1px rgb(212 165 55 / 0.35), 0 12px 32px -8px rgb(212 165 55 / 0.25);
+  --shadow-gold-lg: 0 0 0 1px rgb(212 165 55 / 0.45), 0 24px 64px -12px rgb(212 165 55 / 0.35);
+  --shadow-gold-glow: 0 0 48px 4px rgb(212 165 55 / 0.3);
+  --inset-shadow-stout: inset 0 1px 0 rgb(233 214 176 / 0.06);
+  color-scheme: dark;
+  color: var(--color-foam);
+}
+
 @layer base {
   html {
-    color-scheme: dark;
+    color-scheme: light;
     background: var(--color-ink);
   }
 
@@ -166,7 +214,7 @@
 }
 .ui-drawer[open]::backdrop,
 .ui-modal[open]::backdrop {
-  background: rgb(10 8 6 / 0.7);
+  background: rgb(28 18 12 / 0.45);
   backdrop-filter: blur(6px);
 }
 @starting-style {
@@ -292,7 +340,8 @@ html:has(dialog[open]) .custom-cursor {
   inset: 0;
   z-index: var(--z-grain);
   pointer-events: none;
-  opacity: 0.05;
+  opacity: 0.035;
+  mix-blend-mode: multiply;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 

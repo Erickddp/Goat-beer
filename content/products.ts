@@ -141,18 +141,6 @@ export const products: Product[] = [
     sku: "DG-MS-355-12",
     beerId: "mezquite-stout",
   },
-  {
-    id: "proximamente",
-    slug: "proximamente",
-    name: "Próximamente",
-    style: "Nuevos estilos en el fermentador",
-    shortDescription: "La cabra está tramando algo. Pronto, más estilos de la frontera.",
-    translations: { en: { name: "Coming soon", style: "New styles in the fermenter", shortDescription: "The goat is up to something. More border styles soon." } },
-    unitsPerPack: 1,
-    priceCents: null,
-    currency: "MXN",
-    status: "coming-soon",
-  },
 ];
 
 /**

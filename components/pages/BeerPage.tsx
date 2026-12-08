@@ -46,6 +46,7 @@ async function BeerContent({ slug, locale }: { slug: Promise<string>; locale: Lo
   if (!beer) notFound();
   const products = (await getCatalog(locale)).filter((x) => x.beerId === beer.id);
   const ids = new Set(products.map((x) => x.id));
+  const soon = beer.status === "coming-soon";
   const [ratings, published] = await Promise.all([getRatings(), getPublishedReviews()]);
   const mine = ratings.filter((r) => ids.has(r.productId));
   const count = mine.reduce((a, r) => a + r.count, 0);
@@ -84,16 +85,10 @@ async function BeerContent({ slug, locale }: { slug: Promise<string>; locale: Lo
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: ldJson(jsonLd) }}
-      />
+      {/* Una cerveza que aún no sale no es un producto a la venta: sin datos estructurados de producto. */}
+      {!soon && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(jsonLd) }} />}
 
       <section aria-labelledby="beer-title" className="relative overflow-hidden pb-section pt-32 md:pt-44">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute left-1/2 top-0 size-[60rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-ruby/40 blur-[140px]"
-        />
         <div className="relative mx-auto grid max-w-site gap-12 px-gutter lg:grid-cols-[2fr_3fr] lg:items-center">
           <div className="relative mx-auto aspect-[1/2] w-full max-w-[16rem] lg:max-w-xs">
             <div
@@ -106,7 +101,7 @@ async function BeerContent({ slug, locale }: { slug: Promise<string>; locale: Lo
               fill
               priority
               sizes="(min-width: 1024px) 20rem, 60vw"
-              className="object-contain"
+              className={soon ? "object-contain opacity-25 blur-[2px] brightness-0" : "object-contain"}
             />
           </div>
 
@@ -124,14 +119,27 @@ async function BeerContent({ slug, locale }: { slug: Promise<string>; locale: Lo
             <p className="mt-6 max-w-xl text-xl text-foam">{beer.tagline}</p>
             <p className="mt-4 max-w-xl text-foam-muted">{beer.description}</p>
 
-            <dl className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {stats.map((s) => (
-                <div key={s.label} className="rounded-lg border border-gold/15 bg-stout/60 p-4">
-                  <dt className="text-xs text-foam-faint">{s.label}</dt>
-                  <dd className="mt-1 font-display text-2xl tabular-nums text-gold">{s.value}</dd>
-                </div>
-              ))}
-            </dl>
+            {soon ? (
+              <div className="mt-10 max-w-xl border-l-2 border-gold pl-5">
+                <p className="font-display text-2xl text-gold">{p.comingSoon}</p>
+                <p className="mt-2 text-foam-muted">{p.comingSoonBody}</p>
+                <Link
+                  href={pathFor(locale, "shop")}
+                  className="mt-6 inline-flex min-h-12 items-center rounded-md bg-gold px-6 font-semibold text-ink transition-colors hover:bg-gold-soft"
+                >
+                  {p.comingSoonCta}
+                </Link>
+              </div>
+            ) : (
+              <dl className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {stats.map((s) => (
+                  <div key={s.label} className="rounded-lg border border-gold/15 bg-stout/60 p-4">
+                    <dt className="text-xs text-foam-faint">{s.label}</dt>
+                    <dd className="mt-1 font-display text-2xl tabular-nums text-gold">{s.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
 
             {products.length > 0 && (
               <a
@@ -145,6 +153,7 @@ async function BeerContent({ slug, locale }: { slug: Promise<string>; locale: Lo
         </div>
       </section>
 
+      {beer.notes.length + beer.ingredients.length + beer.pairings.length > 0 && (
       <section aria-label={beer.name} className="mx-auto grid max-w-site gap-14 px-gutter pb-section lg:grid-cols-3">
         <NoteList title={p.notes} items={beer.notes} />
         <NoteList title={p.ingredients} items={beer.ingredients} />
@@ -154,6 +163,7 @@ async function BeerContent({ slug, locale }: { slug: Promise<string>; locale: Lo
           <p className="mt-3 text-foam-muted">{beer.serving}</p>
         </div>
       </section>
+      )}
 
       {products.length > 0 && (
         <section

@@ -5,7 +5,7 @@
 >
 > Generado con `ui-ux-pro-max` ("craft brewery premium dark beverage e-commerce", 2026-11-15) y
 > **ajustado a la identidad de CLAUDE.md**. Donde la skill chocaba con la marca, ganó la marca:
-> - Skill: fondo claro `#FAFAF9` → **Marca: fondo oscuro siempre** (`#0A0806`).
+> - Skill: fondo claro `#FAFAF9` → al inicio **fondo oscuro siempre**; desde 2026-12-08, por decisión del cliente, **tema híbrido**: papel `#FBF9F5` en las páginas y noche `#0A0806` en hero, pedidos, footer, age gate y vitrinas (ver «Tema híbrido»).
 > - Skill: Amatic SC / Cabin → **Marca: Fraunces (display) / Manrope (texto)**.
 > - Skill: "Liquid Glass" pleno → **solo cristal ahumado puntual** (drawer, modales, header), sin iridiscencias ni aberración cromática.
 > - Se conserva de la skill: oro como acento único, patrón "Horizontal Scroll Journey" (lo usa Maridaje), anti-patrones y checklist.
@@ -13,6 +13,16 @@
 **Categoría:** E-commerce de lujo / bebida artesanal · **Tokens:** `app/globals.css` (`@theme`, Tailwind v4)
 
 ---
+
+## Tema híbrido (2026-12-08)
+
+Los tokens son de rol, no de tono (`ink` = fondo, `stout` = superficie, `foam` = texto, `gold` = acento) y cambian por zona:
+- `:root` / `.theme-paper`: ink `#FBF9F5`, stout `#F3EEE6`, stout-2 `#E7DFD2`, gold `#8A6316`, gold-soft `#6F4F0F`, gold-deep `#5E440E`, foam `#1C120C`, foam-muted `#574535`, foam-faint `#6F5E4B`, ruby-bright `#A3361F`. Sombras cálidas y bajas.
+- `.theme-dark`: la paleta nocturna de la tabla de abajo (hero, pedidos, footer, age gate, preloader, foto de historia/maridaje, vitrina de la botella).
+- Fijos en ambos: `paper` `#FBF9F5`, `night` `#0A0806`, `label-gold` `#D4A537`.
+- El header lee qué tiene debajo y se pone `.theme-dark` transparente sobre zonas oscuras; los menús desplegables siempre van en papel.
+
+La tabla siguiente describe la paleta `.theme-dark`.
 
 ## Color
 
@@ -83,7 +93,7 @@ Regla de oro (literal): si en un viewport hay más de ~10% de oro, sobra oro.
 
 ## Anti-patrones
 
-- ❌ Fondos claros o secciones blancas
+- ❌ Blanco puro `#FFF` o grises fríos: el papel es cálido (`#FBF9F5`)
 - ❌ Colores vibrantes / bloques saturados / paletas juguetonas
 - ❌ Emojis como iconos
 - ❌ Oro en párrafos largos o en más de un elemento protagonista por pantalla

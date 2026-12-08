@@ -6,7 +6,7 @@ import "../globals.css";
 /** Layout raíz del sitio en español (sin prefijo). */
 export const metadata = rootMetadata("es");
 
-export const viewport: Viewport = { themeColor: "#0A0806", colorScheme: "dark" };
+export const viewport: Viewport = { themeColor: "#FBF9F5", colorScheme: "light" };
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return <SiteShell locale="es">{children}</SiteShell>;

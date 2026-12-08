@@ -61,7 +61,7 @@ export default function AgeGate() {
       aria-modal="true"
       aria-labelledby="age-title"
       aria-describedby="age-body"
-      className={`age-gate fixed inset-0 z-[80] grid place-items-center overflow-hidden bg-ink px-gutter transition-[opacity,clip-path] duration-700 ease-brew ${
+      className={`theme-dark age-gate fixed inset-0 z-[80] grid place-items-center overflow-hidden bg-ink px-gutter transition-[opacity,clip-path] duration-700 ease-brew ${
         state === "leaving" ? "pointer-events-none [clip-path:inset(0_0_100%_0)]" : "[clip-path:inset(0_0_0_0)]"
       }`}
     >

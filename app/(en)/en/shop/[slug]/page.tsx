@@ -5,6 +5,7 @@ import { siteUrl } from "@/lib/config";
 import { LOCALE_META, pathFor } from "@/lib/i18n/config";
 import { absoluteUrl } from "@/lib/seo/jsonld";
 import { pageAlternates } from "@/lib/seo/metadata";
+import { getDictionary } from "@/lib/i18n/dictionaries";
 
 const LOCALE = "en" as const;
 
@@ -16,18 +17,25 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/en/shop/[slug]">): Promise<Metadata> {
   const beer = await getBeerBySlug((await params).slug, LOCALE);
   if (!beer) return {};
+  const t = getDictionary(LOCALE);
+  // Próxima: se anuncia como tal y comparte la imagen general (su "foto" es solo una silueta).
+  const soon = beer.status === "coming-soon";
+  const title = soon ? `${beer.name} (${t.shop.beerPage.comingSoon.toLowerCase()})` : beer.name;
+  const image = soon
+    ? { url: "/og-image.jpg", width: 1200, height: 630, alt: t.meta.ogImageAlt }
+    : { url: absoluteUrl(beer.image.src, siteUrl()), alt: beer.image.alt };
   const alternates = pageAlternates(LOCALE, "beer", beer.slug);
   return {
     // El layout agrega " · Drunk G.O.A.T. Brewery" con su plantilla.
-    title: beer.name,
+    title,
     description: beer.tagline,
     alternates,
     openGraph: {
-      title: beer.name,
+      title,
       description: beer.tagline,
       url: pathFor(LOCALE, "beer", beer.slug),
       locale: LOCALE_META[LOCALE].og,
-      images: [{ url: absoluteUrl(beer.image.src, siteUrl()), alt: beer.image.alt }],
+      images: [image],
     },
   };
 }

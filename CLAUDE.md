@@ -25,7 +25,7 @@ Producto estrella: **Mezquite Stout**, una stout elaborada con vainas de mezquit
 ## Identidad visual
 - Paleta base: negro profundo `#0A0806`, café stout `#1C120C`, oro de etiqueta `#D4A537`, espuma `#E9D6B0`, rojo rubí sutil `#5A1E14` para acentos.
 - Tipografía: serif display con carácter para titulares (p. ej. "Fraunces" o "Playfair Display"), sans limpia para texto (p. ej. "Inter" o "Manrope"). Cárgalas con `next/font`.
-- Fondo oscuro siempre; el oro se usa con moderación (bordes, números, CTAs).
+- Tema híbrido (decisión del cliente, 2026-12-08): páginas en papel claro (`#FBF9F5`); hero, cierre de pedidos, footer, age gate y vitrinas de producto en oscuro (`.theme-dark`). El oro se usa con moderación (bordes, números, CTAs).
 - Grano de película sutil sobre todo el sitio (overlay con CSS, opacity ~0.05).
 - El logo es la cabra negra dentro de un óvalo dorado. Los assets reales están en `public/media/`.
 

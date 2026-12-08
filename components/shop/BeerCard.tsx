@@ -13,7 +13,7 @@ import PresentationPicker from "./PresentationPicker";
 export default function BeerCard({ listing }: { listing: BeerListing }) {
   const { product, options, select } = usePresentation(listing);
   const { beer } = listing;
-  // Cerveza "próximamente" sin presentaciones todavía: tarjeta de anuncio con su ficha.
+  // Cerveza "próximamente" sin presentaciones todavía: tarjeta de anuncio (silueta, sin números ni precio).
   const shown: Product = product ?? {
     id: beer.id,
     slug: beer.slug,
@@ -24,8 +24,6 @@ export default function BeerCard({ listing }: { listing: BeerListing }) {
     priceCents: null,
     currency: "MXN",
     status: "coming-soon",
-    specs: beer.specs,
-    image: beer.image,
     beerId: beer.id,
   };
   return (

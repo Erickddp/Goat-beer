@@ -164,8 +164,8 @@ export default function ProductCard({ product, title, description, picker, beerL
           }}
         />
 
-        {/* Vitrina */}
-        <div className="relative aspect-[4/5] overflow-hidden bg-[radial-gradient(ellipse_at_50%_75%,rgb(212_165_55/0.16),transparent_60%)]">
+        {/* Vitrina: escenario oscuro para que el vidrio ámbar luzca, también en el sitio claro */}
+        <div className="theme-dark relative aspect-[4/5] overflow-hidden bg-ink bg-[radial-gradient(ellipse_at_50%_75%,rgb(212_165_55/0.16),transparent_60%)]">
           {product.featured && (
             <span className="absolute left-4 top-4 z-20 rounded-pill bg-gold px-3 py-1 text-[0.7rem] font-bold text-ink">
               {t.shop.featured}

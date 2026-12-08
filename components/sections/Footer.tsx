@@ -2,11 +2,13 @@ import Link from "next/link";
 import Wordmark from "@/components/ui/Wordmark";
 import SocialLinks from "@/components/ui/SocialLinks";
 import { site } from "@/content/site";
+import type { Beer } from "@/content/beers";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { pathFor, sectionHref, type Locale } from "@/lib/i18n/config";
 
-/** 11 · Footer. Leyendas legales siempre visibles. */
-export default function Footer({ locale }: { locale: Locale }) {
+/** Footer: todas las cervezas (las próximas marcadas), navegación, redes y leyendas legales siempre visibles. */
+export default function Footer({ locale, beers }: { locale: Locale; beers: Beer[] }) {
+  const sorted = [...beers].sort((a, b) => Number(a.status === "coming-soon") - Number(b.status === "coming-soon"));
   const t = getDictionary(locale);
   const NAV = [
     { href: sectionHref(locale, "historia"), label: t.nav.story },
@@ -16,7 +18,7 @@ export default function Footer({ locale }: { locale: Locale }) {
     { href: sectionHref(locale, "pedidos"), label: t.nav.order },
   ];
   return (
-    <footer className="cv-auto relative border-t border-gold/15 bg-ink">
+    <footer className="theme-dark cv-auto relative bg-ink">
       {/* Leyenda principal */}
       <div className="border-b border-gold/10">
         <div className="mx-auto flex max-w-site flex-col items-center gap-3 px-gutter py-12 text-center md:flex-row md:justify-between md:text-left">
@@ -30,14 +32,31 @@ export default function Footer({ locale }: { locale: Locale }) {
       </div>
 
       <div className="mx-auto grid max-w-site gap-12 px-gutter py-16 sm:grid-cols-2 lg:grid-cols-12">
-        <div className="sm:col-span-2 lg:col-span-5">
+        <div className="sm:col-span-2 lg:col-span-4">
           <Link href={pathFor(locale, "home")} aria-label={`${site.brand}, ${t.header.home}`} className="inline-block">
             <Wordmark size="lg" />
           </Link>
           <p className="mt-6 max-w-xs text-foam-muted">{t.footer.tagline}</p>
         </div>
 
-        <nav aria-label={t.footer.navTitle} className="lg:col-span-4">
+        <nav aria-label={t.footer.beersTitle} className="lg:col-span-3">
+          <p className="text-eyebrow text-foam-faint">{t.footer.beersTitle}</p>
+          <ul className="mt-4">
+            {sorted.map((b) => (
+              <li key={b.id}>
+                <Link
+                  href={pathFor(locale, "beer", b.slug)}
+                  className="inline-flex min-h-11 items-center gap-3 text-foam transition-colors duration-200 hover:text-gold-soft"
+                >
+                  {b.name}
+                  {b.status === "coming-soon" && <span className="text-xs text-gold">{t.header.soon}</span>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        <nav aria-label={t.footer.navTitle} className="lg:col-span-3">
           <p className="text-eyebrow text-foam-faint">{t.footer.navTitle}</p>
           <ul className="mt-4 grid grid-cols-2 gap-x-6">
             {NAV.map((n) => (
@@ -53,7 +72,7 @@ export default function Footer({ locale }: { locale: Locale }) {
           </ul>
         </nav>
 
-        <div className="lg:col-span-3">
+        <div className="lg:col-span-2">
           <p className="text-eyebrow text-foam-faint">{t.footer.socialTitle}</p>
           <SocialLinks className="mt-4" pendingLabel={t.order.socialPending} />
         </div>

@@ -39,6 +39,7 @@ Estado: `⬜ pendiente` · `🟨 en camino` · `✅ recibido`.
 | 20 | **Versión en inglés** (`/en`): revisar el copy en inglés y decidir si se cobra/entrega a clientes de El Paso (la edad legal en EE. UU. es 21; el sitio dice 18+ porque vende y entrega en México) | Lanzamiento /en | antes de lanzar | ⬜ |
 | 21 | **Traducción legal** de aviso de privacidad y términos: el sitio aclara que prevalece la versión en español; que el abogado confirme o entregue una versión oficial | Lanzamiento /en | antes de lanzar | ⬜ |
 | 22 | **Plantillas de WhatsApp en inglés** en Meta (mismos nombres que las de español, idioma `en_US`) para avisar a quien compra desde `/en` | Avisos en inglés | con WhatsApp | ⬜ |
+| 23 | **Próximas cervezas**: las 3 del sitio (Lager de la Frontera, IPA del Desierto, Ámbar de Piloncillo) son de ejemplo; confirmar nombres, estilos y descripción o cambiarlas desde el panel | Tienda / catálogo | antes de lanzar | ⬜ |
 
 ## Decisiones que necesitamos del cliente
 - ¿Cobro con **tarjeta, OXXO, SPEI**? ¿Solo tarjeta al inicio?
