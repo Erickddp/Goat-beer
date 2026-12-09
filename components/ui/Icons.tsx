@@ -135,12 +135,6 @@ export function InstagramGlyph({ className = "", title }: { className?: string; 
   );
 }
 
-export const FacebookIcon = (p: IconProps) => (
-  <svg {...base(p)}>
-    <path d="M14 21v-8h3l.5-3.5H14V7.8c0-1 .3-1.8 1.8-1.8h1.8V3.2A22 22 0 0 0 15 3c-2.6 0-4.4 1.6-4.4 4.5v2H7.7V13h2.9v8" />
-  </svg>
-);
-
 export const SoundOnIcon = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />

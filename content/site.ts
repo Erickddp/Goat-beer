@@ -5,7 +5,8 @@ import { instagram } from "./instagram.ts";
  */
 
 export interface SocialLink {
-  network: "instagram" | "facebook" | "tiktok";
+  /** Instagram es la red principal del cliente; Facebook se quitó a petición (2026-12-09). */
+  network: "instagram" | "tiktok";
   label: string;
   url: string | null;
 }
@@ -89,7 +90,6 @@ export const site: SiteConfig = {
   },
   social: [
     { network: "instagram", label: "Instagram", url: instagram.profileUrl },
-    { network: "facebook", label: "Facebook", url: null }, // TODO: confirmar
   ],
   local: {
     streetAddress: null, // TODO: dirección pública (cervecería o punto de recogida), si la hay

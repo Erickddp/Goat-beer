@@ -1,9 +1,8 @@
 import { site, type SocialLink } from "@/content/site";
-import { FacebookIcon, InstagramGlyph, InstagramIcon } from "@/components/ui/Icons";
+import { InstagramGlyph, InstagramIcon } from "@/components/ui/Icons";
 
 const ICON: Record<SocialLink["network"], typeof InstagramIcon> = {
   instagram: InstagramIcon,
-  facebook: FacebookIcon,
   tiktok: InstagramIcon,
 };
 

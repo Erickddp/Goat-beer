@@ -30,7 +30,7 @@ export default function Analytics() {
       if (!a || location.pathname.startsWith("/admin")) return;
       const href = a.getAttribute("href") ?? "";
       if (/^https:\/\/(wa\.me|api\.whatsapp\.com)\//.test(href)) track("whatsapp_click");
-      else if (/^https:\/\/(www\.)?(instagram|facebook|tiktok)\.com\//.test(href)) track("social_click");
+      else if (/^https:\/\/(www\.)?(instagram|tiktok)\.com\/|^https:\/\/ig\.me\//.test(href)) track("social_click");
     };
     document.addEventListener("click", onClick, { capture: true });
     return () => document.removeEventListener("click", onClick, { capture: true });
