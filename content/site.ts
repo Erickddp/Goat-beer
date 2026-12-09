@@ -1,3 +1,5 @@
+import { instagram } from "./instagram.ts";
+
 /**
  * Datos generales del sitio. Campos `null` = pendientes de confirmar con el cliente.
  */
@@ -86,7 +88,7 @@ export const site: SiteConfig = {
     notes: "Entregas a domicilio en Ciudad Juárez. Pronto más zonas.",
   },
   social: [
-    { network: "instagram", label: "Instagram", url: null }, // TODO: confirmar
+    { network: "instagram", label: "Instagram", url: instagram.profileUrl },
     { network: "facebook", label: "Facebook", url: null }, // TODO: confirmar
   ],
   local: {

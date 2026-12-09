@@ -302,6 +302,23 @@ const en: Dictionary = {
       "A review about the buying experience will show up here.",
     ],
   },
+  instagram: {
+    title: "The goat strikes a pose",
+    lede: "Fresh from the brewery, the cravings and the border, first on Instagram.",
+    follow: "Follow on Instagram",
+    viewPost: "View on Instagram",
+    video: "Video",
+    carousel: "Multiple photos",
+    moodboardNote: "A taste of what you'll find on our profile.",
+    moodboardAlts: [
+      "Bottle of Mezquite Stout standing on a dark background",
+      "Glass of stout with a creamy hazelnut-colored head",
+      "Dark malts, oats and mesquite pods on wood",
+      "Mezquite Stout next to carne asada tacos",
+      "Border desert landscape at sunset",
+      "Mezquite Stout with a slice of chocolate cake",
+    ],
+  },
   order: {
     eyebrow: "Where to buy",
     title: "Order it and we'll bring it",

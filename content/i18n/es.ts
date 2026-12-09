@@ -310,6 +310,23 @@ const es = {
       "Aquí aparecerá una reseña sobre la experiencia de compra.",
     ],
   },
+  instagram: {
+    title: "La cabra también posa",
+    lede: "Lo que sale de la cervecería, los antojos y la frontera, primero en Instagram.",
+    follow: "Seguir en Instagram",
+    viewPost: "Ver en Instagram",
+    video: "Video",
+    carousel: "Varias fotos",
+    moodboardNote: "Una probadita de lo que verás en nuestro perfil.",
+    moodboardAlts: [
+      "Botella de Mezquite Stout de pie sobre fondo oscuro",
+      "Vaso de stout con espuma cremosa color avellana",
+      "Maltas oscuras, avena y vainas de mezquite sobre madera",
+      "Mezquite Stout junto a tacos de carne asada",
+      "Paisaje del desierto fronterizo al atardecer",
+      "Mezquite Stout con una rebanada de pastel de chocolate",
+    ],
+  },
   order: {
     eyebrow: "Dónde comprar",
     title: "Pídela y te la llevamos",

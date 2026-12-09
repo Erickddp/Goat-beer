@@ -1,0 +1,40 @@
+/**
+ * Instagram de la marca. Única fuente de datos para la sección "En Instagram", el footer y el `sameAs` de Google.
+ *
+ * Dos formas de llenar la galería:
+ * 1. Automática: con `INSTAGRAM_ACCESS_TOKEN` en Vercel, `lib/instagram/server.ts` trae los últimos posts
+ *    de la cuenta (Instagram API con inicio de sesión de Instagram; ver docs/instagram.md).
+ * 2. A mano: lista abajo en `curatedPosts` los posts que el cliente quiera destacar (foto en public/media/ig/).
+ * Si no hay ninguna, la sección muestra un mosaico con las fotos propias de la marca y el botón al perfil.
+ */
+
+export interface InstagramPost {
+  id: string;
+  /** Enlace al post en instagram.com. */
+  permalink: string;
+  /** Ruta local (/media/ig/…) o URL del CDN de Instagram. */
+  image: string;
+  alt: string;
+  caption?: string;
+  mediaType: "IMAGE" | "VIDEO" | "CAROUSEL_ALBUM";
+  /** ISO 8601. */
+  timestamp?: string;
+}
+
+export const instagram = {
+  handle: "simpleisgreatnessmx",
+  profileUrl: "https://www.instagram.com/simpleisgreatnessmx/",
+  /** Cuántos posts mostrar como máximo. */
+  limit: 5,
+  /** Posts destacados a mano (se usan cuando no hay token o la API falla). */
+  curatedPosts: [] as InstagramPost[],
+  /** Fotos propias para el mosaico mientras no haya posts. Ninguna se presenta como post real. */
+  moodboard: [
+    { src: "/media/hero-bottle-9x16.png", altKey: 0 },
+    { src: "/media/glass-foam.png", altKey: 1 },
+    { src: "/media/ingredients.png", altKey: 2 },
+    { src: "/media/pairing-carne-asada.png", altKey: 3 },
+    { src: "/media/desert-border.png", altKey: 4 },
+    { src: "/media/pairing-chocolate.png", altKey: 5 },
+  ],
+} as const;
