@@ -296,6 +296,37 @@ html:has(dialog[open]) .custom-cursor {
   }
 }
 
+/* Hero en modo video: pantalla completa en escritorio; en celular el recorte 4:3
+   (botella + copa) a 120vw, centrado un poco arriba para dejar aire a los titulares */
+.hero-video-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  object-fit: cover;
+}
+@media (max-width: 767px) {
+  .hero-video-frame {
+    inset: auto;
+    top: 40%;
+    left: -10vw;
+    width: 120vw;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    transform: translateY(-50%);
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 10%, #000 90%, transparent);
+    mask-image: linear-gradient(to bottom, transparent, #000 10%, #000 90%, transparent);
+  }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: reduce) {
+  picture .hero-video-frame {
+    left: calc(50% - 0.58 * 220vw);
+    width: 220vw;
+    aspect-ratio: 16 / 9;
+  }
+}
+
 /* Hero: borde ondulado de la espuma (máscara) e indicador de scroll */
 .hero-foam {
   -webkit-mask-image:

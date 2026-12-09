@@ -65,6 +65,9 @@ const es = {
     beats: ["Destápala.", "Mezquite Stout", "Hecha en la frontera."],
     eyebrow: "Drunk G.O.A.T. Brewery",
     scrollHint: "Desliza para servir",
+    /** Modo video (el destape corre solo). */
+    videoHint: "Desliza para conocerla",
+    replay: "Servir otra",
     tagline: "Evita el exceso.",
     /** Indicador lateral (mismo orden que `chapters` en content/hero.ts). */
     chapters: ["Destápala", "Sírvela", "Disfrútala"],

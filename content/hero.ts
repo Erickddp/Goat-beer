@@ -187,8 +187,50 @@ export const keyframesSource: KeyframesSource = {
   ],
 };
 
-/** Fuente activa. */
+/** Fuente activa del modo "scroll". */
 export const source: HeroSource = framesSource;
+
+/* ------------------------------------------------------- video en cámara lenta */
+
+/**
+ * Modo del hero:
+ * - "video": pour.mp4 se reproduce solo, en cámara lenta, al abrir la página
+ *   (<PourVideo/>). Más fluido en celular: el navegador decodifica el video.
+ * - "scroll": la secuencia de frames ligada al scroll (<PourSequence/> original).
+ */
+export const heroMode: "video" | "scroll" = "video";
+
+/**
+ * Qué tan lento: 2.5 = el video de 10 s dura 25 s. No se usa playbackRate (a 24 fps
+ * se vería a saltos): scripts/slowmo-hero.sh genera cuadros intermedios con
+ * interpolación de movimiento y exporta a 30 fps. Si cambias SLOWMO, vuelve a
+ * correr el script con el mismo valor.
+ */
+export const SLOWMO = 2.5;
+/** Segundo del video original → segundo del video lento. */
+const slow = (seconds: number) => +(seconds * SLOWMO).toFixed(2);
+
+export const heroVideo = {
+  desktop: { src: "/media/hero/pour-slow-desktop.mp4", poster: "/media/hero/poster-desktop.webp" },
+  /** Recorte 4:3 centrado en botella y copa (el celular es vertical). */
+  mobile: { src: "/media/hero/pour-slow-mobile.mp4", poster: "/media/hero/poster-mobile.webp" },
+  /** Imagen fija para prefers-reduced-motion (la copa servida). */
+  reducedPoster: framesSource.reducedPoster,
+  /** Momentos clave en segundos del video lento (mismos tiempos que `beats`). */
+  beats: {
+    destapaOut: slow(0.75),
+    pop: slow(1.1),
+    pour: slow(3.0),
+    mezquiteIn: slow(3.3),
+    mezquiteOut: slow(6.2),
+    fronteraIn: slow(7.6),
+  },
+  chapters: [
+    { label: "Destápala", from: 0 },
+    { label: "Sírvela", from: slow(2.0) },
+    { label: "Disfrútala", from: slow(7.5) },
+  ],
+} as const;
 
 /** Efectos de sonido (extraídos de pour.mp4). Si falta un archivo, el pop se sintetiza. */
 export const sfx = {
