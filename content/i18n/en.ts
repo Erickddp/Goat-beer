@@ -62,6 +62,8 @@ const en: Dictionary = {
     beats: ["Pop it.", "Mezquite Stout", "Born on the border."],
     eyebrow: "Drunk G.O.A.T. Brewery",
     scrollHint: "Scroll to pour",
+    videoHint: "Scroll to meet her",
+    replay: "Pour another",
     tagline: "Drink responsibly.",
     chapters: ["Pop it", "Pour it", "Enjoy it"],
     sequenceAlt: "A bottle of Mezquite Stout is opened and poured into a glass until the foam spills over",

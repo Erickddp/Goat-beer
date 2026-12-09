@@ -6,9 +6,10 @@ import { gsap, ScrollTrigger, SplitText } from "@/lib/gsap";
 import { useSectionMotion } from "@/lib/useSectionMotion";
 import { useSound } from "@/lib/sound";
 import { useDeferredMount } from "@/lib/useDeferredMount";
-import { beats, chapters, source } from "@/content/hero";
+import { beats, chapters, heroMode, source } from "@/content/hero";
 import KeyframeLayer from "./KeyframeLayer";
 import FrameCanvas from "./FrameCanvas";
+import PourVideo from "./PourVideo";
 import type { SequenceLayerHandle } from "./types";
 import { useT } from "@/lib/i18n/client";
 
@@ -24,6 +25,11 @@ const PIN_LENGTH = "+=300%";
  * prefers-reduced-motion: sin pin, imagen fija con el titular.
  */
 export default function PourSequence() {
+  return heroMode === "video" ? <PourVideo /> : <ScrollPourSequence />;
+}
+
+/** Modo "scroll": secuencia de frames ligada al scroll (pin de 4 pantallas). */
+function ScrollPourSequence() {
   const t = useT();
   const root = useRef<HTMLElement>(null);
   const layer = useRef<SequenceLayerHandle>(null);
@@ -151,7 +157,6 @@ export default function PourSequence() {
               sound.play("pop");
               popFx();
             }
-            if (last < beats.pour && p >= beats.pour) sound.play("pour");
           }
           setChapter(p);
           last = p;
