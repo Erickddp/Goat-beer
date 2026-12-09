@@ -30,7 +30,7 @@
 | R9 | Webhooks duplicados o perdidos | Media | Medio | Idempotencia, verificación de firma, conciliación con la API de la pasarela, alertas |
 | R10 | Etiquetas con texto incorrecto llegan a producción | Media | Medio | Lista de revisión en [cambio-diseno-botella.md](cambio-diseno-botella.md) |
 | R11 | Venta a menores | Baja | **Alto** | Age gate + casilla en checkout + verificación de ID en la entrega + términos |
-| R12 | Autoplay de audio bloqueado en móviles | Media | Bajo | El age gate desbloquea el audio; probar en iOS y Android reales; el sitio funciona en silencio |
+| R12 | Autoplay de audio bloqueado en móviles | Media | Bajo | El primer toque/clic desbloquea el audio; probar en iOS y Android reales; el sitio funciona en silencio |
 
 ## Plan B de lanzamiento
 Si R2 o R3 bloquean el cobro en línea: lanzar con catálogo y carrito, y que **"Pagar" genere el pedido y lo cierre por WhatsApp**

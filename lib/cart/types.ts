@@ -38,7 +38,7 @@ export interface CheckoutRequest {
   notes?: string;
   /** Código de descuento. Si no vale, el servidor responde error con `fieldErrors.couponCode`. */
   couponCode?: string;
-  /** Casilla explícita "soy mayor de 18" (además del age gate). */
+  /** Casilla explícita "soy mayor de 18" (además del aviso de edad y la identificación al entregar). */
   ageConfirmed?: boolean;
   /** Casilla de términos y aviso de privacidad. */
   termsAccepted?: boolean;

@@ -38,6 +38,8 @@ test("rutas: cada página tiene su par en inglés y el selector conserva la pág
   assert.equal(matchRoute("/admin"), null);
   assert.equal(switchLocalePath("/tienda/mezquite-stout", "en"), "/en/shop/mezquite-stout");
   assert.equal(switchLocalePath("/en/privacy", "es"), "/aviso-de-privacidad");
+  assert.equal(pathFor("es", "rules"), "/reglas-de-venta");
+  assert.equal(switchLocalePath("/reglas-de-venta", "en"), "/en/sales-rules");
   assert.equal(switchLocalePath("/", "en", "#historia"), "/en#historia");
   assert.equal(switchLocalePath("/en", "es", "maridaje"), "/#maridaje");
   assert.equal(switchLocalePath("/tienda", "en", "#x"), "/en/shop", "el hash solo aplica en el inicio");

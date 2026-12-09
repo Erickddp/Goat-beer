@@ -16,7 +16,7 @@ export const LOCALE_META: Record<Locale, { htmlLang: string; og: string; intl: s
 };
 
 /** Páginas públicas con versión por idioma. */
-export type RouteKey = "home" | "shop" | "beer" | "privacy" | "terms" | "order";
+export type RouteKey = "home" | "shop" | "beer" | "privacy" | "terms" | "rules" | "order";
 
 const ROUTES: Record<RouteKey, Record<Locale, string>> = {
   home: { es: "/", en: "/en" },
@@ -24,6 +24,7 @@ const ROUTES: Record<RouteKey, Record<Locale, string>> = {
   beer: { es: "/tienda/", en: "/en/shop/" },
   privacy: { es: "/aviso-de-privacidad", en: "/en/privacy" },
   terms: { es: "/terminos", en: "/en/terms" },
+  rules: { es: "/reglas-de-venta", en: "/en/sales-rules" },
   order: { es: "/pedido/", en: "/en/order/" },
 };
 

@@ -83,7 +83,7 @@ export default function Footer({ locale, beers }: { locale: Locale; beers: Beer[
           <p>
             © {site.legal.copyrightYear} {site.brand}. {t.footer.rights}
           </p>
-          <nav aria-label={t.footer.legalNav} className="flex gap-6">
+          <nav aria-label={t.footer.legalNav} className="flex flex-wrap gap-x-6">
             <Link
               href={pathFor(locale, "terms")}
               className="inline-flex min-h-11 items-center underline-offset-4 transition-colors hover:text-foam hover:underline"
@@ -95,6 +95,12 @@ export default function Footer({ locale, beers }: { locale: Locale; beers: Beer[
               className="inline-flex min-h-11 items-center underline-offset-4 transition-colors hover:text-foam hover:underline"
             >
               {t.footer.privacy}
+            </Link>
+            <Link
+              href={pathFor(locale, "rules")}
+              className="inline-flex min-h-11 items-center underline-offset-4 transition-colors hover:text-foam hover:underline"
+            >
+              {t.footer.rules}
             </Link>
           </nav>
         </div>
