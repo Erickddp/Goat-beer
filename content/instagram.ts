@@ -26,6 +26,12 @@ export const instagram = {
   profileUrl: "https://www.instagram.com/simpleisgreatnessmx/",
   /** Abre un mensaje directo (DM) a la cuenta, en la app si está instalada. */
   dmUrl: "https://ig.me/m/simpleisgreatnessmx",
+  /** Nombre y bio tal como están en el perfil (captura del 2026-12-09). */
+  displayName: "Drunk G.O.A.T Brewery",
+  bio: ["Cerveza artesanal bien hecha en la frontera.", "Cd Juarez/El Paso 🇲🇽🇺🇸", "Small batches. Bold character.", "🐐 Simple is Greatness"],
+  linkInBio: "https://linktr.ee/Simpleisgreatnessmx",
+  /** Historias destacadas del perfil, para referencia del contenido. */
+  highlights: ["Bierstacheln", "Beer science"],
   /** Cuántos posts mostrar como máximo. */
   limit: 5,
   /** Posts destacados a mano (se usan cuando no hay token o la API falla). */
