@@ -176,7 +176,7 @@ async function newPage(width = 390): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion: "reduce" });
   await ctx.addInitScript(() => {
     try {
-      localStorage.setItem("goat-age-ok", "1");
+      sessionStorage.setItem("goat-age-notice", "1");
       sessionStorage.setItem("goat-preloaded", "1");
     } catch {}
   });

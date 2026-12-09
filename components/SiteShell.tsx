@@ -6,7 +6,7 @@ import Footer from "@/components/sections/Footer";
 import CartRoot from "@/components/cart/CartRoot";
 import Preloader from "@/components/ui/Preloader";
 import DeferredCursor from "@/components/ui/DeferredCursor";
-import AgeGate from "@/components/hero/AgeGate";
+import LegalShield from "@/components/ui/LegalShield";
 import SoundToggle from "@/components/hero/SoundToggle";
 import MobileCartBar from "@/components/cart/MobileCartBar";
 import CatalogSync from "@/components/providers/CatalogSync";
@@ -17,8 +17,8 @@ import { LocaleProvider } from "@/lib/i18n/client";
 import { LOCALE_META, type Locale } from "@/lib/i18n/config";
 import { fontClasses } from "@/lib/fonts";
 
-/** Antes del primer pintado: ocultar preloader (ya visto en la sesión) y age gate (edad ya confirmada). */
-const preloadScript = `try{if(sessionStorage.getItem("goat-preloaded")==="1")document.documentElement.classList.add("preloaded");if(localStorage.getItem("goat-age-ok")==="1")document.documentElement.classList.add("age-ok")}catch(e){}`;
+/** Antes del primer pintado: ocultar el preloader si ya se vio en la sesión. */
+const preloadScript = `try{if(sessionStorage.getItem("goat-preloaded")==="1")document.documentElement.classList.add("preloaded")}catch(e){}`;
 
 /**
  * Documento completo del sitio público. Lo usan los dos layouts raíz (`app/(es)` y `app/(en)`):
@@ -36,7 +36,6 @@ export default async function SiteShell({ locale, children }: { locale: Locale; 
       <body className="min-h-full flex flex-col">
         <LocaleProvider locale={locale}>
           <Preloader />
-          <AgeGate />
           <SmoothScroll>
             <Header />
             {children}
@@ -54,6 +53,7 @@ export default async function SiteShell({ locale, children }: { locale: Locale; 
             <SoundToggle />
             <InstagramFloat />
             <MobileCartBar />
+            <LegalShield />
           </Suspense>
           <DeferredCursor />
         </LocaleProvider>

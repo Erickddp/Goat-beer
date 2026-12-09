@@ -8,13 +8,6 @@ import { useT } from "@/lib/i18n/client";
 
 const MOBILE = "(max-width: 767px)";
 
-/** Mientras el aviso de edad a pantalla completa esté abierto, el video espera. */
-function ageGateOpen() {
-  if (document.documentElement.classList.contains("age-ok")) return false;
-  const gate = document.querySelector<HTMLElement>(".age-gate");
-  return !!gate && gate.getClientRects().length > 0;
-}
-
 /**
  * 02 · Hero "destape y servido" en modo video.
  * pour.mp4 corre solo, en cámara lenta (cuadros interpolados, 30 fps), sin pin:
@@ -185,13 +178,11 @@ export default function PourVideo() {
 
     const fonts = document.fonts?.ready ?? Promise.resolve();
     const meta = new Promise<void>((r) => (v.readyState >= 1 ? r() : v.addEventListener("loadedmetadata", () => r(), { once: true })));
-    const onAge = () => window.setTimeout(start, 450);
 
     Promise.all([fonts, meta]).then(() => {
       if (cancelled) return;
       build();
-      if (ageGateOpen()) window.addEventListener("goat:age-ok", onAge, { once: true });
-      else start();
+      start();
     });
 
     // Fuera de pantalla se pausa (batería); al volver sigue donde iba
@@ -210,7 +201,6 @@ export default function PourVideo() {
       cancelled = true;
       cancelAnimationFrame(raf);
       io.disconnect();
-      window.removeEventListener("goat:age-ok", onAge);
       v.removeEventListener("play", onPlay);
       v.removeEventListener("ended", onEnded);
       v.removeEventListener("seeked", onSeeked);

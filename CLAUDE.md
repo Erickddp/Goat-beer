@@ -25,7 +25,7 @@ Producto estrella: **Mezquite Stout**, una stout elaborada con vainas de mezquit
 ## Identidad visual
 - Paleta base: negro profundo `#0A0806`, café stout `#1C120C`, oro de etiqueta `#D4A537`, espuma `#E9D6B0`, rojo rubí sutil `#5A1E14` para acentos.
 - Tipografía: serif display con carácter para titulares (p. ej. "Fraunces" o "Playfair Display"), sans limpia para texto (p. ej. "Inter" o "Manrope"). Cárgalas con `next/font`.
-- Tema híbrido (decisión del cliente, 2026-12-08): páginas en papel claro (`#FBF9F5`); hero, cierre de pedidos, footer, age gate y vitrinas de producto en oscuro (`.theme-dark`). El oro se usa con moderación (bordes, números, CTAs).
+- Tema híbrido (decisión del cliente, 2026-12-08): páginas en papel claro (`#FBF9F5`); hero, cierre de pedidos, footer, aviso de edad y vitrinas de producto en oscuro (`.theme-dark`). El oro se usa con moderación (bordes, números, CTAs).
 - Grano de película sutil sobre todo el sitio (overlay con CSS, opacity ~0.05).
 - El logo es la cabra negra dentro de un óvalo dorado. Los assets reales están en `public/media/`.
 
@@ -39,11 +39,11 @@ Técnica: **secuencia de imágenes en `<canvas>` controlada por scroll**, la té
 2. Componente `<PourSequence/>`: sección pinned de ~400vh con ScrollTrigger; dibuja el frame que toca según el progreso; precarga progresiva (primero cada 4º frame y luego el resto).
 3. Sobre la secuencia aparecen textos con SplitText en momentos clave: "Destápala." → "Mezquite Stout" → "Hecha en la frontera."
 4. Al terminar, la espuma (`overflow.mp4` en secuencia o la textura de espuma con máscara) "se derrama" y cubre la pantalla como transición a la siguiente sección.
-5. **Sonido:** los navegadores bloquean el audio hasta que el usuario interactúa. El clic en el **age gate** desbloquea el audio (Web Audio API). El "pop" suena cuando el scroll cruza el frame del destape y el chorro, al servir. Pon un botón visible de silencio/sonido (por defecto encendido tras el age gate) y respeta `prefers-reduced-motion`: sin pin y con una imagen fija.
+5. **Sonido:** los navegadores bloquean el audio hasta que el usuario interactúa. El primer toque/clic/tecla desbloquea el audio (Web Audio API). El "pop" suena cuando el scroll cruza el frame del destape y el chorro, al servir. Pon un botón visible de silencio/sonido (encendido por defecto) y respeta `prefers-reduced-motion`: sin pin y con una imagen fija.
 6. Si `pour.mp4` aún no existe, haz la secuencia con los 4 keyframes (`kf-01-closed.jpg` … `kf-04-overflow.jpg`) con crossfade, para que la demo funcione igual. La fuente activa se elige en `content/hero.ts` (`keyframes` o `frames`).
 
 ## Secciones (one-page + /tienda)
-1. **Age gate** a pantalla completa: "¿Eres mayor de 18?" Sí / No. Guárdalo en localStorage.
+1. **Aviso de edad discreto** (decisión del cliente, 2026-12-09: el age gate a pantalla completa era invasivo). La portada se ve de inmediato; un aviso pequeño "Prohibida la venta a menores" sale del escudo verde una vez por sesión y se va solo, sin bloquear. El escudo verde fijo (abajo a la izquierda) lleva a `/reglas-de-venta` (`content/compliance.ts`). La confirmación de edad que cuenta está en el pago y en la entrega (identificación).
 2. **Hero PourSequence.**
 3. **La historia**: el mezquite, las pechitas, la frontera. Usa `desert-border.png` / `ambient-desert.mp4` con parallax.
 4. **Ficha técnica**: contadores animados (6% ABV, 25 IBU, SRM 30). Barra de color SRM que se "llena" del tono stout.

@@ -25,6 +25,8 @@
   --color-paper: #fbf9f5;
   --color-night: #0a0806;
   --color-label-gold: #d4a537;
+  /* Verde del escudo de venta responsable: siempre sobre fondo noche (AA de sobra sobre #0a0806). */
+  --color-shield: #5cc08a;
 
   /* Tipografía (variables inyectadas por next/font en layout.tsx) */
   --font-display: var(--font-fraunces), "Playfair Display", Georgia, serif;
@@ -68,7 +70,6 @@
   --z-header: 40;
   --z-drawer: 50;
   --z-modal: 70;
-  --z-agegate: 80;
 }
 
 /* Papel dentro de una zona oscura (p. ej. el menú de cervezas cuando la barra va sobre el hero). */
@@ -89,7 +90,7 @@
   color: var(--color-foam);
 }
 
-/* Zonas oscuras: hero, footer, age gate, preloader y texto sobre foto. Mismos nombres, valores de noche. */
+/* Zonas oscuras: hero, footer, aviso de edad, preloader y texto sobre foto. Mismos nombres, valores de noche. */
 .theme-dark {
   --color-ink: #0a0806;
   --color-stout: #1c120c;
@@ -363,8 +364,7 @@ html:has(dialog[open]) .custom-cursor {
 .preloader {
   animation: preloader-fallback 0.6s 3s forwards;
 }
-.preloaded .preloader,
-.age-ok .age-gate {
+.preloaded .preloader {
   display: none;
 }
 @keyframes preloader-fallback {
@@ -427,16 +427,35 @@ label {
   html[data-cartbar] .site-footer {
     padding-bottom: calc(5rem + env(safe-area-inset-bottom));
   }
-  html[data-cartbar] .sound-toggle {
+  html[data-cartbar] .sound-toggle,
+  html[data-cartbar] .legal-shield {
     bottom: calc(5.25rem + env(safe-area-inset-bottom));
+  }
+  html[data-cartbar] .legal-notice {
+    bottom: calc(9.25rem + env(safe-area-inset-bottom));
   }
   html[data-cartbar] .ig-float {
     bottom: calc(9.5rem + env(safe-area-inset-bottom));
   }
 }
 
-.sound-toggle {
+.sound-toggle,
+.legal-shield {
   margin-bottom: env(safe-area-inset-bottom);
+}
+
+/* Aviso de mayoría de edad: sale justo encima del escudo y se va solo (barra = tiempo restante). */
+.legal-notice {
+  bottom: calc(4.5rem + env(safe-area-inset-bottom));
+}
+.legal-notice-timer {
+  animation-name: legal-notice-timer;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+@keyframes legal-notice-timer {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
 }
 
 /* Instagram flotante: justo arriba del botón de sonido (bottom-5 + 48 px + 12 px). */

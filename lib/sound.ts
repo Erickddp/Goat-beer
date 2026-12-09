@@ -5,8 +5,8 @@ import { sfx } from "@/content/hero";
 
 /**
  * Audio del sitio con Web Audio API.
- * Los navegadores bloquean el audio hasta un gesto del usuario: el clic del age
- * gate (o el primer toque/tecla en visitas posteriores) llama a `unlock()`.
+ * Los navegadores bloquean el audio hasta un gesto del usuario: el primer
+ * toque/clic/tecla llama a `unlock()` (ver SoundToggle).
  */
 
 type SfxName = keyof typeof sfx;

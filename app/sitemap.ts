@@ -25,5 +25,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...beers.flatMap((b) => bothLocales(base, "beer", "weekly", 0.8, b.slug)),
     ...bothLocales(base, "terms", "yearly", 0.2),
     ...bothLocales(base, "privacy", "yearly", 0.2),
+    ...bothLocales(base, "rules", "yearly", 0.3),
   ];
 }

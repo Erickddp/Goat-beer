@@ -148,3 +148,11 @@ export const SoundOffIcon = (p: IconProps) => (
     <path d="m16 9.5 5 5M21 9.5l-5 5" />
   </svg>
 );
+
+/** Escudo con palomita: venta responsable (reglas de venta y permisos). */
+export const ShieldCheckIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M12 2.8 4.5 5.6v5.6c0 4.6 3.1 8.6 7.5 9.9 4.4-1.3 7.5-5.3 7.5-9.9V5.6Z" />
+    <path d="m8.8 11.9 2.2 2.2 4.3-4.4" />
+  </svg>
+);
