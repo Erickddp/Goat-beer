@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { whatsappUrl } from "@/content/site";
+import { instagram } from "@/content/instagram";
+import { InstagramGlyph } from "@/components/ui/Icons";
 import { hasDatabase } from "@/lib/db";
 import { getOrderByToken } from "@/lib/orders/repo";
 import { publicOrder } from "@/lib/orders/public";
@@ -156,6 +158,15 @@ async function OrderStatus({ token: tokenP, searchParams, locale }: { token: Pro
             {op.whatsapp}
           </a>
         )}
+        <a
+          href={instagram.dmUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-12 items-center gap-2 rounded-md border border-foam/20 px-6 text-foam transition-colors hover:border-[#E1306C]"
+        >
+          <InstagramGlyph className="size-5" />
+          {op.instagram}
+        </a>
         <Link
           href={o.status === "expired" || o.status === "cancelled" ? pathFor(locale, "shop") : pathFor(locale, "home")}
           className="inline-flex min-h-12 items-center rounded-md border border-foam/20 px-6 text-foam transition-colors hover:border-foam/50"

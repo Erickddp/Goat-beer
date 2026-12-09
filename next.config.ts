@@ -6,7 +6,12 @@ const nextConfig: NextConfig = {
   images: {
     qualities: [60, 75, 92],
     // Fotos subidas desde el panel (Vercel Blob).
-    remotePatterns: [{ protocol: "https", hostname: "*.public.blob.vercel-storage.com" }],
+    remotePatterns: [
+      { protocol: "https", hostname: "*.public.blob.vercel-storage.com" },
+      // Fotos del feed de Instagram (API oficial).
+      { protocol: "https", hostname: "*.cdninstagram.com" },
+      { protocol: "https", hostname: "*.fbcdn.net" },
+    ],
   },
   poweredByHeader: false,
   async headers() {

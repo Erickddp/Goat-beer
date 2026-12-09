@@ -434,6 +434,9 @@ label {
   html[data-cartbar] .legal-notice {
     bottom: calc(9.25rem + env(safe-area-inset-bottom));
   }
+  html[data-cartbar] .ig-float {
+    bottom: calc(9.5rem + env(safe-area-inset-bottom));
+  }
 }
 
 .sound-toggle,
@@ -453,6 +456,11 @@ label {
 @keyframes legal-notice-timer {
   from { transform: scaleX(1); }
   to { transform: scaleX(0); }
+}
+
+/* Instagram flotante: justo arriba del botón de sonido (bottom-5 + 48 px + 12 px). */
+.ig-float {
+  bottom: calc(5rem + env(safe-area-inset-bottom));
 }
 
 /* Progreso de lectura bajo el header: animación ligada al scroll, sin JS (donde no hay soporte, no se ve). */

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Wordmark from "@/components/ui/Wordmark";
-import SocialLinks from "@/components/ui/SocialLinks";
+import { InstagramGlyph } from "@/components/ui/Icons";
+import { instagram } from "@/content/instagram";
 import { site } from "@/content/site";
 import type { Beer } from "@/content/beers";
 import { getDictionary } from "@/lib/i18n/dictionaries";
@@ -74,7 +75,18 @@ export default function Footer({ locale, beers }: { locale: Locale; beers: Beer[
 
         <div className="lg:col-span-2">
           <p className="text-eyebrow text-foam-faint">{t.footer.socialTitle}</p>
-          <SocialLinks className="mt-4" pendingLabel={t.order.socialPending} />
+          <a
+            href={instagram.profileUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group mt-4 flex items-center gap-3"
+          >
+            <InstagramGlyph className="size-12 shrink-0 transition-transform duration-300 group-hover:rotate-[-8deg] group-hover:scale-105" />
+            <span className="min-w-0">
+              <span className="block text-foam group-hover:text-gold-soft">Instagram</span>
+              <span className="block break-all text-sm text-foam-muted">@{instagram.handle}</span>
+            </span>
+          </a>
         </div>
       </div>
 

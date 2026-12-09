@@ -1,9 +1,8 @@
 import { site, type SocialLink } from "@/content/site";
-import { FacebookIcon, InstagramIcon } from "@/components/ui/Icons";
+import { InstagramGlyph, InstagramIcon } from "@/components/ui/Icons";
 
 const ICON: Record<SocialLink["network"], typeof InstagramIcon> = {
   instagram: InstagramIcon,
-  facebook: FacebookIcon,
   tiktok: InstagramIcon,
 };
 
@@ -35,7 +34,7 @@ export default function SocialLinks({
                 aria-label={s.label}
                 className={`${cls} border-gold/30 text-foam hover:border-gold hover:text-gold-soft`}
               >
-                <Icon className="size-5" />
+                {s.network === "instagram" ? <InstagramGlyph className="size-6" /> : <Icon className="size-5" />}
               </a>
             ) : (
               <span

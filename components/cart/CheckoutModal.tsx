@@ -5,10 +5,15 @@ import { useCart } from "@/lib/cart/store";
 import { whatsappUrl } from "@/content/site";
 import { findProduct, useCatalog } from "@/lib/catalog/store";
 import Dialog from "@/components/ui/Dialog";
-import { CloseIcon, WhatsAppIcon } from "@/components/ui/Icons";
+import { useState } from "react";
+import { CloseIcon, InstagramGlyph, WhatsAppIcon } from "@/components/ui/Icons";
+import { instagram } from "@/content/instagram";
 import { useT } from "@/lib/i18n/client";
 
-/** Modal "Pagos en línea muy pronto". Ofrece mandar el carrito por WhatsApp. */
+/**
+ * Modal "Pagos en línea muy pronto". Ofrece mandar el carrito por DM de Instagram (copia el pedido al
+ * portapapeles, porque un DM no se puede prellenar) y por WhatsApp cuando haya número.
+ */
 export default function CheckoutModal() {
   const t = useT();
   const { checkoutOpen, closeCheckout, lines } = useCart();
@@ -19,6 +24,10 @@ export default function CheckoutModal() {
     ...lines.map((l) => `• ${l.quantity} × ${lineLabel(l, findProduct(products, l.productId))}`),
   ].join("\n");
   const wa = whatsappUrl(orderText);
+  const [copied, setCopied] = useState(false);
+  const copyOrder = () => {
+    navigator.clipboard?.writeText(orderText).then(() => setCopied(true), () => {});
+  };
 
   return (
     <Dialog open={checkoutOpen} onClose={closeCheckout} labelledBy="checkout-title" variant="modal">
@@ -42,7 +51,21 @@ export default function CheckoutModal() {
         </h2>
         <p className="mt-4 text-foam-muted">{t.cart.checkoutSoonBody}</p>
 
-        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+        <a
+          href={instagram.dmUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={copyOrder}
+          className="mt-8 flex min-h-14 items-center justify-center gap-3 rounded-md bg-[linear-gradient(100deg,#F58529_0%,#DD2A7B_45%,#8134AF_75%,#515BD4_100%)] px-6 font-semibold text-white shadow-[0_10px_30px_-10px_rgb(221_42_123/0.7)] transition-transform duration-200 hover:-translate-y-0.5"
+        >
+          <InstagramGlyph className="size-6" />
+          {t.instagram.cartDm}
+        </a>
+        <p role="status" className="mt-2 min-h-5 text-center text-sm text-foam-faint">
+          {copied ? t.instagram.cartCopied : ""}
+        </p>
+
+        <div className="mt-4 flex flex-col gap-3 sm:flex-row">
           {wa ? (
             <a
               href={wa}
@@ -53,12 +76,7 @@ export default function CheckoutModal() {
               <WhatsAppIcon className="size-5" />
               {t.cart.checkoutSoonCta}
             </a>
-          ) : (
-            <p className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-md border border-dashed border-gold/40 px-4 text-center text-sm text-foam-muted">
-              <WhatsAppIcon className="size-5 shrink-0 text-gold" />
-              {t.order.whatsappPending}
-            </p>
-          )}
+          ) : null}
           <button
             type="button"
             onClick={closeCheckout}

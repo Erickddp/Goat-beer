@@ -9,6 +9,9 @@ import { CloseIcon } from "@/components/ui/Icons";
 import { site } from "@/content/site";
 import type { Beer } from "@/content/beers";
 import LanguageSwitch from "@/components/LanguageSwitch";
+import InstagramLink from "@/components/ui/InstagramLink";
+import { InstagramGlyph } from "@/components/ui/Icons";
+import { instagram } from "@/content/instagram";
 import { useCatalog } from "@/lib/catalog/store";
 import { useLocale, useT } from "@/lib/i18n/client";
 import { pathFor, sectionHref, type Locale } from "@/lib/i18n/config";
@@ -102,6 +105,7 @@ export default function Header() {
           <span className="hidden lg:block">
             <LanguageSwitch />
           </span>
+          <InstagramLink variant="icon" label={t.instagram.headerLabel} />
           <CartButton />
           <button
             type="button"
@@ -249,9 +253,23 @@ function MobileMenu({ open, onClose, beers, locale }: { open: boolean; onClose: 
           <BeerList beers={beers} locale={locale} onPick={close} large />
         </div>
 
-        <ul className="menu-stagger mt-8 grid grid-cols-2 gap-x-6">
+        <a
+          href={instagram.profileUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{ "--i": beers.length + 2 } as CSSProperties}
+          className="mt-8 flex min-h-16 items-center gap-4 rounded-md border border-foam/15 p-3 transition-colors hover:border-[#E1306C]"
+        >
+          <InstagramGlyph className="size-10 shrink-0" />
+          <span className="min-w-0">
+            <span className="block truncate font-display text-xl text-foam">@{instagram.handle}</span>
+            <span className="block text-sm text-foam-faint">{t.instagram.menuLine}</span>
+          </span>
+        </a>
+
+        <ul className="menu-stagger mt-6 grid grid-cols-2 gap-x-6">
           {sections.map((s, i) => (
-            <li key={s.href} style={{ "--i": beers.length + 2 + i } as CSSProperties}>
+            <li key={s.href} style={{ "--i": beers.length + 3 + i } as CSSProperties}>
               <Link href={s.href} onClick={close} className="inline-flex min-h-12 items-center text-foam-muted hover:text-foam">
                 {s.label}
               </Link>
@@ -259,7 +277,7 @@ function MobileMenu({ open, onClose, beers, locale }: { open: boolean; onClose: 
           ))}
         </ul>
 
-        <div style={{ "--i": beers.length + 6 } as CSSProperties} className="mt-auto flex items-center justify-between gap-4 pt-10">
+        <div style={{ "--i": beers.length + 7 } as CSSProperties} className="mt-auto flex items-center justify-between gap-4 pt-10">
           <LanguageSwitch />
           <p className="text-right text-xs text-foam-faint">{t.site.underageNotice}</p>
         </div>

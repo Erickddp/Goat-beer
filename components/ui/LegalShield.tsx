@@ -75,7 +75,7 @@ export default function LegalShield() {
           onMouseLeave={() => setPaused(false)}
           onFocus={() => setPaused(true)}
           onBlur={() => setPaused(false)}
-          className={`legal-notice theme-dark fixed inset-x-3 z-(--z-drawer) overflow-hidden rounded-lg border border-shield/30 bg-night/92 shadow-[0_18px_40px_-16px_rgb(0_0_0/0.6)] backdrop-blur-md transition-[opacity,transform] duration-300 ease-brew sm:inset-x-auto sm:left-5 sm:w-[23rem] ${
+          className={`legal-notice theme-dark fixed left-3 right-20 z-(--z-drawer) overflow-hidden rounded-lg border border-shield/30 bg-night/92 shadow-[0_18px_40px_-16px_rgb(0_0_0/0.6)] backdrop-blur-md transition-[opacity,transform] duration-300 ease-brew sm:right-auto sm:left-5 sm:w-[23rem] ${
             notice === "leaving" ? "translate-y-2 opacity-0" : "opacity-100 motion-safe:animate-[fade-up_0.45s_var(--ease-brew)]"
           }`}
         >
