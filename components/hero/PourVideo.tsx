@@ -18,8 +18,9 @@ function ageGateOpen() {
 /**
  * 02 · Hero "destape y servido" en modo video.
  * pour.mp4 corre solo, en cámara lenta (cuadros interpolados, 30 fps), sin pin:
- * el scroll queda libre. Titulares, capítulos, pop y chorro van sincronizados al
+ * el scroll queda libre. Titulares, capítulos y el pop van sincronizados al
  * tiempo del video (una timeline de GSAP en pausa que sigue a currentTime).
+ * Solo suena el destape (el chorro no: decisión del cliente).
  * Al terminar se queda en la copa servida con botón para servir otra.
  * prefers-reduced-motion: imagen fija de la copa servida y el titular.
  */
@@ -144,7 +145,6 @@ export default function PourVideo() {
           sound.play("pop");
           popFx();
         }
-        if (lastT < b.pour && now >= b.pour) sound.play("pour");
       }
       lastT = now;
       if (!v.paused && !v.ended) raf = requestAnimationFrame(tick);

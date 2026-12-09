@@ -157,7 +157,6 @@ function ScrollPourSequence() {
               sound.play("pop");
               popFx();
             }
-            if (last < beats.pour && p >= beats.pour) sound.play("pour");
           }
           setChapter(p);
           last = p;

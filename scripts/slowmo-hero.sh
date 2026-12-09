@@ -17,7 +17,7 @@ FFMPEG="${FFMPEG:-ffmpeg}"
 
 # --- Ajustables ---------------------------------------------------------
 SRC="public/media/pour.mp4"
-SLOWMO=2.5             # = SLOWMO en content/hero.ts (10 s → 25 s)
+SLOWMO=2               # = SLOWMO en content/hero.ts (10 s → 20 s)
 FPS=30
 CRF_DESKTOP=25
 CRF_MOBILE=26

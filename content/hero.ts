@@ -201,12 +201,12 @@ export const source: HeroSource = framesSource;
 export const heroMode: "video" | "scroll" = "video";
 
 /**
- * Qué tan lento: 2.5 = el video de 10 s dura 25 s. No se usa playbackRate (a 24 fps
+ * Qué tan lento: 2 = el video de 10 s dura 20 s. No se usa playbackRate (a 24 fps
  * se vería a saltos): scripts/slowmo-hero.sh genera cuadros intermedios con
  * interpolación de movimiento y exporta a 30 fps. Si cambias SLOWMO, vuelve a
  * correr el script con el mismo valor.
  */
-export const SLOWMO = 2.5;
+export const SLOWMO = 2;
 /** Segundo del video original → segundo del video lento. */
 const slow = (seconds: number) => +(seconds * SLOWMO).toFixed(2);
 
