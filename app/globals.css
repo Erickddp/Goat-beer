@@ -430,10 +430,18 @@ label {
   html[data-cartbar] .sound-toggle {
     bottom: calc(5.25rem + env(safe-area-inset-bottom));
   }
+  html[data-cartbar] .ig-float {
+    bottom: calc(9.5rem + env(safe-area-inset-bottom));
+  }
 }
 
 .sound-toggle {
   margin-bottom: env(safe-area-inset-bottom);
+}
+
+/* Instagram flotante: justo arriba del botón de sonido (bottom-5 + 48 px + 12 px). */
+.ig-float {
+  bottom: calc(5rem + env(safe-area-inset-bottom));
 }
 
 /* Progreso de lectura bajo el header: animación ligada al scroll, sin JS (donde no hay soporte, no se ve). */

@@ -1,3 +1,4 @@
+import { useId } from "react";
 import type { SVGProps } from "react";
 
 /** Iconos lineales (estilo Lucide, trazo 1.5). Decorativos por defecto. */
@@ -107,11 +108,32 @@ export const InstagramIcon = (p: IconProps) => (
   </svg>
 );
 
-export const FacebookIcon = (p: IconProps) => (
-  <svg {...base(p)}>
-    <path d="M14 21v-8h3l.5-3.5H14V7.8c0-1 .3-1.8 1.8-1.8h1.8V3.2A22 22 0 0 0 15 3c-2.6 0-4.4 1.6-4.4 4.5v2H7.7V13h2.9v8" />
-  </svg>
-);
+/**
+ * Logo de Instagram a color (degradado oficial y cámara blanca). Para botones y llamados a la acción;
+ * `InstagramIcon` (de línea) queda para listas discretas.
+ */
+export function InstagramGlyph({ className = "", title }: { className?: string; title?: string }) {
+  const id = `ig-grad-${useId().replace(/:/g, "")}`;
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden={title ? undefined : true} role={title ? "img" : undefined}>
+      {title && <title>{title}</title>}
+      <defs>
+        <radialGradient id={id} cx="0.28" cy="1.08" r="1.25">
+          <stop offset="0" stopColor="#FFDD55" />
+          <stop offset="0.12" stopColor="#FFC93F" />
+          <stop offset="0.38" stopColor="#FF543E" />
+          <stop offset="0.6" stopColor="#E1306C" />
+          <stop offset="0.82" stopColor="#C837AB" />
+          <stop offset="1" stopColor="#5851DB" />
+        </radialGradient>
+      </defs>
+      <rect x="1" y="1" width="22" height="22" rx="6.2" fill={`url(#${id})`} />
+      <rect x="5.4" y="5.4" width="13.2" height="13.2" rx="4" fill="none" stroke="#fff" strokeWidth="1.7" />
+      <circle cx="12" cy="12" r="3.2" fill="none" stroke="#fff" strokeWidth="1.7" />
+      <circle cx="16.4" cy="7.6" r="1" fill="#fff" />
+    </svg>
+  );
+}
 
 export const SoundOnIcon = (p: IconProps) => (
   <svg {...base(p)}>

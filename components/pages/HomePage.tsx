@@ -6,6 +6,7 @@ import Ingredients from "@/components/sections/Ingredients";
 import Pairing from "@/components/sections/Pairing";
 import Shop from "@/components/sections/Shop";
 import ReviewsSection from "@/components/sections/ReviewsSection";
+import InstagramSection from "@/components/sections/InstagramSection";
 import Order from "@/components/sections/Order";
 import { site } from "@/content/site";
 import { siteUrl } from "@/lib/config";
@@ -32,6 +33,7 @@ export default function HomePage({ locale }: { locale: Locale }) {
       <Pairing />
       <Shop locale={locale} />
       <ReviewsSection />
+      <InstagramSection />
       <Order />
     </main>
   );
