@@ -24,6 +24,8 @@ export interface InstagramPost {
 export const instagram = {
   handle: "simpleisgreatnessmx",
   profileUrl: "https://www.instagram.com/simpleisgreatnessmx/",
+  /** Abre un mensaje directo (DM) a la cuenta, en la app si está instalada. */
+  dmUrl: "https://ig.me/m/simpleisgreatnessmx",
   /** Cuántos posts mostrar como máximo. */
   limit: 5,
   /** Posts destacados a mano (se usan cuando no hay token o la API falla). */

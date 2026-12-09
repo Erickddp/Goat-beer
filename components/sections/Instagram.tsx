@@ -5,7 +5,8 @@ import Image from "next/image";
 import { gsap } from "@/lib/gsap";
 import { useSectionMotion } from "@/lib/useSectionMotion";
 import SectionHeader from "@/components/ui/SectionHeader";
-import { InstagramIcon } from "@/components/ui/Icons";
+import { InstagramGlyph, InstagramIcon } from "@/components/ui/Icons";
+import InstagramLink from "@/components/ui/InstagramLink";
 import { instagram, type InstagramPost } from "@/content/instagram";
 import { useT } from "@/lib/i18n/client";
 
@@ -79,28 +80,44 @@ export default function Instagram({ posts }: { posts: InstagramPost[] }) {
   return (
     <section ref={root} id="instagram" aria-labelledby="instagram-title" className="cv-auto relative overflow-hidden py-section">
       <div className="mx-auto max-w-site px-gutter">
-        <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex flex-col gap-10 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <SectionHeader title={t.instagram.title} id="instagram-title" />
             <p data-lede className="mt-6 max-w-[38ch] text-lg text-foam-muted">
               {real ? t.instagram.lede : t.instagram.moodboardNote}
             </p>
           </div>
-          <a
-            data-handle
-            href={instagram.profileUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group inline-flex min-h-14 items-center gap-4 self-start rounded-pill border border-gold/50 py-2 pl-2 pr-7 transition-colors duration-200 hover:border-gold lg:self-auto"
-          >
-            <span className="grid size-11 place-items-center rounded-full bg-ink text-gold transition-transform duration-300 group-hover:rotate-[-8deg] group-hover:scale-105">
-              <InstagramIcon className="size-5" />
-            </span>
-            <span className="flex flex-col leading-tight">
-              <span className="font-display text-xl text-foam">@{instagram.handle}</span>
-              <span className="text-sm text-foam-muted">{t.instagram.follow}</span>
-            </span>
-          </a>
+
+          {/* Tarjeta de perfil: avatar con anillo de historia, usuario y dos llamados (seguir / DM). */}
+          <div data-handle className="flex flex-col gap-5 rounded-xl border border-foam/10 bg-stout/40 p-5 sm:p-6 lg:min-w-[26rem]">
+            <a
+              href={instagram.profileUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group flex items-center gap-4"
+            >
+              <span className="relative shrink-0 rounded-full bg-[conic-gradient(from_200deg,#FEDA75,#FA7E1E,#D62976,#962FBF,#4F5BD5,#FEDA75)] p-[3px] transition-transform duration-500 group-hover:rotate-[20deg]">
+                <span className="block rounded-full bg-paper p-[3px]">
+                  <Image
+                    src="/media/_derived/goat-mark-176.png"
+                    alt=""
+                    width={64}
+                    height={64}
+                    className="size-14 rounded-full bg-ink object-contain p-1.5 sm:size-16"
+                  />
+                </span>
+                <InstagramGlyph className="absolute -bottom-1 -right-1 size-6 rounded-md ring-2 ring-paper" />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate font-display text-lg text-foam group-hover:underline min-[400px]:text-2xl sm:text-3xl">@{instagram.handle}</span>
+                <span className="block text-sm text-foam-muted">{t.instagram.dmHint}</span>
+              </span>
+            </a>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <InstagramLink variant="pill" label={t.instagram.followShort} className="!min-h-12 !px-4 !text-base" />
+              <InstagramLink variant="outline" to="dm" label={t.instagram.dm} className="!min-h-12 !px-4 !text-base" />
+            </div>
+          </div>
         </div>
 
         <ul

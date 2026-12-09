@@ -5,6 +5,7 @@ import { useRef } from "react";
 import Image from "next/image";
 import { gsap, SplitText } from "@/lib/gsap";
 import SocialLinks from "@/components/ui/SocialLinks";
+import InstagramLink from "@/components/ui/InstagramLink";
 import { PinIcon, WhatsAppIcon } from "@/components/ui/Icons";
 import { site, whatsappUrl } from "@/content/site";
 import { useT } from "@/lib/i18n/client";
@@ -75,28 +76,24 @@ export default function Order() {
           {t.order.body}
         </p>
 
-        <div data-order-fade className="mt-10">
-          {wa ? (
+        {/* Instagram es el canal que mueve el negocio: va primero. WhatsApp aparece en cuanto haya número. */}
+        <div data-order-fade className="mt-10 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
+          <InstagramLink variant="pill" to="dm" label={t.order.instagramCta} />
+          {wa && (
             <a
-              data-magnetic
               href={wa}
               target="_blank"
               rel="noopener noreferrer"
-              className={`${ctaCls} cta-shine relative overflow-hidden bg-gold text-ink shadow-gold-glow transition-[background-color] duration-200 hover:bg-gold-soft`}
+              className={`${ctaCls} border border-gold/50 text-foam transition-colors duration-200 hover:border-gold`}
             >
-              <WhatsAppIcon className="size-6" />
+              <WhatsAppIcon className="size-6 text-gold" />
               {t.order.whatsappCta}
             </a>
-          ) : (
-            <div className="flex flex-col items-center gap-3">
-              <span aria-disabled className={`${ctaCls} cursor-not-allowed bg-gold/30 text-foam`}>
-                <WhatsAppIcon className="size-6" />
-                {t.order.whatsappCta}
-              </span>
-              <span className="text-sm text-foam-faint">{t.order.whatsappPending}</span>
-            </div>
           )}
         </div>
+        <p data-order-fade className="mt-4 text-sm text-foam-faint">
+          {t.order.instagramHint}
+        </p>
 
         {/* Zona y redes: dos datos, sin cajas; los separa una sola línea dorada. */}
         <dl data-order-fade className="mt-20 grid w-full max-w-3xl gap-10 text-left sm:grid-cols-2 sm:gap-0">
