@@ -29,6 +29,8 @@ export interface SiteConfig {
     notes: string;
   };
   social: SocialLink[];
+  /** Lugares donde se sirve la cerveza (barril o botella). Salen en "Dónde comprar". */
+  onTap: { name: string; instagram: string | null; locality: string }[];
   /**
    * Ficha pública del negocio para Google (datos estructurados y Perfil de Negocio).
    * Debe coincidir letra por letra con lo que se ponga en Google Business Profile.
@@ -91,6 +93,8 @@ export const site: SiteConfig = {
   social: [
     { network: "instagram", label: "Instagram", url: instagram.profileUrl },
   ],
+  // Del Instagram de la marca (2026-12-13): ahí sirven la "Lager de la Casa" de barril y en botella.
+  onTap: [{ name: "Clamatos Los Suggars", instagram: "https://www.instagram.com/clamatoslossuggars/", locality: "Ciudad Juárez" }],
   local: {
     streetAddress: null, // TODO: dirección pública (cervecería o punto de recogida), si la hay
     locality: "Ciudad Juárez",

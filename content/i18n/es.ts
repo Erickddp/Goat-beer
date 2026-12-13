@@ -87,6 +87,8 @@ const es = {
     paragraphs: [
       "En el desierto entre Ciudad Juárez y El Paso, el mezquite aguanta lo que sea: sol, viento, heladas y uno que otro chisme. Sus vainas, las pechitas, guardan un dulzor que la frontera conoce desde antes de que existiera la frontera.",
       "Nosotros nada más les hicimos caso. Las juntamos, las tostamos y las metimos a una stout con avena. Salió algo que sabe a madera, a humo y a tierra propia.",
+      "Detrás de la cabra está Jesús Hilario, que se puso a explorar sabores nuevos sin soltar el oficio. El nombre viene de G.O.A.T., «Greatest of All Time», y la cabra del logo, de las tabernas inglesas que colgaban un animal en la puerta para que todos supieran dónde estaba la buena cerveza.",
+      "Simple is Greatness: la grandeza está en las cosas sencillas, bien hechas. Por eso cocinamos en lotes pequeños y nos damos permiso de experimentar con lo que da la tierra.",
     ],
     closing: "Orgullo fronterizo, embotellado.",
   },
@@ -325,6 +327,8 @@ const es = {
     viewPost: "Ver en Instagram",
     video: "Video",
     carousel: "Varias fotos",
+    reelsTitle: "Ciencia cervecera",
+    reelsNote: "Reseñas de la casa en video, contadas por quien la hace.",
     moodboardNote: "Cerveza artesanal bien hecha en la frontera. Small batches. Bold character. Aquí va lo que se cuece en la cervecería.",
     moodboardAlts: [
       "Botella de Mezquite Stout de pie sobre fondo oscuro",
@@ -346,6 +350,8 @@ const es = {
     deliveryZone: "Zona de entrega",
     follow: "Síguenos",
     socialPending: "Enlace por confirmar",
+    onTap: "Tómala de barril",
+    onTapNote: "Como «Lager de la Casa», bien fría y con mariscos.",
     splashAlt: "Botella de Mezquite Stout entre salpicaduras de cerveza y vainas de mezquite",
   },
   orderPage: {

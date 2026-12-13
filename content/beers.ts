@@ -89,18 +89,18 @@ export const beers: Beer[] = [
       },
     },
   },
-  // Próximas: estilos de ejemplo mientras el cliente confirma nombres, recetas y números (ver
-  // docs/plan/pendientes-cliente.md). Sin presentaciones ni foto propia: la tienda muestra la silueta y
-  // "Próximamente", y su página no enseña números. Specs = objetivo aproximado, no se publican.
+  // Próximas: los estilos que la marca ya enseña en Instagram (@simpleisgreatnessmx, revisado 2026-12-13).
+  // Sin presentaciones ni foto propia: la tienda muestra la silueta y "Próximamente", y su página no enseña
+  // números. Specs en 0 = por confirmar con el cliente (no se publican mientras estén en "coming-soon").
   {
-    id: "lager-frontera",
-    slug: "lager-de-la-frontera",
-    name: "Lager de la Frontera",
-    style: "Lager mexicana",
-    tagline: "Clara, seca y bien fría: la que pide Juárez a las cuatro de la tarde.",
+    id: "goat-ipa",
+    slug: "goat-ipa",
+    name: "GOAT IPA",
+    style: "India Pale Ale",
+    tagline: "El sabor que deja huella.",
     description:
-      "Una lager limpia y ligera para el calor del desierto. Malta pilsner, lúpulo discreto y un final seco que deja lugar para otra. Todavía en el fermentador.",
-    specs: { abv: 4.5, ibu: 15, srm: 3, volumeMl: 355 },
+      "La IPA de la casa: dorada, lupulada y con el carácter de la cabra. Receta, números y fecha de salida por confirmar.",
+    specs: { abv: 0, ibu: 0, srm: 0, volumeMl: 355 },
     notes: [],
     ingredients: [],
     pairings: [],
@@ -109,24 +109,23 @@ export const beers: Beer[] = [
     status: "coming-soon",
     translations: {
       en: {
-        name: "Border Lager",
-        style: "Mexican lager",
-        tagline: "Pale, dry and ice cold: what Juárez asks for at four in the afternoon.",
+        style: "India Pale Ale",
+        tagline: "A taste that leaves its mark.",
         description:
-          "A clean, light lager for desert heat. Pilsner malt, quiet hops and a dry finish that leaves room for another. Still in the fermenter.",
+          "The house IPA: golden, hoppy and with the goat's character. Recipe, numbers and release date to be confirmed.",
         imageAlt: "Bottle silhouette: coming soon",
       },
     },
   },
   {
-    id: "ipa-desierto",
-    slug: "ipa-del-desierto",
-    name: "IPA del Desierto",
-    style: "West Coast IPA",
-    tagline: "Amarga como el sol de julio, con aroma a pino y toronja.",
+    id: "lager-de-la-casa",
+    slug: "lager-de-la-casa",
+    name: "Lager de la Casa",
+    style: "Tex-Mex Lager",
+    tagline: "Bien fría y directo del barril, con unos mariscos enfrente.",
     description:
-      "Una IPA de la costa oeste con acento fronterizo: amargor firme, cuerpo seco y lúpulos de pino y cítrico. Todavía en el fermentador.",
-    specs: { abv: 6.5, ibu: 60, srm: 6, volumeMl: 355 },
+      "La lager fronteriza que ya sirven de barril en Clamatos Los Suggars, en Ciudad Juárez. Pronto en botella para llevar.",
+    specs: { abv: 0, ibu: 0, srm: 0, volumeMl: 355 },
     notes: [],
     ingredients: [],
     pairings: [],
@@ -135,24 +134,24 @@ export const beers: Beer[] = [
     status: "coming-soon",
     translations: {
       en: {
-        name: "Desert IPA",
-        style: "West Coast IPA",
-        tagline: "Bitter as the July sun, with a nose of pine and grapefruit.",
+        name: "House Lager",
+        style: "Tex-Mex Lager",
+        tagline: "Ice cold and straight from the tap, with seafood on the table.",
         description:
-          "A West Coast IPA with a border accent: firm bitterness, dry body and pine-and-citrus hops. Still in the fermenter.",
+          "The border lager already pouring on tap at Clamatos Los Suggars in Ciudad Juárez. Bottles to go, coming soon.",
         imageAlt: "Bottle silhouette: coming soon",
       },
     },
   },
   {
-    id: "ambar-piloncillo",
-    slug: "ambar-de-piloncillo",
-    name: "Ámbar de Piloncillo",
-    style: "Amber ale con piloncillo",
-    tagline: "Caramelo de piloncillo y malta tostada, para cuando refresca la noche.",
+    id: "blonde-melon",
+    slug: "blonde-ale-de-melon",
+    name: "Blonde Ale de Melón",
+    style: "Blonde Ale con melón honeydew",
+    tagline: "Dorada, ligera y con un perfil frutal que se aleja de los tonos oscuros.",
     description:
-      "Una ámbar redonda con piloncillo de cono: caramelo, pan tostado y un amargor que solo acompaña. Todavía en el fermentador.",
-    specs: { abv: 5.5, ibu: 25, srm: 14, volumeMl: 355 },
+      "Una blonde ale con melón honeydew: amargor suave, aroma frutal y una apariencia que invita a probarla. Nombre final y fecha por confirmar.",
+    specs: { abv: 0, ibu: 18, srm: 0, volumeMl: 355 },
     notes: [],
     ingredients: [],
     pairings: [],
@@ -161,11 +160,11 @@ export const beers: Beer[] = [
     status: "coming-soon",
     translations: {
       en: {
-        name: "Piloncillo Amber",
-        style: "Amber ale with piloncillo",
-        tagline: "Piloncillo caramel and toasted malt, for when the night cools down.",
+        name: "Honeydew Blonde Ale",
+        style: "Blonde ale with honeydew melon",
+        tagline: "Golden, light and fruity, a long way from the dark side.",
         description:
-          "A round amber ale with cone piloncillo: caramel, toasted bread and bitterness that just tags along. Still in the fermenter.",
+          "A blonde ale with honeydew melon: gentle bitterness, fruity aroma and a look that invites a sip. Final name and date to be confirmed.",
         imageAlt: "Bottle silhouette: coming soon",
       },
     },

@@ -162,6 +162,29 @@ export default function Instagram({ posts }: { posts: InstagramPost[] }) {
             </li>
           ))}
         </ul>
+
+        {/* Reseñas en video de la cuenta aliada: el puente entre la ficha de la cerveza y los reels. */}
+        <div data-lede className="mt-10 flex flex-col gap-4 border-t border-foam/10 pt-8 md:mt-14 md:flex-row md:items-center md:justify-between">
+          <div>
+            <p className="font-display text-2xl text-foam">{t.instagram.reelsTitle}</p>
+            <p className="mt-1 text-sm text-foam-muted">{t.instagram.reelsNote}</p>
+          </div>
+          <ul className="flex flex-wrap gap-3">
+            {instagram.featuredReels.map((r) => (
+              <li key={r.url}>
+                <a
+                  href={r.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-pill border border-gold/40 px-4 text-sm font-semibold text-foam transition-colors duration-200 hover:border-gold focus-visible:border-gold"
+                >
+                  <InstagramIcon className="size-4 text-gold" />
+                  {r.title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
     </section>
   );

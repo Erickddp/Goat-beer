@@ -81,6 +81,8 @@ const en: Dictionary = {
     paragraphs: [
       "In the desert between Ciudad Juárez and El Paso, the mesquite puts up with anything: sun, wind, frost and the occasional gossip. Its pods, the pechitas, hold a sweetness the border knew long before there was a border.",
       "We just listened. We gathered them, toasted them and put them in an oatmeal stout. What came out tastes like wood, smoke and home ground.",
+      "Behind the goat is Jesús Hilario, who set out to explore new flavors without letting go of the craft. The name comes from G.O.A.T., \"Greatest of All Time\", and the goat on the label from the old English taverns that hung an animal over the door so everyone knew where the good beer was.",
+      "Simple is Greatness: greatness lives in simple things done well. That's why we brew in small batches and give ourselves room to experiment with what the land gives us.",
     ],
     closing: "Border pride, bottled.",
   },
@@ -316,6 +318,8 @@ const en: Dictionary = {
     viewPost: "View on Instagram",
     video: "Video",
     carousel: "Multiple photos",
+    reelsTitle: "Beer science",
+    reelsNote: "Our beers reviewed on video, told by the brewer.",
     moodboardNote: "Craft beer done right on the border. Small batches. Bold character. Here's what's brewing.",
     moodboardAlts: [
       "Bottle of Mezquite Stout standing on a dark background",
@@ -337,6 +341,8 @@ const en: Dictionary = {
     deliveryZone: "Delivery area",
     follow: "Follow us",
     socialPending: "Link to be confirmed",
+    onTap: "On tap",
+    onTapNote: "Ask for the \"Lager de la Casa\", ice cold, with seafood.",
     splashAlt: "Bottle of Mezquite Stout among beer splashes and mesquite pods",
   },
   orderPage: {
