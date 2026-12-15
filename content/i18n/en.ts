@@ -80,7 +80,7 @@ const en: Dictionary = {
     imageAlt: "Bottle of Mezquite Stout on a rock in the border desert at sunset, next to a mesquite tree",
     paragraphs: [
       "Drunk G.O.A.T. Brewery is craft beer done right on the border, between Ciudad Juárez and El Paso. Small batches. Bold character.",
-      "Behind it is Jesús Hilario. Traveling through Belgium and London, he found a beer culture that made him want to brew something different from commercial beer. Simple is Greatness is an invitation to find greatness in simple things, but that doesn't mean sticking to the usual ingredients: here we experiment and write our own recipes.",
+      "It started when its founder traveled through Belgium and London and found a beer culture that made him want to brew something different from commercial beer. Simple is Greatness is an invitation to find greatness in simple things, but that doesn't mean sticking to the usual ingredients: here we experiment and write our own recipes.",
       "That's how the Mezquite Stout was born, an uncommon idea: a stout brewed with pechitas, the pods of the mesquite tree that grows in this region. Only two breweries had tried this before, one in Mexico City and one in Austin, Texas. Now there is one on the border.",
       "G.O.A.T. stands for \"Greatest of All Time\", someone who stands out. And the goat on the label is a nod to the old London pubs, which used animals as emblems so people could recognize them.",
       "To us, greatness isn't a goal or an award: it's something we carry inside, even when nobody is watching.",

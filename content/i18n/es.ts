@@ -86,7 +86,7 @@ const es = {
     imageAlt: "Botella de Mezquite Stout sobre una roca en el desierto fronterizo al atardecer, junto a un mezquite",
     paragraphs: [
       "Drunk G.O.A.T. Brewery es cerveza artesanal bien hecha en la frontera, entre Ciudad Juárez y El Paso. Lotes pequeños y carácter fuerte: small batches, bold character.",
-      "Detrás está Jesús Hilario. Después de viajar por Bélgica y Londres conoció una cultura cervecera que le despertó las ganas de hacer algo distinto a las cervezas comerciales. Simple is Greatness es una invitación a encontrar la grandeza en las cosas sencillas, pero eso no significa quedarse en los ingredientes de siempre: aquí se experimenta y se hacen recetas propias.",
+      "Todo empezó cuando su fundador viajó por Bélgica y Londres y conoció una cultura cervecera que le despertó las ganas de hacer algo distinto a las cervezas comerciales. Simple is Greatness es una invitación a encontrar la grandeza en las cosas sencillas, pero eso no significa quedarse en los ingredientes de siempre: aquí se experimenta y se hacen recetas propias.",
       "Así nació la Mezquite Stout, una propuesta poco común: una stout con pechitas, las vainas del mezquite que crece en esta región. Antes solo dos cervecerías habían trabajado esta idea, una en Ciudad de México y otra en Austin, Texas. Ahora también hay una en la frontera.",
       "G.O.A.T. viene de «Greatest of All Time», alguien que destaca. Y la cabra del logo es un guiño a los antiguos pubs de Londres, que usaban animales como emblema para que la gente los identificara.",
       "Para nosotros la grandeza no es una meta ni un reconocimiento: es algo que llevamos dentro, incluso cuando nadie nos mira.",
