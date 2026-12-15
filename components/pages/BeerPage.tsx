@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import ProductGrid from "@/components/shop/ProductGrid";
 import Order from "@/components/sections/Order";
-import type { BeerNote } from "@/content/beers";
+import { comingSoonImage, type BeerNote } from "@/content/beers";
 import { site } from "@/content/site";
 import { getBeerBySlug, getCatalog } from "@/lib/catalog/server";
 import { config, siteUrl } from "@/lib/config";
@@ -47,6 +47,8 @@ async function BeerContent({ slug, locale }: { slug: Promise<string>; locale: Lo
   const products = (await getCatalog(locale)).filter((x) => x.beerId === beer.id);
   const ids = new Set(products.map((x) => x.id));
   const soon = beer.status === "coming-soon";
+  /** Próxima con foto real (no la silueta): se ve la botella, no la sombra. */
+  const photo = beer.image.src !== comingSoonImage.src;
   const [ratings, published] = await Promise.all([getRatings(), getPublishedReviews()]);
   const mine = ratings.filter((r) => ids.has(r.productId));
   const count = mine.reduce((a, r) => a + r.count, 0);
@@ -76,12 +78,13 @@ async function BeerContent({ slug, locale }: { slug: Promise<string>; locale: Lo
     { inLanguage: LOCALE_META[locale].htmlLang, beerPath: pathFor(locale, "beer") },
   );
 
+  // 0 = dato por confirmar: no se enseña.
   const stats = [
-    { label: p.abv, value: `${beer.specs.abv}%` },
-    { label: p.ibu, value: `${beer.specs.ibu} IBU` },
-    { label: p.srm, value: String(beer.specs.srm) },
-    { label: p.volume, value: `${beer.specs.volumeMl} ml` },
-  ];
+    { label: p.abv, value: `${beer.specs.abv}%`, n: beer.specs.abv },
+    { label: p.ibu, value: `${beer.specs.ibu} IBU`, n: beer.specs.ibu },
+    { label: p.srm, value: String(beer.specs.srm), n: beer.specs.srm },
+    { label: p.volume, value: `${beer.specs.volumeMl} ml`, n: beer.specs.volumeMl },
+  ].filter((s) => s.n > 0);
 
   return (
     <>
@@ -101,7 +104,7 @@ async function BeerContent({ slug, locale }: { slug: Promise<string>; locale: Lo
               fill
               priority
               sizes="(min-width: 1024px) 20rem, 60vw"
-              className={soon ? "object-contain opacity-25 blur-[2px] brightness-0" : "object-contain"}
+              className={soon && !photo ? "object-contain opacity-25 blur-[2px] brightness-0" : soon ? "rounded-xl object-cover" : "object-contain"}
             />
           </div>
 
@@ -119,6 +122,16 @@ async function BeerContent({ slug, locale }: { slug: Promise<string>; locale: Lo
             <p className="mt-6 max-w-xl text-xl text-foam">{beer.tagline}</p>
             <p className="mt-4 max-w-xl text-foam-muted">{beer.description}</p>
 
+            {soon && photo && stats.length > 1 && (
+              <dl className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {stats.map((s) => (
+                  <div key={s.label} className="rounded-lg border border-gold/15 bg-stout/60 p-4">
+                    <dt className="text-xs text-foam-faint">{s.label}</dt>
+                    <dd className="mt-1 font-display text-2xl tabular-nums text-gold">{s.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
             {soon ? (
               <div className="mt-10 max-w-xl border-l-2 border-gold pl-5">
                 <p className="font-display text-2xl text-gold">{p.comingSoon}</p>

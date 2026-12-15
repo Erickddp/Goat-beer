@@ -10,6 +10,9 @@ import BeerCard from "./BeerCard";
 import ProductCard from "./ProductCard";
 import MixPackCard from "./MixPackCard";
 import ComingSoonCard from "./ComingSoonCard";
+
+/** Igual a `comingSoonImage` de content/beers.ts (sin importar ese archivo al cliente). */
+const SILHOUETTE = "/media/_derived/bottle-cutout.png";
 import { useGridReveal } from "./ProductGrid";
 import { useSectionMotion } from "@/lib/useSectionMotion";
 import { gsap } from "@/lib/gsap";
@@ -95,6 +98,7 @@ export default function ShopGrid({
                     description={l.beer.tagline}
                     href={pathFor(locale, "beer", l.beer.slug)}
                     badge={t.header.soon}
+                    photo={l.beer.image.src !== SILHOUETTE ? l.beer.image : null}
                   />
                 </li>
               ) : (

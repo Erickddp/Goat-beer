@@ -11,12 +11,15 @@ export default function ComingSoonCard({
   description,
   href,
   badge,
+  photo,
 }: {
   name: string;
   style?: string;
   description?: string;
   href?: string;
   badge: string;
+  /** Foto real de la botella, si ya la hay; si no, silueta con "?". */
+  photo?: { src: string; alt: string } | null;
 }) {
   const body = (
     <>
@@ -24,6 +27,10 @@ export default function ComingSoonCard({
         aria-hidden
         className="theme-dark relative grid w-20 shrink-0 place-items-center self-stretch overflow-hidden rounded-md bg-ink bg-[radial-gradient(ellipse_at_50%_80%,rgb(212_165_55/0.2),transparent_65%)] sm:w-24"
       >
+        {photo ? (
+          <Image src={photo.src} alt="" fill sizes="96px" className="object-cover" />
+        ) : (
+          <>
         <div className="relative h-[78%]" style={{ aspectRatio: "1 / 3" }}>
           <Image
             src="/media/_derived/bottle-cutout.png"
@@ -34,6 +41,8 @@ export default function ComingSoonCard({
           />
         </div>
         <span className="absolute inset-0 grid place-items-center font-display text-3xl font-light italic text-gold motion-safe:animate-[soon-breathe_3.2s_ease-in-out_infinite] group-hover:text-gold-soft">?</span>
+          </>
+        )}
       </div>
       <div className="flex min-w-0 flex-1 flex-col py-1">
         <div className="flex items-start justify-between gap-3">
