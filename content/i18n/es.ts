@@ -86,9 +86,9 @@ const es = {
     imageAlt: "Botella de Mezquite Stout sobre una roca en el desierto fronterizo al atardecer, junto a un mezquite",
     paragraphs: [
       "Drunk G.O.A.T. Brewery es cerveza artesanal bien hecha en la frontera, entre Ciudad Juárez y El Paso. Lotes pequeños y carácter fuerte: small batches, bold character.",
-      "Detrás está Jesús Hilario y sus ganas de explorar nuevos sabores. Simple is Greatness es una invitación a encontrar la grandeza en las cosas sencillas, pero eso no significa quedarse en los ingredientes de siempre: aquí se experimenta y se hacen recetas propias.",
-      "Así nació la Mezquite Stout, una propuesta poco común: una stout con pechitas, las vainas del mezquite que crece en esta región.",
-      "G.O.A.T. viene de «Greatest of All Time», alguien que destaca. Y la cabra del logo es un guiño a los pubs ingleses, que usaban animales como emblema para que la gente los identificara.",
+      "Detrás está Jesús Hilario. Después de viajar por Bélgica y Londres conoció una cultura cervecera que le despertó las ganas de hacer algo distinto a las cervezas comerciales. Simple is Greatness es una invitación a encontrar la grandeza en las cosas sencillas, pero eso no significa quedarse en los ingredientes de siempre: aquí se experimenta y se hacen recetas propias.",
+      "Así nació la Mezquite Stout, una propuesta poco común: una stout con pechitas, las vainas del mezquite que crece en esta región. Antes solo dos cervecerías habían trabajado esta idea, una en Ciudad de México y otra en Austin, Texas. Ahora también hay una en la frontera.",
+      "G.O.A.T. viene de «Greatest of All Time», alguien que destaca. Y la cabra del logo es un guiño a los antiguos pubs de Londres, que usaban animales como emblema para que la gente los identificara.",
       "Para nosotros la grandeza no es una meta ni un reconocimiento: es algo que llevamos dentro, incluso cuando nadie nos mira.",
     ],
     closing: "Celebrar lo que somos, mientras construimos lo que soñamos.",
@@ -96,7 +96,7 @@ const es = {
   specs: {
     eyebrow: "Ficha técnica",
     title: "Los números de la cabra",
-    intro: "Para los que leen la etiqueta antes de destapar. Te entendemos.",
+    intro: "Cada lote se hace con inocuidad, precisión y mucho carácter. Para los que leen la etiqueta antes de destapar.",
     abv: "Alcohol",
     abvNote: "Calidez bien integrada. Se siente, no se presume.",
     ibu: "Amargor",
@@ -143,7 +143,7 @@ const es = {
     intro: "Una stout así no llega con las manos vacías. Desliza y arma el plan.",
     items: [
       { id: "chocolate", title: "Postres de chocolate y nuez", body: "Un brownie de chocolate semiamargo, un pay de nuez o una natilla con cajeta. Ni la suegra los separa.", imageAlt: "Rebanada de pastel de chocolate con frutos rojos junto a una botella y una copa de Mezquite Stout" },
-      { id: "carne-asada", title: "Carne asada al mezquite", body: "Un corte al carbón o a la leña de mezquite, costillas de cerdo a las brasas o una barbacoa de res. El humo encuentra su eco en la copa.", imageAlt: "Corte de carne asada sobre tabla junto a una botella y una copa de Mezquite Stout" },
+      { id: "carne-asada", title: "Carne asada al mezquite", body: "Un corte al carbón o a la leña de mezquite, costillas a las brasas con salsa BBQ o una barbacoa de res. El humo encuentra su eco en la copa.", imageAlt: "Corte de carne asada sobre tabla junto a una botella y una copa de Mezquite Stout" },
       { id: "quesos", title: "Quesos maduros y ahumados", body: "Un queso menonita añejo, quesos curados, cabra en cenizas o carnes frías ahumadas.", imageAlt: "Tabla de quesos maduros y carnes frías ahumadas junto a una copa de Mezquite Stout" },
     ],
     imagePending: "Foto en camino",

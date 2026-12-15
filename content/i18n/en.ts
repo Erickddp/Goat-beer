@@ -80,9 +80,9 @@ const en: Dictionary = {
     imageAlt: "Bottle of Mezquite Stout on a rock in the border desert at sunset, next to a mesquite tree",
     paragraphs: [
       "Drunk G.O.A.T. Brewery is craft beer done right on the border, between Ciudad Juárez and El Paso. Small batches. Bold character.",
-      "Behind it is Jesús Hilario and his drive to explore new flavors. Simple is Greatness is an invitation to find greatness in simple things, but that doesn't mean sticking to the usual ingredients: here we experiment and write our own recipes.",
-      "That's how the Mezquite Stout was born, an uncommon idea: a stout brewed with pechitas, the pods of the mesquite tree that grows in this region.",
-      "G.O.A.T. stands for \"Greatest of All Time\", someone who stands out. And the goat on the label is a nod to English pubs, which used animals as emblems so people could recognize them.",
+      "Behind it is Jesús Hilario. Traveling through Belgium and London, he found a beer culture that made him want to brew something different from commercial beer. Simple is Greatness is an invitation to find greatness in simple things, but that doesn't mean sticking to the usual ingredients: here we experiment and write our own recipes.",
+      "That's how the Mezquite Stout was born, an uncommon idea: a stout brewed with pechitas, the pods of the mesquite tree that grows in this region. Only two breweries had tried this before, one in Mexico City and one in Austin, Texas. Now there is one on the border.",
+      "G.O.A.T. stands for \"Greatest of All Time\", someone who stands out. And the goat on the label is a nod to the old London pubs, which used animals as emblems so people could recognize them.",
       "To us, greatness isn't a goal or an award: it's something we carry inside, even when nobody is watching.",
     ],
     closing: "Celebrating who we are while we build what we dream.",
@@ -90,7 +90,7 @@ const en: Dictionary = {
   specs: {
     eyebrow: "Spec sheet",
     title: "The goat by the numbers",
-    intro: "For those who read the label before popping the cap. We get it.",
+    intro: "Every batch is brewed with food safety, precision and plenty of character. For those who read the label before popping the cap.",
     abv: "Alcohol",
     abvNote: "Well-integrated warmth. You feel it; it doesn't show off.",
     ibu: "Bitterness",
@@ -137,7 +137,7 @@ const en: Dictionary = {
     intro: "A stout like this doesn't show up empty-handed. Swipe and make a plan.",
     items: [
       { id: "chocolate", title: "Chocolate and pecan desserts", body: "A bittersweet brownie, a pecan pie or a natilla with cajeta. Not even the mother-in-law can split them up.", imageAlt: "Slice of chocolate cake with red berries next to a bottle and a glass of Mezquite Stout" },
-      { id: "carne-asada", title: "Mesquite-grilled carne asada", body: "A steak over charcoal or mesquite wood, pork ribs on the coals or beef barbacoa. The smoke finds its echo in the glass.", imageAlt: "Grilled steak on a board next to a bottle and a glass of Mezquite Stout" },
+      { id: "carne-asada", title: "Mesquite-grilled carne asada", body: "A steak over charcoal or mesquite wood, BBQ ribs on the coals or beef barbacoa. The smoke finds its echo in the glass.", imageAlt: "Grilled steak on a board next to a bottle and a glass of Mezquite Stout" },
       { id: "quesos", title: "Aged and smoked cheeses", body: "An aged Mennonite cheese, cured cheeses, ash-ripened goat cheese or smoked cold cuts.", imageAlt: "Board of aged cheeses and smoked cold cuts next to a glass of Mezquite Stout" },
     ],
     imagePending: "Photo on its way",
