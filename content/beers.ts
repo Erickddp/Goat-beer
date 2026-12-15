@@ -58,9 +58,9 @@ export const beers: Beer[] = [
     slug: "mezquite-stout",
     name: "Mezquite Stout",
     style: "Oatmeal Stout con mezquite",
-    tagline: "Negra a la vista, rubí a contraluz y con el dulzor de las pechitas de la frontera.",
+    tagline: "Una stout extravagante y única, con el dulzor de las pechitas de mezquite.",
     description:
-      "Una stout de avena hecha con vainas de mezquite tostadas. Maltas oscuras con fondo maderado y ahumado, el dulce peculiar de las pechitas y un cuerpo sedoso que se queda a platicar. Hecha en la frontera, para tomarse sin prisa.",
+      "Una stout de avena hecha con pechitas, las vainas del mezquite. Maltas tostadas con recuerdos a café y cacao amargo, maderas secas, un ahumado sutil y un dulzor parecido al piloncillo suave. Cuerpo sedoso por la avena y espuma densa. Hecha en la frontera, para tomarse sin prisa.",
     specs: { abv: 6, ibu: 25, srm: 30, volumeMl: 355 },
     notes: t.tasting.notes,
     ingredients: t.ingredients.items,
@@ -78,9 +78,9 @@ export const beers: Beer[] = [
     translations: {
       en: {
         style: "Oatmeal stout with mesquite",
-        tagline: "Black at first sight, ruby against the light, with the sweetness of border mesquite pods.",
+        tagline: "An extravagant, one-of-a-kind stout with the sweetness of mesquite pods.",
         description:
-          "An oatmeal stout brewed with toasted mesquite pods. Dark malts with a woody, smoky backbone, the peculiar sweetness of the pechitas and a silky body that sticks around for a chat. Born on the border, meant to be sipped slowly.",
+          "An oatmeal stout brewed with pechitas, the pods of the mesquite tree. Roasted malts that recall coffee and bitter cocoa, dry wood, subtle smoke and a sweetness close to soft piloncillo. Silky body from the oats and a dense head. Born on the border, meant to be sipped slowly.",
         notes: [...en.tasting.notes],
         ingredients: [...en.ingredients.items],
         pairings: en.pairing.items.map(({ id, title, body }) => ({ id, title, body })),

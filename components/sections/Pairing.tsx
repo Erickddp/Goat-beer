@@ -9,7 +9,7 @@ import { useT } from "@/lib/i18n/client";
 const IMAGES: Record<string, string | null> = {
   chocolate: "/media/pairing-chocolate.png",
   "carne-asada": "/media/pairing-carne-asada.png",
-  mole: "/media/pairing-mole.png",
+  quesos: null, // foto por tomar: tabla de quesos maduros
 };
 
 /**
