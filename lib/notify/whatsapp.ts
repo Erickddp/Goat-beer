@@ -18,6 +18,8 @@ import "server-only";
  * Aviso AL NEGOCIO (sustituye a Telegram si el dueño prefiere WhatsApp), con WHATSAPP_BUSINESS_TO:
  *   goat_aviso_pedido     {{1}} tipo (Pedido nuevo / Pedido PAGADO), {{2}} número, {{3}} cliente y teléfono,
  *                         {{4}} productos, {{5}} total y pago, {{6}} entrega, {{7}} enlace al panel
+ *   goat_reporte          {{1}} título, {{2}} resumen en una línea, {{3}} enlace al panel
+ *                         (resumen diario, reporte semanal, inventario, reseñas, errores y respaldos)
  */
 import { config } from "../config.ts";
 import { deliveryLinePlain, mxn, statusName, type MessageOrder } from "./messages.ts";
@@ -119,4 +121,73 @@ export async function sendBusinessWhatsApp(event: Event, o: MessageOrder, adminU
     if (!res.ok) throw new Error(`WhatsApp negocio ${res.status}: ${(await res.text()).slice(0, 300)}`);
   }
   return true;
+}
+
+// ------------------------------------------------------------- reportes y texto libre al negocio
+
+const ENTITIES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
+
+/** Texto HTML de Telegram → formato de WhatsApp (*negritas*), sin etiquetas. */
+export const htmlToWhatsApp = (html: string) =>
+  html
+    .replace(/<\/?b>/g, "*")
+    .replace(/<a [^>]*>(.*?)<\/a>/g, "$1")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&(amp|lt|gt|quot|#39);/g, (m) => ENTITIES[m] ?? m);
+
+const PANEL_LINE = /^(Panel|Reponer en el panel|Publicar u ocultar en el panel|Revisar en el panel)\b.*$/i;
+
+/** Parte un aviso de texto (el mismo que va a Telegram) en los 3 parámetros de `goat_reporte`. */
+export function reportTemplate(html: string, fallbackUrl: string) {
+  const lines = htmlToWhatsApp(html)
+    .split("\n")
+    .map((l) => l.replace(/\*/g, "").trim())
+    .filter(Boolean);
+  const url = /(https?:\/\/\S+)/.exec(lines.find((l) => PANEL_LINE.test(l)) ?? "")?.[1] ?? fallbackUrl;
+  const [title = "Aviso", ...rest] = lines.filter((l) => !PANEL_LINE.test(l));
+  return {
+    name: "goat_reporte",
+    params: [templateParam(title, 120), templateParam(rest.join(" · ") || "Sin novedades.", 700), templateParam(url)],
+  };
+}
+
+async function postMessage(body: Record<string, unknown>) {
+  const token = config.whatsappToken()!;
+  const url = `${process.env.WHATSAPP_API_URL ?? "https://graph.facebook.com"}/${config.whatsappApiVersion()}/${config.whatsappPhoneNumberId()}/messages`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ messaging_product: "whatsapp", ...body }),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`WhatsApp ${res.status}: ${(await res.text()).slice(0, 300)}`);
+}
+
+const businessReady = () => Boolean(config.whatsappToken() && config.whatsappPhoneNumberId() && config.whatsappBusinessTo().length > 0);
+
+/** Resumen, reporte o alerta al WhatsApp del negocio con la plantilla `goat_reporte`. `null` si no está configurado. */
+export async function sendBusinessWhatsAppReport(html: string, fallbackUrl: string): Promise<boolean | null> {
+  if (!businessReady()) return null;
+  const t = reportTemplate(html, fallbackUrl);
+  for (const to of config.whatsappBusinessTo()) {
+    await postMessage({
+      to,
+      type: "template",
+      template: {
+        name: t.name,
+        language: { code: config.whatsappTemplateLang() },
+        components: [{ type: "body", parameters: t.params.map((text) => ({ type: "text", text })) }],
+      },
+    });
+  }
+  return true;
+}
+
+/**
+ * Texto libre (respuesta a un comando del dueño). WhatsApp solo lo deja pasar si esa persona
+ * escribió en las últimas 24 h, que es justo el caso: contesta a su mensaje.
+ */
+export async function sendWhatsAppText(to: string, text: string): Promise<void> {
+  if (!config.whatsappToken() || !config.whatsappPhoneNumberId()) return;
+  await postMessage({ to, type: "text", text: { body: text.slice(0, 4000), preview_url: false } });
 }

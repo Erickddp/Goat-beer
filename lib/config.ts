@@ -66,6 +66,10 @@ export const config = {
       .map((n) => n.replace(/\D/g, ""))
       .filter((n) => n.length >= 10),
 
+  /** Webhook de WhatsApp: palabra que se pone en Meta al registrar la URL, y "Clave secreta de la app" para validar la firma. */
+  whatsappVerifyToken: () => process.env.WHATSAPP_VERIFY_TOKEN?.trim() || null,
+  whatsappAppSecret: () => process.env.WHATSAPP_APP_SECRET?.trim() || null,
+
   /** Umbral general de "quedan pocos" por pieza (cada pieza puede tener el suyo en el panel). */
   lowStockDefault: () => int(process.env.LOW_STOCK_DEFAULT, 12),
   /** Reseñas publicadas necesarias para quitar las tarjetas "Ejemplo" del home. */

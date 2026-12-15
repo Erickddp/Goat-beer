@@ -3,10 +3,9 @@ import { hasDatabase } from "@/lib/db";
 import { config, siteUrl } from "@/lib/config";
 import { hasBearer, purgeRateLimits } from "@/lib/security";
 import { expireStaleOrders, getOrderById, opsDigest, ordersPendingNotification } from "@/lib/orders/repo";
-import { notifyOrder, notifyWeeklyReport } from "@/lib/notify";
+import { notifyOrder, notifyWeeklyReport, sendBusinessAlert } from "@/lib/notify";
 import { weeklyReport } from "@/lib/reports/weekly";
 import { checkStockAlerts } from "@/lib/inventory/check";
-import { sendBusinessText } from "@/lib/notify/telegram";
 import { dailyDigestText } from "@/lib/notify/messages";
 import { openErrorCount, purgeOldErrors, reportError } from "@/lib/observability/report";
 import { backupWarning, readBackupStatus } from "@/lib/backup/run";
@@ -21,7 +20,7 @@ import { purgeOldEvents } from "@/lib/analytics/server";
  * 1. Vence pedidos `pending` con la reserva expirada y suelta su inventario.
  * 2. Reintenta los avisos de pedidos pagados que no se pudieron enviar.
  * 3. Limpia contadores viejos del límite de peticiones.
- * 4. Con `?digest=1` (el cron diario de vercel.json): resumen al Telegram del negocio con ventas,
+ * 4. Con `?digest=1` (el cron diario de vercel.json): resumen al Telegram y/o WhatsApp del negocio con ventas,
  *    pendientes por entregar, pagados atorados (> 12 h) y pedidos por revisar.
  *    También: errores sin revisar de las últimas 24 h y si el respaldo diario falló o es viejo.
  * 5. Los lunes (hora del negocio) con `?digest=1`, o con `?weekly=1`: reporte de la semana anterior.
@@ -63,7 +62,7 @@ export async function GET(request: Request) {
         adminUrl: `${siteUrl()}/admin`,
       });
       if (!text) digest = "empty";
-      else digest = (await sendBusinessText(text)) ? "sent" : "no-channel";
+      else digest = (await sendBusinessAlert(text)) ? "sent" : "no-channel";
     } catch (err) {
       await reportError({ source: "job", scope: "cron-digest", error: err });
       digest = "error";

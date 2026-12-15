@@ -52,6 +52,12 @@ Con Checkout Pro, el dinero ya está cobrado y verificado cuando el pedido pasa 
 
 | `goat_aviso_pedido` (al negocio) | 🐐 {{1}} #{{2}} en la tienda en línea.<br>Cliente: {{3}}<br>Productos: {{4}}<br>Total: {{5}}<br>Entrega: {{6}}<br>Revisa y cambia el estado del pedido en tu panel: {{7}}<br>Recuerda pedir identificación al entregar. |
 
+| `goat_reporte` (al negocio) | Hola, aquí va el reporte de tu tienda en línea de Drunk G.O.A.T.<br><br>{{1}}<br>{{2}}<br><br>Detalle en tu panel: {{3}} |
+
+`goat_reporte` lleva el resumen diario, el reporte semanal, las alertas de inventario, las reseñas por aprobar, los errores y los respaldos fallidos (los mismos avisos que van a Telegram, en una línea).
+
+**Comandos del dueño.** Enrique le escribe al número de la tienda "hoy", "semana" o "inventario" y el sitio le contesta con los datos (webhook `/api/whatsapp/webhook`). Es texto libre dentro de la ventana de 24 h que él abre al escribir: no necesita plantilla y no se cobra. Para activarlo, en la app de Meta → WhatsApp → Configuración → Webhook: URL `https://<dominio>/api/whatsapp/webhook`, token de verificación = `WHATSAPP_VERIFY_TOKEN`, suscribir el campo `messages`. `WHATSAPP_APP_SECRET` = Configuración de la app → Básica → Clave secreta. A otros números no se les contesta todavía.
+
 `goat_aviso_pedido` le llega al dueño (`WHATSAPP_BUSINESS_TO`) en cada pedido nuevo y pagado, directo desde el sitio: no necesita n8n ni Telegram. El número que manda (el de la API) tiene que ser distinto del que recibe.
 
 Al comprador solo se le avisa: pago confirmado, en camino, entregado y cancelado o reembolsado. No se le satura.
