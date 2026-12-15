@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { businessActions, businessTelegramText, customerText, dailyDigestText, stockAlertText, type MessageOrder } from "../lib/notify/messages.ts";
 import { decodeAction, encodeAction, telegramKeyboard } from "../lib/notify/telegram.ts";
-import { templateFor } from "../lib/notify/whatsapp.ts";
+import { businessTemplate, templateFor, templateParam } from "../lib/notify/whatsapp.ts";
 
 const o: MessageOrder = {
   number: "79D70A",
@@ -158,4 +158,21 @@ test("reporte semanal: tendencia contra la semana anterior y secciones solo si h
   );
   assert.match(empty, /Sin ventas esta semana \(la anterior: \$1,000\.00\)/);
   assert.doesNotMatch(empty, /Lo más vendido|Cupones|Ticket/);
+});
+
+test("aviso al negocio por WhatsApp: 7 parámetros sin saltos de línea", () => {
+  const t = businessTemplate("order.paid", { ...o, notes: "Tocar\nel timbre", needsReview: true }, "https://x.mx/admin");
+  assert.equal(t.name, "goat_aviso_pedido");
+  assert.equal(t.params.length, 7);
+  assert.equal(t.params[0], "Pedido PAGADO");
+  assert.match(t.params[2], /Ana <Pérez> \(\+526561234567\)/);
+  assert.equal(t.params[3], "2 × Six pack");
+  assert.match(t.params[4], /Mercado Pago · REVISAR/);
+  assert.match(t.params[5], /Av\. Juárez 1, Centro, CP 32000 \(Ref\.: Portón negro\) · Notas: Tocar · el timbre/);
+  for (const p of t.params) assert.doesNotMatch(p, /[\n\t]| {5}/);
+});
+
+test("parámetro de plantilla: nunca vacío y recortado", () => {
+  assert.equal(templateParam("   "), "—");
+  assert.equal(templateParam("x".repeat(400)).length, 300);
 });

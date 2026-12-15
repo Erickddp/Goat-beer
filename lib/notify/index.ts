@@ -2,7 +2,8 @@ import "server-only";
 /**
  * Avisos de pedido. Canales opcionales (se usan los que tengan variables configuradas):
  * - Telegram: aviso instantáneo al negocio con botones para cambiar el estado (lib/notify/telegram.ts).
- * - WhatsApp Cloud API: confirmación al comprador con plantillas aprobadas (lib/notify/whatsapp.ts).
+ * - WhatsApp Cloud API: confirmación al comprador con plantillas aprobadas, y aviso al WhatsApp del
+ *   negocio (WHATSAPP_BUSINESS_TO) de cada pedido nuevo o pagado, directo desde el sitio (lib/notify/whatsapp.ts).
  * - n8n: POST JSON firmado (HMAC-SHA256 en `X-Goat-Signature`) a N8N_ORDERS_WEBHOOK_URL.
  *   Desde n8n se manda el WhatsApp al negocio y al cliente, se llena una hoja, etc.
  * - Correo con Resend: aviso al negocio (ORDERS_EMAIL_TO) y confirmación al cliente si dejó correo.
@@ -18,7 +19,7 @@ import { getOrderById, markNotified, type OrderWithItems } from "../orders/repo.
 import { STATUS_LABEL_ES, type OrderStatus } from "../orders/status.ts";
 import { backupFailedText, customerText, errorAlertText, reviewText, statusName, stockAlertText, weeklyReportText, type MessageOrder, type StockAlertLine } from "./messages.ts";
 import { sendBusinessTelegram, sendBusinessText } from "./telegram.ts";
-import { sendCustomerWhatsApp } from "./whatsapp.ts";
+import { sendBusinessWhatsApp, sendCustomerWhatsApp } from "./whatsapp.ts";
 import { reportError } from "../observability/report.ts";
 
 export type OrderEvent = "order.created" | "order.paid" | "order.status_changed";
@@ -251,6 +252,7 @@ export async function notifyOrder(
     const skip = new Set(opts.skip ?? []);
     const results = await Promise.allSettled([
       skip.has("telegram") ? Promise.resolve(null) : sendBusinessTelegram(order.id, msg, HEADLINE[event]),
+      skip.has("whatsapp") ? Promise.resolve(null) : sendBusinessWhatsApp(event, msg, `${siteUrl()}/admin`),
       // Al crear el pedido el teléfono y el correo no están verificados: escribirles serviría para mandar
       // mensajes de la marca a cualquiera. Al comprador se le escribe cuando paga o cuando el negocio avanza el pedido.
       skip.has("whatsapp") || event === "order.created" ? Promise.resolve(null) : sendCustomerWhatsApp(event, msg),

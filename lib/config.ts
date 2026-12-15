@@ -59,6 +59,12 @@ export const config = {
   whatsappApiVersion: () => process.env.WHATSAPP_API_VERSION ?? "v21.0",
   whatsappTemplateLang: () => process.env.WHATSAPP_TEMPLATE_LANG ?? "es_MX",
   whatsappTemplateLangEn: () => process.env.WHATSAPP_TEMPLATE_LANG_EN ?? "en_US",
+  /** WhatsApp del negocio que recibe el aviso de pedido nuevo/pagado (52 + 10 dígitos). Varios: separados por coma. */
+  whatsappBusinessTo: () =>
+    (process.env.WHATSAPP_BUSINESS_TO ?? "")
+      .split(",")
+      .map((n) => n.replace(/\D/g, ""))
+      .filter((n) => n.length >= 10),
 
   /** Umbral general de "quedan pocos" por pieza (cada pieza puede tener el suyo en el panel). */
   lowStockDefault: () => int(process.env.LOW_STOCK_DEFAULT, 12),

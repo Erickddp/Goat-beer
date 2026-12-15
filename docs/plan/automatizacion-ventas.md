@@ -50,6 +50,10 @@ Con Checkout Pro, el dinero ya está cobrado y verificado cuando el pedido pasa 
 | `goat_pedido_recibido` | ¡Hola, {{1}}! Recibimos tu pedido #{{2}} por {{3}}. En un momento te escribimos para acordar el pago y la entrega. Síguelo aquí: {{4}} |
 | `goat_pedido_estado` | Tu pedido #{{1}} ahora está: {{2}}. Síguelo aquí: {{3}}. Al entregar pediremos una identificación oficial. |
 
+| `goat_aviso_pedido` (al negocio) | 🐐 {{1}} #{{2}} en la tienda en línea.<br>Cliente: {{3}}<br>Productos: {{4}}<br>Total: {{5}}<br>Entrega: {{6}}<br>Revisa y cambia el estado del pedido en tu panel: {{7}}<br>Recuerda pedir identificación al entregar. |
+
+`goat_aviso_pedido` le llega al dueño (`WHATSAPP_BUSINESS_TO`) en cada pedido nuevo y pagado, directo desde el sitio: no necesita n8n ni Telegram. El número que manda (el de la API) tiene que ser distinto del que recibe.
+
 Al comprador solo se le avisa: pago confirmado, en camino, entregado y cancelado o reembolsado. No se le satura.
 
 > Por verificar en la documentación de Meta al activarlo: la versión vigente de la Graph API (`WHATSAPP_API_VERSION`) y las reglas de plantillas para bebidas alcohólicas.

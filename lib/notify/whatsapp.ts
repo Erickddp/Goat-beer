@@ -14,9 +14,13 @@ import "server-only";
  *   goat_pedido_recibido  {{1}} nombre, {{2}} número, {{3}} total, {{4}} enlace
  *   goat_pago_confirmado  {{1}} nombre, {{2}} total, {{3}} número, {{4}} enlace
  *   goat_pedido_estado    {{1}} número, {{2}} estado, {{3}} enlace
+ *
+ * Aviso AL NEGOCIO (sustituye a Telegram si el dueño prefiere WhatsApp), con WHATSAPP_BUSINESS_TO:
+ *   goat_aviso_pedido     {{1}} tipo (Pedido nuevo / Pedido PAGADO), {{2}} número, {{3}} cliente y teléfono,
+ *                         {{4}} productos, {{5}} total y pago, {{6}} entrega, {{7}} enlace al panel
  */
 import { config } from "../config.ts";
-import { mxn, statusName, type MessageOrder } from "./messages.ts";
+import { deliveryLinePlain, mxn, statusName, type MessageOrder } from "./messages.ts";
 
 type Event = "order.created" | "order.paid" | "order.status_changed";
 
@@ -57,5 +61,62 @@ export async function sendCustomerWhatsApp(event: Event, o: MessageOrder): Promi
     signal: AbortSignal.timeout(8000),
   });
   if (!res.ok) throw new Error(`WhatsApp ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  return true;
+}
+
+/**
+ * Los parámetros de plantilla no aceptan saltos de línea, tabuladores ni más de 4 espacios seguidos,
+ * y Meta corta en 1024 caracteres. Se limpian aquí para que un pedido raro no tumbe el aviso.
+ */
+export const templateParam = (s: string, max = 300) => {
+  const t = s.replace(/[\r\n\t]+/g, " · ").replace(/ {2,}/g, " ").trim();
+  return (t.length > max ? `${t.slice(0, max - 1)}…` : t) || "—";
+};
+
+/** Plantilla del aviso al negocio. Solo pedido nuevo y pagado: los cambios de estado los hace el propio negocio. */
+export function businessTemplate(event: "order.created" | "order.paid", o: MessageOrder, adminUrl: string) {
+  const pay = o.paymentProvider === "mercadopago" ? "Mercado Pago" : o.paymentProvider === "manual" ? "por acordar (transferencia o contra entrega)" : "—";
+  const items = o.items.map((i) => `${i.quantity} × ${i.name}`).join(", ");
+  return {
+    name: "goat_aviso_pedido",
+    params: [
+      event === "order.paid" ? "Pedido PAGADO" : "Pedido nuevo",
+      o.number,
+      `${o.fullName} (+${o.phone})`,
+      items,
+      `${mxn(o.totalCents)} · ${pay}${o.needsReview ? " · REVISAR antes de entregar" : ""}`,
+      `${deliveryLinePlain(o)}${o.address.references ? ` (Ref.: ${o.address.references})` : ""}${o.notes ? ` · Notas: ${o.notes}` : ""}`,
+      adminUrl,
+    ].map((p) => templateParam(p)),
+  };
+}
+
+/** Aviso al WhatsApp del negocio. Sin WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID o WHATSAPP_BUSINESS_TO, no hace nada. */
+export async function sendBusinessWhatsApp(event: Event, o: MessageOrder, adminUrl: string): Promise<boolean | null> {
+  const token = config.whatsappToken();
+  const phoneId = config.whatsappPhoneNumberId();
+  const to = config.whatsappBusinessTo();
+  if (!token || !phoneId || to.length === 0 || event === "order.status_changed") return null;
+
+  const t = businessTemplate(event, o, adminUrl);
+  const url = `${process.env.WHATSAPP_API_URL ?? "https://graph.facebook.com"}/${config.whatsappApiVersion()}/${phoneId}/messages`;
+  for (const number of to) {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        to: number,
+        type: "template",
+        template: {
+          name: t.name,
+          language: { code: config.whatsappTemplateLang() },
+          components: [{ type: "body", parameters: t.params.map((text) => ({ type: "text", text })) }],
+        },
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) throw new Error(`WhatsApp negocio ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  }
   return true;
 }

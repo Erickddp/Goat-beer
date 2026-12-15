@@ -94,6 +94,12 @@ export function deliveryLine(o: Pick<MessageOrder, "fulfillment" | "address">): 
   return o.fulfillment === "pickup" ? `🏪 Recoge en ${esc(a.neighborhood)}` : `📍 ${esc(a.street)}, ${esc(a.neighborhood)}, CP ${esc(a.postalCode)}`;
 }
 
+/** Igual que deliveryLine pero en texto plano (WhatsApp no usa HTML). */
+export function deliveryLinePlain(o: Pick<MessageOrder, "fulfillment" | "address">): string {
+  const a = o.address;
+  return o.fulfillment === "pickup" ? `Recoge en ${a.neighborhood}` : `${a.street}, ${a.neighborhood}, CP ${a.postalCode}`;
+}
+
 /** Aviso al negocio por Telegram (HTML). Todo lo necesario para despachar sin abrir otra app. */
 export function businessTelegramText(o: MessageOrder, headline: string): string {
   const items = o.items.map((i) => `• ${i.quantity} × ${esc(i.name)} — ${mxn(i.unitPriceCents * i.quantity)}`).join("\n");
