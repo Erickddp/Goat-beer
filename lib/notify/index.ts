@@ -2,7 +2,8 @@ import "server-only";
 /**
  * Avisos de pedido. Canales opcionales (se usan los que tengan variables configuradas):
  * - Telegram: aviso instantáneo al negocio con botones para cambiar el estado (lib/notify/telegram.ts).
- * - WhatsApp Cloud API: confirmación al comprador con plantillas aprobadas (lib/notify/whatsapp.ts).
+ * - WhatsApp Cloud API: confirmación al comprador con plantillas aprobadas, y aviso al WhatsApp del
+ *   negocio (WHATSAPP_BUSINESS_TO) de cada pedido nuevo o pagado, directo desde el sitio (lib/notify/whatsapp.ts).
  * - n8n: POST JSON firmado (HMAC-SHA256 en `X-Goat-Signature`) a N8N_ORDERS_WEBHOOK_URL.
  *   Desde n8n se manda el WhatsApp al negocio y al cliente, se llena una hoja, etc.
  * - Correo con Resend: aviso al negocio (ORDERS_EMAIL_TO) y confirmación al cliente si dejó correo.
@@ -18,7 +19,7 @@ import { getOrderById, markNotified, type OrderWithItems } from "../orders/repo.
 import { STATUS_LABEL_ES, type OrderStatus } from "../orders/status.ts";
 import { backupFailedText, customerText, errorAlertText, reviewText, statusName, stockAlertText, weeklyReportText, type MessageOrder, type StockAlertLine } from "./messages.ts";
 import { sendBusinessTelegram, sendBusinessText } from "./telegram.ts";
-import { sendCustomerWhatsApp } from "./whatsapp.ts";
+import { sendBusinessWhatsApp, sendBusinessWhatsAppReport, sendCustomerWhatsApp } from "./whatsapp.ts";
 import { reportError } from "../observability/report.ts";
 
 export type OrderEvent = "order.created" | "order.paid" | "order.status_changed";
@@ -251,6 +252,7 @@ export async function notifyOrder(
     const skip = new Set(opts.skip ?? []);
     const results = await Promise.allSettled([
       skip.has("telegram") ? Promise.resolve(null) : sendBusinessTelegram(order.id, msg, HEADLINE[event]),
+      skip.has("whatsapp") ? Promise.resolve(null) : sendBusinessWhatsApp(event, msg, `${siteUrl()}/admin`),
       // Al crear el pedido el teléfono y el correo no están verificados: escribirles serviría para mandar
       // mensajes de la marca a cualquiera. Al comprador se le escribe cuando paga o cuando el negocio avanza el pedido.
       skip.has("whatsapp") || event === "order.created" ? Promise.resolve(null) : sendCustomerWhatsApp(event, msg),
@@ -278,13 +280,30 @@ export async function getNotificationPreview(orderId: string) {
   return o ? buildPayload("order.paid", o) : null;
 }
 
+// ------------------------------------------------------------- avisos de texto al negocio
+
+/**
+ * Resúmenes y alertas al negocio por Telegram y WhatsApp a la vez (los que estén configurados).
+ * `true` si salió por alguno; `null` si ninguno está configurado; lanza solo si todos los configurados fallaron.
+ */
+export async function sendBusinessAlert(html: string): Promise<boolean | null> {
+  const results = await Promise.allSettled([sendBusinessText(html), sendBusinessWhatsAppReport(html, `${siteUrl()}/admin`)]);
+  if (results.some((r) => r.status === "fulfilled" && r.value === true)) {
+    for (const r of results) if (r.status === "rejected") console.error("[notify] alerta al negocio:", r.reason);
+    return true;
+  }
+  const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+  if (failed) throw failed.reason;
+  return null;
+}
+
 // ------------------------------------------------------------- reseñas
 
 /** Avisa al negocio que hay una reseña por aprobar (Telegram y n8n). Nunca lanza. */
 export async function notifyReview(r: { id: string; rating: number; authorName: string; body: string; orderNumber: string }): Promise<void> {
   const adminUrl = `${siteUrl()}/admin`;
   const results = await Promise.allSettled([
-    sendBusinessText(reviewText(r, adminUrl)),
+    sendBusinessAlert(reviewText(r, adminUrl)),
     sendN8n({ event: "review.created", review: r, adminUrl }),
   ]);
   for (const x of results) if (x.status === "rejected") console.error("[notify] review.created:", x.reason);
@@ -308,7 +327,7 @@ export interface WeeklyNotification {
 export async function notifyWeeklyReport(report: WeeklyNotification["report"]): Promise<boolean> {
   const adminUrl = `${siteUrl()}/admin`;
   const results = await Promise.allSettled([
-    sendBusinessText(weeklyReportText(report, adminUrl)),
+    sendBusinessAlert(weeklyReportText(report, adminUrl)),
     sendN8n({ event: "report.weekly", report, adminUrl }),
   ]);
   for (const x of results) if (x.status === "rejected") console.error("[notify] report.weekly:", x.reason);
@@ -331,7 +350,7 @@ export async function notifyStockAlerts(alerts: StockNotification["alerts"]): Pr
   const out = alerts.some((a) => a.level === "out");
   const team = config.ordersEmailTo();
   const results = await Promise.allSettled([
-    sendBusinessText(text),
+    sendBusinessAlert(text),
     sendN8n({ event: "stock.alert", alerts, adminUrl }),
     config.resendApiKey() && config.emailFrom() && team.length > 0
       ? resend(
@@ -356,13 +375,13 @@ export interface ErrorNotification {
 }
 
 /**
- * Aviso de error al negocio (Telegram y n8n). Devuelve si salió por algún canal.
+ * Aviso de error al negocio (Telegram, WhatsApp y n8n). Devuelve si salió por algún canal.
  * Nunca lanza ni llama a reportError: un error al avisar no debe generar otro aviso.
  */
 export async function notifyError(error: ErrorNotification["error"]): Promise<boolean> {
   const adminUrl = `${siteUrl()}/admin`;
   const results = await Promise.allSettled([
-    sendBusinessText(errorAlertText(error, adminUrl)),
+    sendBusinessAlert(errorAlertText(error, adminUrl)),
     sendN8n({ event: "error.alert", error, adminUrl }),
   ]);
   for (const x of results) if (x.status === "rejected") console.error("[notify] error.alert:", x.reason);
@@ -378,7 +397,7 @@ export interface BackupNotification {
 export async function notifyBackupFailed(reason: string): Promise<void> {
   const adminUrl = `${siteUrl()}/admin`;
   const results = await Promise.allSettled([
-    sendBusinessText(backupFailedText(reason, adminUrl)),
+    sendBusinessAlert(backupFailedText(reason, adminUrl)),
     sendN8n({ event: "backup.failed", reason, adminUrl }),
   ]);
   for (const x of results) if (x.status === "rejected") console.error("[notify] backup.failed:", x.reason);

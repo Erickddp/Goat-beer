@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { businessActions, businessTelegramText, customerText, dailyDigestText, stockAlertText, type MessageOrder } from "../lib/notify/messages.ts";
 import { decodeAction, encodeAction, telegramKeyboard } from "../lib/notify/telegram.ts";
-import { templateFor } from "../lib/notify/whatsapp.ts";
+import { businessTemplate, htmlToWhatsApp, reportTemplate, templateFor, templateParam } from "../lib/notify/whatsapp.ts";
+import { parseCommand, samePhone } from "../lib/notify/whatsapp-commands.ts";
 
 const o: MessageOrder = {
   number: "79D70A",
@@ -158,4 +159,54 @@ test("reporte semanal: tendencia contra la semana anterior y secciones solo si h
   );
   assert.match(empty, /Sin ventas esta semana \(la anterior: \$1,000\.00\)/);
   assert.doesNotMatch(empty, /Lo más vendido|Cupones|Ticket/);
+});
+
+test("aviso al negocio por WhatsApp: 7 parámetros sin saltos de línea", () => {
+  const t = businessTemplate("order.paid", { ...o, notes: "Tocar\nel timbre", needsReview: true }, "https://x.mx/admin");
+  assert.equal(t.name, "goat_aviso_pedido");
+  assert.equal(t.params.length, 7);
+  assert.equal(t.params[0], "Pedido PAGADO");
+  assert.match(t.params[2], /Ana <Pérez> \(\+526561234567\)/);
+  assert.equal(t.params[3], "2 × Six pack");
+  assert.match(t.params[4], /Mercado Pago · REVISAR/);
+  assert.match(t.params[5], /Av\. Juárez 1, Centro, CP 32000 \(Ref\.: Portón negro\) · Notas: Tocar · el timbre/);
+  for (const p of t.params) assert.doesNotMatch(p, /[\n\t]| {5}/);
+});
+
+test("parámetro de plantilla: nunca vacío y recortado", () => {
+  assert.equal(templateParam("   "), "—");
+  assert.equal(templateParam("x".repeat(400)).length, 300);
+});
+
+test("reporte al negocio por WhatsApp: título, resumen en una línea y enlace al panel", () => {
+  const html = dailyDigestText({
+    paid24h: { count: 2, totalCents: 150000 },
+    toFulfill: 1,
+    stuck: [{ number: "ABC123", name: "Ana <P>", hours: 14 }],
+    needsReview: 0,
+    adminUrl: "https://x.mx/admin",
+  })!;
+  const t = reportTemplate(html, "https://fallback/admin");
+  assert.equal(t.name, "goat_reporte");
+  assert.equal(t.params[0], "🐐 Resumen del día");
+  assert.match(t.params[1], /Ventas últimas 24 h: 2 pedidos · \$1,500\.00 · 📦 Por entregar: 1 · ⚠️ Pagados que no han salido: · • #ABC123 · Ana <P>/);
+  assert.equal(t.params[2], "https://x.mx/admin");
+  for (const p of t.params) assert.doesNotMatch(p, /[\n\t<]b>|\*/);
+});
+
+test("HTML de Telegram a WhatsApp: negritas con asterisco y sin entidades", () => {
+  assert.equal(htmlToWhatsApp("<b>Hola</b> &lt;3 &amp; <a href=\"x\">link</a>"), "*Hola* <3 & link");
+});
+
+test("comandos del dueño por WhatsApp", () => {
+  assert.equal(parseCommand("Ventas de HOY"), "resumen");
+  assert.equal(parseCommand("pendientes?"), "resumen");
+  assert.equal(parseCommand("¿Cómo va la semana?"), "semana");
+  assert.equal(parseCommand("inventario"), "inventario");
+  assert.equal(parseCommand("hola"), "ayuda");
+});
+
+test("teléfono del dueño: 521 y 52 son el mismo celular de México", () => {
+  assert.ok(samePhone("526561112233", "5216561112233"));
+  assert.ok(!samePhone("526561112233", "526561112234"));
 });
