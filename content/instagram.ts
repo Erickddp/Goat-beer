@@ -49,6 +49,6 @@ export const instagram = {
     { src: "/media/ingredients.png", altKey: 2 },
     { src: "/media/pairing-carne-asada.png", altKey: 3 },
     { src: "/media/desert-border.png", altKey: 4 },
-    { src: "/media/pairing-chocolate.png", altKey: 5 },
+    { src: "/media/splash.png", altKey: 5 },
   ],
 } as const;
