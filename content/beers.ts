@@ -58,9 +58,9 @@ export const beers: Beer[] = [
     slug: "mezquite-stout",
     name: "Mezquite Stout",
     style: "Oatmeal Stout con mezquite",
-    tagline: "Negra a la vista, rubí a contraluz y con el dulzor de las pechitas de la frontera.",
+    tagline: "Una stout extravagante y única, con el dulzor de las pechitas de mezquite.",
     description:
-      "Una stout de avena hecha con vainas de mezquite tostadas. Maltas oscuras con fondo maderado y ahumado, el dulce peculiar de las pechitas y un cuerpo sedoso que se queda a platicar. Hecha en la frontera, para tomarse sin prisa.",
+      "Una stout de avena hecha con pechitas, las vainas del mezquite. Maltas tostadas con recuerdos a café y cacao amargo, maderas secas, un ahumado sutil y un dulzor parecido al piloncillo suave. Cuerpo sedoso por la avena y espuma densa. Hecha en la frontera, para tomarse sin prisa.",
     specs: { abv: 6, ibu: 25, srm: 30, volumeMl: 355 },
     notes: t.tasting.notes,
     ingredients: t.ingredients.items,
@@ -78,9 +78,9 @@ export const beers: Beer[] = [
     translations: {
       en: {
         style: "Oatmeal stout with mesquite",
-        tagline: "Black at first sight, ruby against the light, with the sweetness of border mesquite pods.",
+        tagline: "An extravagant, one-of-a-kind stout with the sweetness of mesquite pods.",
         description:
-          "An oatmeal stout brewed with toasted mesquite pods. Dark malts with a woody, smoky backbone, the peculiar sweetness of the pechitas and a silky body that sticks around for a chat. Born on the border, meant to be sipped slowly.",
+          "An oatmeal stout brewed with pechitas, the pods of the mesquite tree. Roasted malts that recall coffee and bitter cocoa, dry wood, subtle smoke and a sweetness close to soft piloncillo. Silky body from the oats and a dense head. Born on the border, meant to be sipped slowly.",
         notes: [...en.tasting.notes],
         ingredients: [...en.ingredients.items],
         pairings: en.pairing.items.map(({ id, title, body }) => ({ id, title, body })),
@@ -89,18 +89,18 @@ export const beers: Beer[] = [
       },
     },
   },
-  // Próximas: estilos de ejemplo mientras el cliente confirma nombres, recetas y números (ver
-  // docs/plan/pendientes-cliente.md). Sin presentaciones ni foto propia: la tienda muestra la silueta y
-  // "Próximamente", y su página no enseña números. Specs = objetivo aproximado, no se publican.
+  // Próximas: los estilos que la marca ya enseña en Instagram (@simpleisgreatnessmx, revisado 2026-12-13).
+  // Sin presentaciones ni foto propia: la tienda muestra la silueta y "Próximamente", y su página no enseña
+  // números. Specs en 0 = por confirmar con el cliente (no se publican mientras estén en "coming-soon").
   {
-    id: "lager-frontera",
-    slug: "lager-de-la-frontera",
-    name: "Lager de la Frontera",
-    style: "Lager mexicana",
-    tagline: "Clara, seca y bien fría: la que pide Juárez a las cuatro de la tarde.",
+    id: "goat-ipa",
+    slug: "goat-ipa",
+    name: "GOAT IPA",
+    style: "India Pale Ale",
+    tagline: "El sabor que deja huella.",
     description:
-      "Una lager limpia y ligera para el calor del desierto. Malta pilsner, lúpulo discreto y un final seco que deja lugar para otra. Todavía en el fermentador.",
-    specs: { abv: 4.5, ibu: 15, srm: 3, volumeMl: 355 },
+      "La IPA de la casa: dorada, lupulada y con el carácter de la cabra. Receta, números y fecha de salida por confirmar.",
+    specs: { abv: 0, ibu: 0, srm: 0, volumeMl: 355 },
     notes: [],
     ingredients: [],
     pairings: [],
@@ -109,50 +109,54 @@ export const beers: Beer[] = [
     status: "coming-soon",
     translations: {
       en: {
-        name: "Border Lager",
-        style: "Mexican lager",
-        tagline: "Pale, dry and ice cold: what Juárez asks for at four in the afternoon.",
+        style: "India Pale Ale",
+        tagline: "A taste that leaves its mark.",
         description:
-          "A clean, light lager for desert heat. Pilsner malt, quiet hops and a dry finish that leaves room for another. Still in the fermenter.",
+          "The house IPA: golden, hoppy and with the goat's character. Recipe, numbers and release date to be confirmed.",
         imageAlt: "Bottle silhouette: coming soon",
       },
     },
   },
   {
-    id: "ipa-desierto",
-    slug: "ipa-del-desierto",
-    name: "IPA del Desierto",
-    style: "West Coast IPA",
-    tagline: "Amarga como el sol de julio, con aroma a pino y toronja.",
+    // Ficha oficial que mandó el cliente (2026-12-15). En Clamatos Los Suggars se sirve como "Lager de la Casa".
+    id: "tex-mex-lager",
+    slug: "tex-mex-lager",
+    name: "Tex-Mex Lager",
+    style: "Tex-Mex Lager",
+    tagline: "Cerveza de la frontera.",
     description:
-      "Una IPA de la costa oeste con acento fronterizo: amargor firme, cuerpo seco y lúpulos de pino y cítrico. Todavía en el fermentador.",
-    specs: { abv: 6.5, ibu: 60, srm: 6, volumeMl: 355 },
+      "De cuerpo ligero y fácil de beber, con aroma y sabor a maíz al estilo Mexican Lager. El arroz le da un final seco y limpio, como el de una American Lager. Ya la sirven de barril como «Lager de la Casa» en Clamatos Los Suggars.",
+    specs: { abv: 5, ibu: 13, srm: 0, volumeMl: 355 },
     notes: [],
     ingredients: [],
     pairings: [],
     serving: "",
-    image: comingSoonImage,
+    image: {
+      src: "/media/beers/tex-mex-lager.jpg",
+      alt: "Botella de 355 ml de Tex-Mex Lager, dorada, con la etiqueta negra y el óvalo cobrizo de la cabra",
+      width: 600,
+      height: 1200,
+    },
     status: "coming-soon",
     translations: {
       en: {
-        name: "Desert IPA",
-        style: "West Coast IPA",
-        tagline: "Bitter as the July sun, with a nose of pine and grapefruit.",
+        style: "Tex-Mex Lager",
+        tagline: "A border beer.",
         description:
-          "A West Coast IPA with a border accent: firm bitterness, dry body and pine-and-citrus hops. Still in the fermenter.",
-        imageAlt: "Bottle silhouette: coming soon",
+          "Light-bodied and easy drinking, with the corn aroma and flavor of a Mexican lager. Rice gives it a dry, clean finish, like an American lager. Already on tap as the \"Lager de la Casa\" at Clamatos Los Suggars.",
+        imageAlt: "355 ml bottle of Tex-Mex Lager, golden, with the black label and the copper goat oval",
       },
     },
   },
   {
-    id: "ambar-piloncillo",
-    slug: "ambar-de-piloncillo",
-    name: "Ámbar de Piloncillo",
-    style: "Amber ale con piloncillo",
-    tagline: "Caramelo de piloncillo y malta tostada, para cuando refresca la noche.",
+    id: "blonde-melon",
+    slug: "blonde-ale-de-melon",
+    name: "Blonde Ale de Melón",
+    style: "Blonde Ale con melón honeydew",
+    tagline: "Dorada, ligera y con un perfil frutal que se aleja de los tonos oscuros.",
     description:
-      "Una ámbar redonda con piloncillo de cono: caramelo, pan tostado y un amargor que solo acompaña. Todavía en el fermentador.",
-    specs: { abv: 5.5, ibu: 25, srm: 14, volumeMl: 355 },
+      "Una blonde ale con melón honeydew: amargor suave, aroma frutal y una apariencia que invita a probarla. Nombre final y fecha por confirmar.",
+    specs: { abv: 0, ibu: 18, srm: 0, volumeMl: 355 },
     notes: [],
     ingredients: [],
     pairings: [],
@@ -161,11 +165,11 @@ export const beers: Beer[] = [
     status: "coming-soon",
     translations: {
       en: {
-        name: "Piloncillo Amber",
-        style: "Amber ale with piloncillo",
-        tagline: "Piloncillo caramel and toasted malt, for when the night cools down.",
+        name: "Honeydew Blonde Ale",
+        style: "Blonde ale with honeydew melon",
+        tagline: "Golden, light and fruity, a long way from the dark side.",
         description:
-          "A round amber ale with cone piloncillo: caramel, toasted bread and bitterness that just tags along. Still in the fermenter.",
+          "A blonde ale with honeydew melon: gentle bitterness, fruity aroma and a look that invites a sip. Final name and date to be confirmed.",
         imageAlt: "Bottle silhouette: coming soon",
       },
     },

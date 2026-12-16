@@ -32,6 +32,12 @@ export const instagram = {
   linkInBio: "https://linktr.ee/Simpleisgreatnessmx",
   /** Historias destacadas del perfil, para referencia del contenido. */
   highlights: ["Bierstacheln", "Beer science"],
+  /** Reels de reseña (cuenta aliada @cienciacervecera.2026) para enlazar desde el sitio. */
+  featuredReels: [
+    { title: "Mezquite Stout", url: "https://www.instagram.com/reel/Dga3qwKiwyH/" },
+    { title: "Blonde Ale de Melón", url: "https://www.instagram.com/reel/Dga38CsCJBV/" },
+    { title: "Mezquite Stout · Cata a fondo", url: "https://www.instagram.com/p/DgoTievGAbJ/" },
+  ],
   /** Cuántos posts mostrar como máximo. */
   limit: 5,
   /** Posts destacados a mano (se usan cuando no hay token o la API falla). */
@@ -43,6 +49,6 @@ export const instagram = {
     { src: "/media/ingredients.png", altKey: 2 },
     { src: "/media/pairing-carne-asada.png", altKey: 3 },
     { src: "/media/desert-border.png", altKey: 4 },
-    { src: "/media/pairing-chocolate.png", altKey: 5 },
+    { src: "/media/splash.png", altKey: 5 },
   ],
 } as const;

@@ -1,4 +1,3 @@
-import InstagramFloat from "@/components/ui/InstagramFloat";
 import { Suspense, type ReactNode } from "react";
 import SmoothScroll from "@/components/providers/SmoothScroll";
 import Header from "@/components/Header";
@@ -51,7 +50,6 @@ export default async function SiteShell({ locale, children }: { locale: Locale; 
           {/* Leen la ruta (usePathname): dentro de Suspense, igual que Analytics. */}
           <Suspense fallback={null}>
             <SoundToggle />
-            <InstagramFloat />
             <MobileCartBar />
             <LegalShield />
           </Suspense>

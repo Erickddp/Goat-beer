@@ -7,9 +7,8 @@ import { gsap, ScrollTrigger, SplitText } from "@/lib/gsap";
 import { useT } from "@/lib/i18n/client";
 
 const IMAGES: Record<string, string | null> = {
-  chocolate: "/media/pairing-chocolate.png",
   "carne-asada": "/media/pairing-carne-asada.png",
-  mole: "/media/pairing-mole.png",
+  "despues-del-trabajo": "/media/kf-04-overflow.jpg",
 };
 
 /**

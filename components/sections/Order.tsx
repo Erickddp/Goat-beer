@@ -96,7 +96,7 @@ export default function Order() {
         </p>
 
         {/* Zona y redes: dos datos, sin cajas; los separa una sola línea dorada. */}
-        <dl data-order-fade className="mt-20 grid w-full max-w-3xl gap-10 text-left sm:grid-cols-2 sm:gap-0">
+        <dl data-order-fade className="mt-20 grid w-full max-w-5xl gap-10 text-left sm:grid-cols-2 sm:gap-y-10 lg:grid-cols-3 lg:gap-0">
           <div className="sm:pr-10">
             <dt className="flex items-center gap-2 text-eyebrow text-foam-muted">
               <PinIcon className="size-4 text-gold" />
@@ -107,7 +107,31 @@ export default function Order() {
               <span className="mt-2 block text-foam-muted">{t.site.deliveryNotes}</span>
             </dd>
           </div>
-          <div className="sm:border-l sm:border-gold/25 sm:pl-10">
+          {site.onTap.length > 0 && (
+            <div className="sm:border-l sm:border-gold/25 sm:pl-10 lg:pr-10">
+              <dt className="text-eyebrow text-foam-muted">{t.order.onTap}</dt>
+              <dd className="mt-3 space-y-2">
+                {site.onTap.map((place) => (
+                  <span key={place.name} className="block">
+                    {place.instagram ? (
+                      <a
+                        href={place.instagram}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-display text-3xl font-light text-foam underline-offset-4 hover:underline"
+                      >
+                        {place.name}
+                      </a>
+                    ) : (
+                      <span className="font-display text-3xl font-light text-foam">{place.name}</span>
+                    )}
+                    <span className="mt-2 block text-foam-muted">{t.order.onTapNote}</span>
+                  </span>
+                ))}
+              </dd>
+            </div>
+          )}
+          <div className="lg:border-l lg:border-gold/25 lg:pl-10">
             <dt className="text-eyebrow text-foam-muted">{t.order.follow}</dt>
             <dd className="mt-3">
               <SocialLinks withLabels pendingLabel={t.order.socialPending} />
