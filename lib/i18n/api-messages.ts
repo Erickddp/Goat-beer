@@ -66,6 +66,8 @@ const es = {
   reviewName: "¿Con qué nombre la publicamos? (p. ej. Ana R.)",
   reviewNameOnly: "Solo tu nombre, sin correos ni enlaces.",
   reviewConsent: "Necesitamos tu permiso para publicarla.",
+  reviewInstagram: "Escribe solo tu usuario de Instagram, p. ej. @tuusuario.",
+  reviewPhoto: "No pudimos usar esa foto. Prueba con otra.",
 };
 
 export type ApiMessages = typeof es;
@@ -128,6 +130,8 @@ const en: ApiMessages = {
   reviewName: "What name should we publish it under? (e.g. Ana R.)",
   reviewNameOnly: "Just your name, no emails or links.",
   reviewConsent: "We need your permission to publish it.",
+  reviewInstagram: "Just your Instagram username, e.g. @yourname.",
+  reviewPhoto: "We couldn't use that photo. Try another one.",
 };
 
 const MESSAGES: Record<Locale, ApiMessages> = { es, en };

@@ -300,7 +300,7 @@ export async function sendBusinessAlert(html: string): Promise<boolean | null> {
 // ------------------------------------------------------------- reseñas
 
 /** Avisa al negocio que hay una reseña por aprobar (Telegram y n8n). Nunca lanza. */
-export async function notifyReview(r: { id: string; rating: number; authorName: string; body: string; orderNumber: string }): Promise<void> {
+export async function notifyReview(r: { id: string; rating: number; authorName: string; body: string; orderNumber: string | null; hasPhoto: boolean }): Promise<void> {
   const adminUrl = `${siteUrl()}/admin`;
   const results = await Promise.allSettled([
     sendBusinessAlert(reviewText(r, adminUrl)),
@@ -311,7 +311,7 @@ export async function notifyReview(r: { id: string; rating: number; authorName: 
 
 export interface ReviewNotification {
   event: "review.created";
-  review: { id: string; rating: number; authorName: string; body: string; orderNumber: string };
+  review: { id: string; rating: number; authorName: string; body: string; orderNumber: string | null; hasPhoto: boolean };
   adminUrl: string;
 }
 

@@ -32,7 +32,7 @@ export default function HomePage({ locale }: { locale: Locale }) {
       <Ingredients />
       <Pairing />
       <Shop locale={locale} />
-      <ReviewsSection />
+      <ReviewsSection locale={locale} />
       <InstagramSection />
       <Order />
     </main>

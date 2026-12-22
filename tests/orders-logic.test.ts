@@ -315,7 +315,7 @@ test("reseña: valida estrellas, texto, nombre autorizado y permiso; sin enlaces
   const ok = parseReviewInput({ rating: 5, body: "  Sabrosa y bien fría,\n llegó rapidísimo. ", authorName: " Ana  R. ", city: "", consent: true, productId: "mezquite-stout-6" });
   assert.deepEqual(ok, {
     ok: true,
-    value: { rating: 5, body: "Sabrosa y bien fría,\n llegó rapidísimo.", authorName: "Ana R.", city: null, productId: "mezquite-stout-6" },
+    value: { rating: 5, body: "Sabrosa y bien fría,\n llegó rapidísimo.", authorName: "Ana R.", city: null, productId: "mezquite-stout-6", beerId: null, instagram: null, photo: null, avatar: null },
   });
   const bad = parseReviewInput({ rating: 6, body: "corta", authorName: "x", consent: false });
   assert.equal(bad.ok, false);

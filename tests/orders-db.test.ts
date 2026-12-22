@@ -709,6 +709,33 @@ test("reseñas: solo pedidos entregados, una por pedido, moderación con bitáco
   assert.ok((await reviews.reviewCounts()).published >= 1);
 });
 
+test("reseña abierta: sin pedido no es verificada, y su foto solo es pública al publicarla", { skip }, async () => {
+  const reviews = await import("../lib/reviews/repo.ts");
+  const photo = { data: new Uint8Array([0xff, 0xd8, 1, 2, 3]), width: 800, height: 600 };
+  const sent = await reviews.submitOpenReview({
+    rating: 4, body: "La probé en Los Suggars.", authorName: "Luz P.", city: null, productId: null,
+    beerId: "no-existe", instagram: "luz.p", photo, avatar: null,
+  });
+  assert.ok(sent.ok);
+  if (!sent.ok) return;
+  const row = (await reviews.listReviews("pending")).find((r) => r.id === sent.id)!;
+  assert.deepEqual([row.order_number, row.beer_name, row.has_photo, row.has_avatar], [null, null, true, false]);
+  assert.equal(await reviews.reviewPhoto(sent.id, "photo", true), null, "por aprobar: no es pública");
+  assert.deepEqual(new Uint8Array((await reviews.reviewPhoto(sent.id, "photo", false))!), photo.data);
+
+  await reviews.moderateReview(sent.id, "published", null);
+  assert.ok(await reviews.reviewPhoto(sent.id, "photo", true));
+  const pub = (await reviews.queryPublishedReviews()).find((r) => r.id === sent.id)!;
+  assert.equal(pub.verifiedPurchase, false);
+  assert.equal(pub.instagram, "luz.p");
+  assert.deepEqual(pub.photo, { src: `/api/reviews/${sent.id}/photo`, width: 800, height: 600 });
+
+  assert.deepEqual(await reviews.deleteReview(sent.id), { ok: false, reason: "not_hidden" });
+  await reviews.moderateReview(sent.id, "rejected", null);
+  assert.deepEqual(await reviews.deleteReview(sent.id), { ok: true });
+  assert.equal(await reviews.reviewPhoto(sent.id, "photo", false), null);
+});
+
 test("reporte semanal: semana anterior completa en hora de Juárez, contra la previa, clientes nuevos y que repiten", { skip }, async () => {
   const { weeklyReport } = await import("../lib/reports/weekly.ts");
   const mk = async (key: string, phone: string, paidAt: string) => {

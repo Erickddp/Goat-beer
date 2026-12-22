@@ -52,7 +52,7 @@ async function BeerContent({ slug, locale }: { slug: Promise<string>; locale: Lo
   const [ratings, published] = await Promise.all([getRatings(), getPublishedReviews()]);
   const mine = ratings.filter((r) => ids.has(r.productId));
   const count = mine.reduce((a, r) => a + r.count, 0);
-  // Estrellas en Google solo con suficientes reseñas reales (las mismas que el home exige para mostrarlas).
+  // Estrellas en Google solo con suficientes reseñas reales de compras verificadas (REVIEWS_MIN_TO_SHOW).
   const rating = count >= config.reviewsMinToShow() ? { count, average: mine.reduce((a, r) => a + r.sum, 0) / count } : null;
 
   const jsonLd = productJsonLd(

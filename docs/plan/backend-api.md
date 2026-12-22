@@ -145,13 +145,20 @@ API: `GET /api/admin/overview`, `GET|PATCH /api/admin/settings` (`{ "paused": tr
 `PATCH /api/admin/items/[id]` con `addStock` o `lowStockAt`. `GET /api/catalog` incluye `store` para un front nuevo.
 
 ### Reseñas reales
-- Solo quien recibió su pedido: al marcarlo **Entregado**, el mensaje al cliente lleva `…/pedido/<token>#resena` y esa
+- **Compra verificada**, quien recibió su pedido: al marcarlo **Entregado**, el mensaje al cliente lleva `…/pedido/<token>#resena` y esa
   página muestra el formulario (estrellas, texto, nombre con el que se publica, ciudad y casilla de autorización).
   Una por pedido, sin enlaces ni correos; `POST /api/orders/[token]/review` (10 por hora por IP).
+- **Sin pedido**, quien compró por Instagram, WhatsApp o en un punto de venta: botón "Dejar mi reseña" del home o el
+  enlace directo `/#opinar` (para DM o QR). `POST /api/reviews` (5 por hora por IP, campo trampa, máximo 200 por
+  aprobar). Nunca lleva "compra verificada" ni cuenta para las estrellas de Google.
+- **Foto y perfil** (opcionales): foto, foto de perfil y usuario de Instagram. El navegador reduce las fotos a JPEG y el
+  servidor las revisa y les quita los metadatos. Viven en Postgres (`review_photos`), sin servicio ni llave extra, y
+  entran en los respaldos. `GET /api/reviews/[id]/photo|avatar` solo da las publicadas; el panel usa
+  `GET /api/admin/reviews/[id]/photo|avatar`.
 - Entran **por aprobar** y avisan al negocio (Telegram y n8n `review.created`). En `/admin` → Resumen → Reseñas se
   **publican tal cual u ocultan** (el texto nunca se edita); queda en la bitácora (entidad `review`).
-- El home muestra las publicadas (marcadas "compra verificada") desde `REVIEWS_MIN_TO_SHOW` (3); antes, las tarjetas
-  "Ejemplo". API: `GET /api/admin/reviews?status=pending|published|rejected|all`, `PATCH /api/admin/reviews/[id]`.
+- El home muestra las publicadas desde la primera; sin ninguna, una invitación a opinar. Una oculta se puede borrar para
+  siempre con sus fotos (`DELETE /api/admin/reviews/[id]`). API: `GET /api/admin/reviews?status=pending|published|rejected|all`, `PATCH /api/admin/reviews/[id]`.
 
 ### Exportar pedidos y reporte semanal
 - `/admin` → Resumen → **Descargar pedidos (CSV)**: rango de fechas (hora del negocio), solo cobrados o todos. Una fila por

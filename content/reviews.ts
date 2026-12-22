@@ -1,6 +1,5 @@
 /**
- * Reseñas. En la preview NO hay reseñas reales: `reviews` va vacío y la UI muestra
- * `reviewPlaceholders`, tarjetas esqueleto marcadas claramente como "Ejemplo".
+ * Reseñas. Las reales viven en la base y se aprueban en el panel; sin ninguna, el home invita a dejar la primera.
  * No inventar nombres ni testimonios que parezcan reales.
  */
 
@@ -19,22 +18,13 @@ export interface Review {
   source: ReviewSource;
   verifiedPurchase?: boolean;
   city?: string;
+  /** Cerveza que reseña. */
+  beerId?: string;
+  /** Usuario de Instagram que la persona quiso mostrar, sin @. */
+  instagram?: string;
+  photo?: { src: string; width: number; height: number };
+  avatarSrc?: string;
 }
 
 /** Reseñas reales. Se llenan desde CMS/DB cuando existan. */
 export const reviews: Review[] = [];
-
-export interface ReviewPlaceholder {
-  id: string;
-  /** Siempre true: la UI debe mostrar la etiqueta "Ejemplo". */
-  isExample: true;
-  rating: Review["rating"];
-  /** Texto genérico que describe el formato, no un testimonio. */
-  hint: string;
-}
-
-export const reviewPlaceholders: ReviewPlaceholder[] = [
-  { id: "ejemplo-1", isExample: true, rating: 5, hint: "Aquí aparecerá la opinión de un cliente real sobre el sabor." },
-  { id: "ejemplo-2", isExample: true, rating: 5, hint: "Aquí aparecerá una reseña verificada sobre el maridaje." },
-  { id: "ejemplo-3", isExample: true, rating: 4, hint: "Aquí aparecerá una reseña sobre la experiencia de compra." },
-];
