@@ -5,6 +5,15 @@ import CatalogPanel from "./CatalogPanel";
 import OverviewPanel from "./OverviewPanel";
 import StatsPanel from "./StatsPanel";
 import AccessPanel from "./AccessPanel";
+import InstallApp from "@/components/ui/InstallApp";
+
+/** Para que el dueño tenga el panel como app en su teléfono (atajo "Panel" al mantener presionado el ícono). */
+const INSTALL_COPY = {
+  title: "Panel en tu teléfono",
+  body: "Instala la app y entra al panel desde la pantalla de inicio.",
+  button: "Instalar app",
+  iosHint: "En Safari toca Compartir (el cuadro con la flecha) y luego \"Agregar a inicio\".",
+};
 
 type Section = "resumen" | "pedidos" | "tienda" | "estadisticas" | "ajustes";
 const SECTION_LABEL: Record<Section, string> = { resumen: "Resumen", pedidos: "Pedidos", tienda: "Tienda", estadisticas: "Estadísticas", ajustes: "Ajustes" };
@@ -378,6 +387,7 @@ function Orders({ onExpired, onLogout }: { onExpired: () => void; onLogout: () =
           <h1 className="mt-2 font-display text-display-md font-light">
             {SECTION_LABEL[section]}
           </h1>
+          <InstallApp copy={INSTALL_COPY} className="mt-4" />
         </div>
         <div className="flex flex-wrap gap-2">
           <div role="group" aria-label="Sección" className="flex rounded-md border border-gold/30 p-1">

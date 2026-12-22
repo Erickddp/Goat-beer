@@ -446,6 +446,12 @@ const en: Dictionary = {
     rules: "Sales rules and permits",
     rights: "All rights reserved.",
     legalNav: "Legal",
+    install: {
+      title: "App",
+      body: "Keep the goat one tap away: install Drunk G.O.A.T. on your home screen. No app store needed.",
+      button: "Install app",
+      iosHint: "In Safari, tap Share (the square with the arrow), then \"Add to Home Screen\".",
+    },
   },
   legal: {
     updated: (date: string) => `Last updated: ${date}`,

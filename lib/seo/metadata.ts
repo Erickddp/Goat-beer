@@ -14,6 +14,8 @@ export function rootMetadata(locale: Locale): Metadata {
     title: { default: title, template: `%s · ${site.brand}` },
     description: t.site.description,
     applicationName: site.brand,
+    // iPhone: abrir a pantalla completa al agregarla a inicio (el ícono sale de app/apple-icon.png).
+    appleWebApp: { capable: true, title: "Drunk G.O.A.T.", statusBarStyle: "black-translucent" },
     keywords: [...t.meta.keywords],
     openGraph: {
       type: "website",
