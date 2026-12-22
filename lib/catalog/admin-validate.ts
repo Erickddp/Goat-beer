@@ -94,7 +94,7 @@ export function parseProductPatch(body: unknown): Parsed<ProductPatch> {
   const out: ProductPatch = {};
   if (has(b, "priceCents")) {
     if (b.priceCents !== null && !isCents(b.priceCents, MAX_PRICE_CENTS)) {
-      return { ok: false, error: "Precio inválido: centavos enteros entre 0 y 5,000,000." };
+      return { ok: false, error: "Precio inválido: debe estar entre $0 y $50,000." };
     }
     out.priceCents = b.priceCents as number | null;
   }
@@ -289,9 +289,13 @@ export function parseZonePatch(body: unknown, creating = false): Parsed<ZonePatc
   return { ok: true, value: out };
 }
 
-/** "$65.00", "65", "1,250.5" → centavos. Vacío → null (por confirmar). Inválido → undefined. */
+/**
+ * "$65.00", "65", "1,250.5" → centavos. Vacío → null (por confirmar). Inválido → undefined.
+ * La coma separa miles ("1,250"), salvo al final con uno o dos dígitos: "80,50" son $80.50, no $8,050.
+ */
 export function pesosToCents(input: string): number | null | undefined {
-  const s = input.replace(/[$\s,]/g, "");
+  const raw = input.replace(/[$\s]/g, "");
+  const s = /^\d+,\d{1,2}$/.test(raw) ? raw.replace(",", ".") : raw.replace(/,(?=\d{3}(\D|$))/g, "");
   if (s === "") return null;
   if (!/^\d+(\.\d{1,2})?$/.test(s)) return undefined;
   return Math.round(Number(s) * 100);

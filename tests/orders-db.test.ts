@@ -206,6 +206,18 @@ test("admin: filtro por varios estados, marca de revisión y resumen diario", { 
   assert.ok((counts.byStatus.paid ?? 0) >= 1 && (counts.byStatus.preparing ?? 0) >= 1);
 });
 
+test("admin: buscar por nombre, teléfono o número de pedido, sin tomar % como comodín", { skip }, async () => {
+  const created = await repo.createOrder(input("buscar-1", 1, "t-free", { phone: "5216561239876" }), "manual");
+  assert.ok(created.ok);
+  const id = created.order.id;
+  const finds = async (search: string) => (await repo.listOrders({ search, limit: 200 })).some((o) => o.id === id);
+  assert.ok(await finds("prueba auto"));
+  assert.ok(await finds("(656) 123-9876"));
+  assert.ok(await finds(`#${id.slice(0, 6).toUpperCase()}`));
+  assert.ok(!(await finds("nadie con ese nombre")));
+  assert.equal((await repo.listOrders({ search: "%" })).length, 0);
+});
+
 test("catálogo desde el panel: precio, stock contra apartado, quitar control y bitácora", { skip }, async () => {
   const admin = await import("../lib/catalog/admin.ts");
   await sql`delete from admin_audit`;

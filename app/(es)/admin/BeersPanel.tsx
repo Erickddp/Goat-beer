@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { pesosToCents } from "@/lib/catalog/admin-validate";
-import { input, saveBtn, slug, type Api } from "./styles";
+import { input, saveBtn, slug, type Api, type OnSaved } from "./styles";
 import type { Item, Product } from "./CatalogPanel";
 import ImageUpload, { type UploadedImage } from "./ImageUpload";
 import { translationProgress, type BeerTranslation } from "@/lib/catalog/localize";
@@ -60,6 +60,9 @@ const textToNotes = (t: string) =>
     });
 const sameNotes = (a: Note[], t: string) => notesToText(a) === notesToText(textToNotes(t) as Note[]);
 
+/** "6,5" y "6.5" valen igual: el teclado del celular en español pone coma. */
+const decimal = (s: string) => Number(s.trim().replace(",", "."));
+
 export default function BeersPanel({
   beers,
   products,
@@ -71,7 +74,7 @@ export default function BeersPanel({
   products: Product[];
   items: Item[];
   api: Api;
-  onSaved: () => void;
+  onSaved: OnSaved;
 }) {
   return (
     <section aria-labelledby="cat-beers">
@@ -110,7 +113,7 @@ function BeerEditor({
   products: Product[];
   items: Item[];
   api: Api;
-  onSaved: () => void;
+  onSaved: OnSaved;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -148,12 +151,12 @@ function BeerEditor({
   const setEn = (k: keyof typeof e) => (ev: { target: { value: string } }) => setE((x) => ({ ...x, [k]: ev.target.value }));
   const [image, setImage] = useState<UploadedImage | null>(b.image);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
 
   const specsFilled = f.abv !== "" || f.ibu !== "" || f.srm !== "";
   const specs = specsFilled
-    ? { abv: Number(f.abv), ibu: Number(f.ibu), srm: Number(f.srm), volumeMl: Number(f.volumeMl) }
+    ? { abv: decimal(f.abv), ibu: decimal(f.ibu), srm: decimal(f.srm), volumeMl: decimal(f.volumeMl) }
     : null;
   const specsDirty = JSON.stringify(specs) !== JSON.stringify(b.specs ?? null);
 
@@ -195,10 +198,9 @@ function BeerEditor({
     setMsg(null);
     try {
       await api(`/api/admin/beers/${b.id}`, { method: "PATCH", body: JSON.stringify(body) });
-      setMsg({ ok: true, text: "Guardado." });
-      onSaved();
+      onSaved(f.name.trim());
     } catch (e) {
-      setMsg({ ok: false, text: (e as Error).message });
+      setMsg((e as Error).message);
     }
     setBusy(false);
   };
@@ -377,8 +379,8 @@ function BeerEditor({
       )}
 
       {msg && (
-        <p role={msg.ok ? "status" : "alert"} className={`mt-3 text-sm ${msg.ok ? "text-gold-soft" : "text-ruby-bright"}`}>
-          {msg.text}
+        <p role="alert" className="mt-3 text-sm text-ruby-bright">
+          {msg}
         </p>
       )}
       {dirty && (
@@ -391,7 +393,7 @@ function BeerEditor({
 }
 
 /** Alta rápida de presentación: botellas, etiqueta, precio y de qué pieza sale. Nace oculta para revisarla. */
-function NewPresentation({ beer, items, api, onSaved }: { beer: Beer; items: Item[]; api: Api; onSaved: () => void }) {
+function NewPresentation({ beer, items, api, onSaved }: { beer: Beer; items: Item[]; api: Api; onSaved: OnSaved }) {
   const [open, setOpen] = useState(false);
   const [units, setUnits] = useState("6");
   const [label, setLabel] = useState("");
@@ -492,7 +494,7 @@ function NewPresentation({ beer, items, api, onSaved }: { beer: Beer; items: Ite
 }
 
 /** Alta de cerveza o sabor. Nace "Próximamente": se anuncia en la tienda sin venderse hasta tener presentaciones. */
-function NewBeer({ beers, api, onSaved }: { beers: Beer[]; api: Api; onSaved: () => void }) {
+function NewBeer({ beers, api, onSaved }: { beers: Beer[]; api: Api; onSaved: OnSaved }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [line, setLine] = useState("");

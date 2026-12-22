@@ -19,6 +19,8 @@ export interface StatsPeriod {
   ordersPaid: number;
   revenueCents: number;
   whatsappClicks: number;
+  /** Clics a Instagram (perfil o DM). */
+  socialClicks: number;
 }
 
 export interface Stats {
@@ -32,7 +34,6 @@ export interface Stats {
   sources: { source: string; visits: number }[];
   devices: { device: "mobile" | "tablet" | "desktop"; visitors: number }[];
   products: { productId: string; name: string; carts: number; unitsSold: number }[];
-  socialClicks: number;
 }
 
 export async function getStats(days: number, now = new Date()): Promise<Stats> {
@@ -58,7 +59,8 @@ export async function getStats(days: number, now = new Date()): Promise<Stats> {
           count(*) filter (where name = 'pageview')::int as "pageviews",
           count(distinct (visitor, (created_at at time zone ${tz})::date)) filter (where name = 'add_to_cart')::int as "cartVisitors",
           count(distinct (visitor, (created_at at time zone ${tz})::date)) filter (where name = 'checkout_start')::int as "checkoutVisitors",
-          count(*) filter (where name = 'whatsapp_click')::int as "whatsappClicks"
+          count(*) filter (where name = 'whatsapp_click')::int as "whatsappClicks",
+          count(*) filter (where name = 'social_click')::int as "socialClicks"
         from analytics_events where created_at >= ${start} and created_at < ${stop}`,
       sql<{ created: number; paid: number; revenue: number }[]>`
         select
@@ -70,7 +72,7 @@ export async function getStats(days: number, now = new Date()): Promise<Stats> {
     return { ...ev, ordersCreated: ord.created, ordersPaid: ord.paid, revenueCents: ord.revenue };
   };
 
-  const [current, previous, daily, pages, sources, devices, products, [social]] = await Promise.all([
+  const [current, previous, daily, pages, sources, devices, products] = await Promise.all([
     period(b.start, end),
     period(b.prev, prevEnd),
     sql<Stats["daily"]>`
@@ -118,10 +120,7 @@ export async function getStats(days: number, now = new Date()): Promise<Stats> {
       from c full join s on s.product_id = c.product_id
       left join products p on p.id = coalesce(c.product_id, s.product_id)
       order by "unitsSold" desc, carts desc limit 10`,
-    sql<{ n: number }[]>`
-      select count(*)::int as n from analytics_events
-      where name = 'social_click' and created_at >= ${b.start} and created_at < ${end}`,
   ]);
 
-  return { days: n, from: b.from, to: b.to, current, previous, daily, pages, sources, devices, products, socialClicks: social.n };
+  return { days: n, from: b.from, to: b.to, current, previous, daily, pages, sources, devices, products };
 }

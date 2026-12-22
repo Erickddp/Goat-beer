@@ -7,7 +7,9 @@ import { useCart, useCartTotals } from "@/lib/cart/store";
 import { findProduct, useCatalog } from "@/lib/catalog/store";
 import { maxQtyForLine, productQuantities } from "@/lib/cart/logic";
 import { lineKey, mixSummary } from "@/lib/cart/mix";
+import { orderMessage } from "@/lib/cart/message";
 import { unitPriceFor } from "@/lib/catalog/tiers";
+import DmButton from "@/components/ui/DmButton";
 import Dialog from "@/components/ui/Dialog";
 import { CloseIcon, MinusIcon, PlusIcon, TrashIcon, ArrowIcon } from "@/components/ui/Icons";
 import { useLocale, useT } from "@/lib/i18n/client";
@@ -24,6 +26,14 @@ export default function CartDrawer() {
   const totals = useCartTotals();
   const qtyByProduct = productQuantities(lines);
   const subtotal = t.language.price(totals.subtotalCents);
+  /** Lo que aún no tiene precio no se puede cobrar en línea: se avisa aquí, no después de llenar los datos. */
+  const unpriced = [...qtyByProduct.keys()].map((id) => findProduct(products, id)).filter((p) => p?.priceCents === null);
+  const message = orderMessage(lines, products, {
+    greeting: t.site.whatsappCart,
+    subtotal: t.cart.subtotal,
+    priceTbd: t.shop.priceTbd,
+    money: t.language.price,
+  });
 
   const onCheckout = async () => {
     setPending(true);
@@ -135,7 +145,7 @@ export default function CartDrawer() {
                           <TrashIcon className="size-4" />
                         </button>
                       </div>
-                      <div className="mt-auto flex items-center justify-between pt-3">
+                      <div className="mt-auto flex items-center justify-between gap-3 pt-3">
                         <div
                           role="group"
                           aria-label={`${t.cart.quantity}: ${product.name}`}
@@ -162,7 +172,7 @@ export default function CartDrawer() {
                             <PlusIcon className="size-4" />
                           </button>
                         </div>
-                        <span className="font-display tabular-nums text-foam-muted">
+                        <span className={`text-right tabular-nums text-foam-muted ${lineTotal ? "font-display" : "text-sm"}`}>
                           {lineTotal ?? t.shop.priceTbd}
                         </span>
                       </div>
@@ -186,15 +196,23 @@ export default function CartDrawer() {
                   {checkoutError}
                 </p>
               )}
+              {unpriced.length > 0 && (
+                <p role="status" className="mt-3 rounded-md bg-gold/10 px-4 py-3 text-sm text-foam">
+                  {t.cart.pricePending(unpriced.map((p) => p!.name))}
+                </p>
+              )}
               <button
                 data-magnetic
                 type="button"
                 onClick={onCheckout}
-                disabled={pending || paused}
+                disabled={pending || paused || unpriced.length > 0}
                 className="mt-5 flex min-h-13 w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-gold px-6 font-semibold text-ink transition-[background-color,box-shadow] duration-200 hover:bg-gold-soft hover:shadow-gold-glow disabled:cursor-not-allowed disabled:opacity-70"
               >
                 {pending ? t.cart.checkingOut : t.cart.checkout}
               </button>
+              <DmButton message={message} className="mt-3">
+                {t.instagram.cartDmShort}
+              </DmButton>
             </footer>
           </>
         )}

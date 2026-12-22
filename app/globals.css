@@ -431,6 +431,10 @@ label {
   html[data-cartbar] .legal-shield {
     bottom: calc(5.25rem + env(safe-area-inset-bottom));
   }
+  /* Con algo en el carrito, "Ver carrito" ya es el botón de compra. */
+  html[data-cartbar] .hero-cta {
+    display: none;
+  }
   html[data-cartbar] .legal-notice {
     bottom: calc(9.25rem + env(safe-area-inset-bottom));
   }

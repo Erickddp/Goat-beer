@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import CatalogPanel from "./CatalogPanel";
 import OverviewPanel from "./OverviewPanel";
 import StatsPanel from "./StatsPanel";
 import AccessPanel from "./AccessPanel";
+import { input } from "./styles";
 
 type Section = "resumen" | "pedidos" | "tienda" | "estadisticas" | "ajustes";
 const SECTION_LABEL: Record<Section, string> = { resumen: "Resumen", pedidos: "Pedidos", tienda: "Tienda", estadisticas: "Estadísticas", ajustes: "Ajustes" };
@@ -101,14 +102,14 @@ const SOURCE: Record<string, string> = {
   telegram: "Telegram",
 };
 
-const TABS = [
+export const TABS = [
   { id: "todo", label: "Por atender", query: "status=paid,preparing" },
   { id: "route", label: "En camino", query: "status=shipped" },
   { id: "pending", label: "Esperando pago", query: "status=pending" },
   { id: "review", label: "Revisar", query: "review=1" },
   { id: "all", label: "Todos", query: "" },
 ] as const;
-type TabId = (typeof TABS)[number]["id"];
+export type TabId = (typeof TABS)[number]["id"];
 
 const DANGER: Status[] = ["cancelled", "refunded"];
 
@@ -299,6 +300,40 @@ function Orders({ onExpired, onLogout }: { onExpired: () => void; onLogout: () =
   const [selected, setSelected] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [section, setSection] = useState<Section>("resumen");
+  /** Lo que se escribe en el buscador y lo que ya se mandó a buscar (con una pausa entre teclas). */
+  const [search, setSearch] = useState("");
+  const [term, setTerm] = useState("");
+  const listTop = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const id = window.setTimeout(() => setTerm(search.trim()), 300);
+    return () => window.clearTimeout(id);
+  }, [search]);
+
+  const showTab = (id: TabId) => {
+    if (id !== tab) {
+      setLoading(true);
+      setOrders([]);
+      setTab(id);
+    }
+    setSelected(null);
+  };
+  /** Del Resumen a una sección; en pedidos, a la pestaña que corresponde al número que se tocó. */
+  const go = (s: Section, tabId?: TabId) => {
+    setSection(s);
+    if (tabId) {
+      setSearch("");
+      showTab(tabId);
+    }
+    window.scrollTo({ top: 0 });
+  };
+  /** En celular el detalle ocupa el lugar de la lista: se sube para que quede a la vista. */
+  const select = (id: string | null) => {
+    setSelected(id);
+    if (window.matchMedia("(max-width: 1023.98px)").matches) {
+      requestAnimationFrame(() => listTop.current?.scrollIntoView({ block: "start" }));
+    }
+  };
 
   const api = useCallback(
     async <T,>(path: string, init?: RequestInit): Promise<T> => {
@@ -332,7 +367,7 @@ function Orders({ onExpired, onLogout }: { onExpired: () => void; onLogout: () =
         const data = await api<{
           orders: OrderSummary[];
           counts: typeof counts;
-        }>(`/api/admin/orders?counts=1&limit=100${query ? `&${query}` : ""}`);
+        }>(`/api/admin/orders?counts=1&limit=100${term ? `&q=${encodeURIComponent(term)}` : query ? `&${query}` : ""}`);
         if (!alive) return;
         setOrders(data.orders);
         setCounts(data.counts);
@@ -352,7 +387,7 @@ function Orders({ onExpired, onLogout }: { onExpired: () => void; onLogout: () =
       alive = false;
       window.clearInterval(timer);
     };
-  }, [api, tab, reloadKey]);
+  }, [api, tab, term, reloadKey]);
 
   const badge = (id: TabId) => {
     if (!counts) return null;
@@ -423,13 +458,13 @@ function Orders({ onExpired, onLogout }: { onExpired: () => void; onLogout: () =
       </div>
 
       {section === "resumen" ? (
-        <OverviewPanel api={api} reloadKey={reloadKey} onGo={setSection} />
+        <OverviewPanel api={api} reloadKey={reloadKey} onGo={go} />
       ) : section === "estadisticas" ? (
-        <StatsPanel api={api} />
+        <StatsPanel api={api} reloadKey={reloadKey} />
       ) : section === "ajustes" ? (
         <AccessPanel api={api} reloadKey={reloadKey} />
       ) : section === "tienda" ? (
-        <CatalogPanel api={api} />
+        <CatalogPanel api={api} reloadKey={reloadKey} />
       ) : (
         <>
           <div role="tablist" aria-label="Filtrar pedidos" className="mt-8 flex gap-2 overflow-x-auto pb-2">
@@ -438,15 +473,13 @@ function Orders({ onExpired, onLogout }: { onExpired: () => void; onLogout: () =
                 key={t.id}
                 role="tab"
                 type="button"
-                aria-selected={tab === t.id}
+                aria-selected={!term && tab === t.id}
                 onClick={() => {
-                  if (t.id === tab) return;
-                  setLoading(true);
-                  setTab(t.id);
-                  setSelected(null);
+                  setSearch("");
+                  showTab(t.id);
                 }}
                 className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-pill border px-4 text-sm transition-colors ${
-                  tab === t.id ? "border-gold bg-gold/15 text-foam" : "border-foam/15 text-foam-muted hover:text-foam"
+                  !term && tab === t.id ? "border-gold bg-gold/15 text-foam" : "border-foam/15 text-foam-muted hover:text-foam"
                 }`}
               >
                 {t.label}
@@ -455,20 +488,36 @@ function Orders({ onExpired, onLogout }: { onExpired: () => void; onLogout: () =
             ))}
           </div>
 
+          <label className="mt-4 block max-w-md text-sm text-foam-muted">
+            Buscar en todos los pedidos
+            <input
+              type="search"
+              className={input}
+              value={search}
+              maxLength={60}
+              placeholder="Nombre, teléfono o número de pedido"
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setSelected(null);
+              }}
+            />
+          </label>
+
           {error && (
             <p role="alert" className="mt-4 rounded-md bg-ruby/25 px-4 py-3 text-sm text-foam">
               {error}
             </p>
           )}
 
-          <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_1.1fr]">
-            <ul className="space-y-3" aria-busy={loading}>
-              {!loading && orders.length === 0 && <li className="py-10 text-center text-foam-muted">Nada por aquí.</li>}
+          <div ref={listTop} className="mt-6 grid scroll-mt-24 gap-6 lg:grid-cols-[1fr_1.1fr]">
+            <ul className={`space-y-3 ${selected ? "max-lg:hidden" : ""}`} aria-busy={loading}>
+              {!loading && orders.length === 0 && <li className="py-10 text-center text-foam-muted">{term ? "Ningún pedido coincide." : "Nada por aquí."}</li>}
+              {loading && orders.length === 0 && <li className="py-10 text-center text-foam-muted">Cargando…</li>}
               {orders.map((o) => (
                 <li key={o.id}>
                   <button
                     type="button"
-                    onClick={() => setSelected(o.id)}
+                    onClick={() => select(o.id)}
                     aria-current={selected === o.id}
                     className={`w-full cursor-pointer rounded-md border p-4 text-left transition-colors ${
                       selected === o.id ? "border-gold bg-stout" : "border-foam/10 bg-stout/60 hover:border-gold/40"
@@ -491,7 +540,7 @@ function Orders({ onExpired, onLogout }: { onExpired: () => void; onLogout: () =
                     </div>
                     <div className="mt-1 text-xs text-foam-faint">
                       {when(o.created_at)} · {o.item_count} art. ·{" "}
-                      {o.payment_provider === "manual" ? "WhatsApp" : "Mercado Pago"}
+                      {o.payment_provider === "manual" ? "Cobro manual" : "Mercado Pago"}
                     </div>
                   </button>
                 </li>
@@ -504,7 +553,8 @@ function Orders({ onExpired, onLogout }: { onExpired: () => void; onLogout: () =
                 id={selected}
                 api={api}
                 onChanged={() => setReloadKey((k) => k + 1)}
-                onClose={() => setSelected(null)}
+                onClose={() => select(null)}
+                reloadKey={reloadKey}
               />
             ) : (
               <p className="hidden self-start rounded-md border border-dashed border-foam/15 p-8 text-center text-foam-muted lg:block">
@@ -523,11 +573,13 @@ function Detail({
   api,
   onChanged,
   onClose,
+  reloadKey,
 }: {
   id: string;
   api: <T>(path: string, init?: RequestInit) => Promise<T>;
   onChanged: () => void;
   onClose: () => void;
+  reloadKey: number;
 }) {
   const [data, setData] = useState<{
     order: OrderDetail;
@@ -559,7 +611,7 @@ function Detail({
     return () => {
       alive = false;
     };
-  }, [api, id]);
+  }, [api, id, reloadKey]);
 
   const patch = async (body: Record<string, unknown>, confirmText?: string) => {
     if (confirmText && !window.confirm(confirmText)) return;
@@ -580,8 +632,23 @@ function Detail({
     }
   };
 
+  const back = (
+    <button
+      type="button"
+      onClick={onClose}
+      className="-mt-2 mb-2 min-h-11 cursor-pointer text-sm text-gold underline-offset-4 hover:underline lg:hidden"
+    >
+      ← Volver a la lista
+    </button>
+  );
+
   if (!data) {
-    return <p className="text-foam-muted">{error ?? "Cargando…"}</p>;
+    return (
+      <div className="self-start">
+        {back}
+        <p className="text-foam-muted">{error ?? "Cargando…"}</p>
+      </div>
+    );
   }
   const o = data.order;
   const wa = `https://wa.me/${o.customer_phone}?text=${encodeURIComponent(`¡Hola, ${o.customer_name.split(" ")[0]}! Te escribimos de Drunk G.O.A.T. por tu pedido #${orderNumber(o.id)} 🐐`)}`;
@@ -590,6 +657,7 @@ function Detail({
 
   return (
     <article className="self-start rounded-md border border-gold/20 bg-stout p-5" aria-labelledby="order-detail-title">
+      {back}
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 id="order-detail-title" className="font-display text-2xl">
@@ -683,7 +751,7 @@ function Detail({
         </li>
       </ul>
       <p className="mt-2 text-xs text-foam-faint">
-        {o.payment_provider === "manual" ? "Pedido por WhatsApp (cobro manual)" : "Mercado Pago"}
+        {o.payment_provider === "manual" ? "Cobro manual (transferencia o al recibir)" : "Mercado Pago"}
         {o.payment_id && ` · pago ${o.payment_id}`}
         {o.payment_status && ` · ${o.payment_status}`}
       </p>
@@ -715,7 +783,9 @@ function Detail({
                       { status: s, note: note || undefined },
                       DANGER.includes(s)
                         ? `¿Marcar el pedido #${orderNumber(o.id)} como "${LABEL[s]}"? Si es Mercado Pago, el reembolso se hace en su panel.`
-                        : undefined,
+                        : s === "paid" && o.payment_provider === "mercadopago"
+                          ? `Mercado Pago todavía no confirma el pago del pedido #${orderNumber(o.id)}. Márcalo solo si ya viste el dinero. ¿Continuar?`
+                          : undefined,
                     )
                   }
                   className={`min-h-11 cursor-pointer rounded-md px-4 text-sm font-medium transition-colors disabled:cursor-wait disabled:opacity-60 ${
@@ -755,14 +825,6 @@ function Detail({
           ))}
         </ol>
       </details>
-
-      <button
-        type="button"
-        onClick={onClose}
-        className="mt-6 min-h-11 cursor-pointer text-sm text-foam-muted hover:text-foam lg:hidden"
-      >
-        ← Volver a la lista
-      </button>
     </article>
   );
 }

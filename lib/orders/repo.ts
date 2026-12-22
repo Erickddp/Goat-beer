@@ -118,9 +118,16 @@ export async function listOrders(opts: {
   needsReview?: boolean;
   limit?: number;
   before?: Date;
+  /** Nombre, teléfono o número de pedido (los primeros 6 caracteres del id). */
+  search?: string;
 }) {
   const sql = db();
   const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
+  // Comodines de LIKE escapados: "%" o "_" se buscan tal cual.
+  const like = (s: string) => `%${s.replace(/[\\%_]/g, "\\$&")}%`;
+  const search = opts.search?.trim() ?? "";
+  const digits = /^[\d\s()+-]+$/.test(search) ? search.replace(/\D/g, "") : "";
+  const number = search.replace(/^#/, "").toLowerCase();
   return sql<(OrderRow & { item_count: number })[]>`
     select o.*, coalesce((select sum(quantity) from order_items i where i.order_id = o.id), 0)::int as item_count
     from orders o
@@ -129,6 +136,13 @@ export async function listOrders(opts: {
       ${opts.statuses?.length ? sql`and o.status = any(${opts.statuses})` : sql``}
       ${opts.needsReview ? sql`and o.needs_review` : sql``}
       ${opts.before ? sql`and o.created_at < ${opts.before}` : sql``}
+      ${
+        search
+          ? sql`and (o.customer_name ilike ${like(search)}
+              ${digits.length >= 4 ? sql`or o.customer_phone like ${like(digits)}` : sql``}
+              ${/^[0-9a-f]{3,8}$/.test(number) ? sql`or o.id::text like ${`${number}%`}` : sql``})`
+          : sql``
+      }
     order by o.created_at desc
     limit ${limit}`;
 }

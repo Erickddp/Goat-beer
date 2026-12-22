@@ -1,13 +1,12 @@
 "use client";
 
-import { lineLabel } from "@/lib/cart/logic";
+import { orderMessage } from "@/lib/cart/message";
 import { useCart } from "@/lib/cart/store";
 import { whatsappUrl } from "@/content/site";
-import { findProduct, useCatalog } from "@/lib/catalog/store";
+import { useCatalog } from "@/lib/catalog/store";
 import Dialog from "@/components/ui/Dialog";
-import { useState } from "react";
-import { CloseIcon, InstagramGlyph, WhatsAppIcon } from "@/components/ui/Icons";
-import { instagram } from "@/content/instagram";
+import DmButton from "@/components/ui/DmButton";
+import { CloseIcon, WhatsAppIcon } from "@/components/ui/Icons";
 import { useT } from "@/lib/i18n/client";
 
 /**
@@ -19,15 +18,13 @@ export default function CheckoutModal() {
   const { checkoutOpen, closeCheckout, lines } = useCart();
   const products = useCatalog((s) => s.products);
 
-  const orderText = [
-    t.site.whatsappCart,
-    ...lines.map((l) => `• ${l.quantity} × ${lineLabel(l, findProduct(products, l.productId))}`),
-  ].join("\n");
+  const orderText = orderMessage(lines, products, {
+    greeting: t.site.whatsappCart,
+    subtotal: t.cart.subtotal,
+    priceTbd: t.shop.priceTbd,
+    money: t.language.price,
+  });
   const wa = whatsappUrl(orderText);
-  const [copied, setCopied] = useState(false);
-  const copyOrder = () => {
-    navigator.clipboard?.writeText(orderText).then(() => setCopied(true), () => {});
-  };
 
   return (
     <Dialog open={checkoutOpen} onClose={closeCheckout} labelledBy="checkout-title" variant="modal">
@@ -51,19 +48,9 @@ export default function CheckoutModal() {
         </h2>
         <p className="mt-4 text-foam-muted">{t.cart.checkoutSoonBody}</p>
 
-        <a
-          href={instagram.dmUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={copyOrder}
-          className="mt-8 flex min-h-14 items-center justify-center gap-3 rounded-md bg-[linear-gradient(100deg,#F58529_0%,#DD2A7B_45%,#8134AF_75%,#515BD4_100%)] px-6 font-semibold text-white shadow-[0_10px_30px_-10px_rgb(221_42_123/0.7)] transition-transform duration-200 hover:-translate-y-0.5"
-        >
-          <InstagramGlyph className="size-6" />
+        <DmButton message={orderText} variant="pill" className="mt-8">
           {t.instagram.cartDm}
-        </a>
-        <p role="status" className="mt-2 min-h-5 text-center text-sm text-foam-faint">
-          {copied ? t.instagram.cartCopied : ""}
-        </p>
+        </DmButton>
 
         <div className="mt-4 flex flex-col gap-3 sm:flex-row">
           {wa ? (

@@ -124,10 +124,10 @@ export default function ProductVolumeMix({
         </p>
         <ul className="mt-2 space-y-2">
           {s.tiers.map((t, i) => (
-            <li key={i} className="flex items-center gap-2 text-sm">
+            <li key={i} className="flex flex-wrap items-center gap-2 text-sm">
               <span className="text-foam-faint">Desde</span>
               <input
-                className={`${input} mt-0 w-16`}
+                className={`${input} mt-0 !w-16`}
                 inputMode="numeric"
                 aria-label="Desde cuántas"
                 value={t.qty}
@@ -142,7 +142,7 @@ export default function ProductVolumeMix({
               />
               <span className="text-foam-faint">a $</span>
               <input
-                className={`${input} mt-0 w-24`}
+                className={`${input} mt-0 !w-24`}
                 inputMode="decimal"
                 aria-label="Precio por unidad"
                 value={t.price}
@@ -210,7 +210,7 @@ export default function ProductVolumeMix({
             <label className="flex items-center gap-2 text-sm text-foam-muted">
               Botellas por paquete
               <input
-                className={`${input} mt-0 w-16`}
+                className={`${input} mt-0 !w-16`}
                 inputMode="numeric"
                 value={s.mixSize}
                 aria-invalid={

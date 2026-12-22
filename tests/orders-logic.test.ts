@@ -267,7 +267,7 @@ test("pedido en línea con demasiadas piezas se manda a mayoreo; cupón sin pist
   ];
   const r = parseCheckoutBody({ ...goodBody, lines });
   assert.equal(r.kind, "invalid");
-  assert.match(r.kind === "invalid" ? r.message : "", /WhatsApp/);
+  assert.match(r.kind === "invalid" ? r.message : "", /Instagram/);
   // Sin distinguir si el código existe, está pausado o vencido
   const msgs = (["not_found", "inactive", "expired", "not_started"] as const).map((reason) =>
     quoteErrorMessage([{ code: "coupon_invalid", reason }]),

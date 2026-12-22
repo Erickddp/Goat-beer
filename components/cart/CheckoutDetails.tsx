@@ -152,10 +152,23 @@ function DetailsForm() {
     return () => ctrl.abort();
   }, [form.zoneId, lines, coupon, quoteKey, locale]);
 
+  // Al volver con "Atrás" desde Mercado Pago, Safari y Chrome reviven la página tal cual: el botón no debe
+  // quedarse en "Apartando tu cerveza…", y el siguiente intento es un pedido nuevo.
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      setSubmitting(false);
+      idemKey.current = newKey();
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
+
   const set = useCallback(<K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
     const field = fieldOf(key);
     if (field) setErrors((e) => (e[field] ? { ...e, [field]: undefined } : e));
+    setMessage(null);
   }, []);
 
   const chooseMethod = (method: FormState["method"]) => {
@@ -249,6 +262,8 @@ function DetailsForm() {
   const hasDelivery = zones.some((z) => z.kind === "delivery");
   const methodZones = zones.filter((z) => z.kind === form.method);
   const okQuote = !quoting && quote?.ok ? quote : null;
+  /** Si no se puede cobrar (se agotó, falta para el mínimo), el motivo va junto al botón apagado, no solo en el resumen. */
+  const footerMessage = !quoting && quote && !quote.ok ? quote.message : message;
   const couponError = errors.couponCode ?? okQuote?.couponError ?? null;
 
   return (
@@ -575,15 +590,33 @@ function DetailsForm() {
             .
           </Check>
         </div>
+
+        {/* Va aquí y no en el pie fijo: en celular el pie se comía media pantalla y casi no se veía el formulario. */}
+        <div>
+          <p className="text-sm text-foam-faint">{online ? t.checkout.payOnlineNote : t.checkout.payManualNote}</p>
+          <button
+            type="button"
+            onClick={backToCart}
+            className="mt-3 min-h-11 cursor-pointer text-sm text-gold underline-offset-4 hover:underline"
+          >
+            {t.checkout.back}
+          </button>
+          <p className="mt-2 text-xs text-foam-faint">{t.checkout.legal}</p>
+        </div>
       </div>
 
-      <footer className="border-t border-gold/10 px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5">
-        {message && (
+      <footer className="border-t border-gold/10 px-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
+        {footerMessage && (
           <p role="alert" tabIndex={-1} className="mb-4 rounded-md bg-ruby/25 px-4 py-3 text-sm text-foam outline-none">
-            {message}
+            {footerMessage}
           </p>
         )}
-        <p className="mb-4 text-sm text-foam-faint">{online ? t.checkout.payOnlineNote : t.checkout.payManualNote}</p>
+        {okQuote && (
+          <p className="mb-3 flex items-baseline justify-between text-sm text-foam-muted">
+            {t.checkout.total}
+            <span className="font-display text-xl tabular-nums text-foam">{t.language.price(okQuote.totalCents)}</span>
+          </p>
+        )}
         <button
           type="submit"
           disabled={submitting || (!quoting && quote !== null && !quote.ok)}
@@ -593,14 +626,6 @@ function DetailsForm() {
           {submitting ? t.checkout.submitting : online ? t.checkout.payOnline : t.checkout.payManual}
           {!submitting && <ArrowIcon className="size-4" />}
         </button>
-        <button
-          type="button"
-          onClick={backToCart}
-          className="mt-3 min-h-11 w-full cursor-pointer rounded-md text-sm text-foam-muted transition-colors hover:text-foam"
-        >
-          {t.checkout.back}
-        </button>
-        <p className="mt-2 text-center text-xs text-foam-faint">{t.checkout.legal}</p>
       </footer>
     </form>
   );

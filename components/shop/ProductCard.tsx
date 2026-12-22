@@ -10,6 +10,7 @@ import { useCatalog } from "@/lib/catalog/store";
 import { maxQtyFor, maxQtyForLine } from "@/lib/cart/logic";
 import { lineKey, mixCount, type MixSelection } from "@/lib/cart/mix";
 import type { Product } from "@/content/products";
+import DmButton from "@/components/ui/DmButton";
 import { CheckIcon, PlusIcon } from "@/components/ui/Icons";
 import { useLocale, useT } from "@/lib/i18n/client";
 import { pathFor } from "@/lib/i18n/config";
@@ -277,7 +278,7 @@ export default function ProductCard({ product, title, description, picker, beerL
             </Link>
           )}
 
-          <div className="mt-auto flex items-center justify-between gap-4 pt-6">
+          <div className="mt-auto flex flex-wrap items-center justify-between gap-4 pt-6">
             <span className={`font-display tabular-nums ${price ? "text-2xl text-foam" : "text-sm text-foam-muted"}`}>
               {available ? (price ?? t.shop.priceTbd) : ""}
             </span>
@@ -285,6 +286,8 @@ export default function ProductCard({ product, title, description, picker, beerL
               <span className="inline-flex min-h-12 items-center rounded-md border border-foam/20 px-5 text-sm text-foam-muted">
                 {t.shop.soldOut}
               </span>
+            ) : available && !price ? (
+              <DmButton message={t.instagram.askPriceMessage(product.name)}>{t.instagram.askPrice}</DmButton>
             ) : available ? (
               <button
                 data-magnetic

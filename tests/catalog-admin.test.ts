@@ -17,6 +17,11 @@ import {
 test("pesos a centavos: formatos comunes y vacío = por confirmar", () => {
   assert.equal(pesosToCents("$65"), 6500);
   assert.equal(pesosToCents("1,250.5"), 125050);
+  assert.equal(pesosToCents("1,250"), 125000);
+  // Coma decimal: antes "80,50" se guardaba como $8,050.
+  assert.equal(pesosToCents("80,50"), 8050);
+  assert.equal(pesosToCents("80,5"), 8050);
+  assert.equal(pesosToCents("1,25,0"), undefined);
   assert.equal(pesosToCents(" 350.00 "), 35000);
   assert.equal(pesosToCents(""), null);
   assert.equal(pesosToCents("abc"), undefined);

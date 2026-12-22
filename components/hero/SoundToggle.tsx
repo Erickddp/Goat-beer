@@ -35,7 +35,16 @@ export default function SoundToggle() {
     };
   }, []);
 
-  if (!visible || !onHome) return null;
+  // Pasada la portada ya no hay nada que oír: el botón se va para no tapar el texto.
+  const [pastHero, setPastHero] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setPastHero(window.scrollY > window.innerHeight * 0.8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  if (!visible || !onHome || pastHero) return null;
 
   return (
     <button

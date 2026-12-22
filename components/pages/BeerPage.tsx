@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import DmButton from "@/components/ui/DmButton";
 import { notFound } from "next/navigation";
 import ProductGrid from "@/components/shop/ProductGrid";
 import Order from "@/components/sections/Order";
@@ -41,7 +42,8 @@ function BeerSkeleton() {
 }
 
 async function BeerContent({ slug, locale }: { slug: Promise<string>; locale: Locale }) {
-  const p = getDictionary(locale).shop.beerPage;
+  const t = getDictionary(locale);
+  const p = t.shop.beerPage;
   const beer = await getBeerBySlug(await slug, locale);
   if (!beer) notFound();
   const products = (await getCatalog(locale)).filter((x) => x.beerId === beer.id);
@@ -142,6 +144,9 @@ async function BeerContent({ slug, locale }: { slug: Promise<string>; locale: Lo
                 >
                   {p.comingSoonCta}
                 </Link>
+                <DmButton message={t.instagram.notifyMessage(beer.name)} className="mt-3 max-w-xs">
+                  {t.instagram.notify}
+                </DmButton>
               </div>
             ) : (
               <dl className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-4">

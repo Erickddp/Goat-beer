@@ -16,6 +16,7 @@ interface Period {
   ordersPaid: number;
   revenueCents: number;
   whatsappClicks: number;
+  socialClicks: number;
 }
 interface Stats {
   days: number;
@@ -28,7 +29,6 @@ interface Stats {
   sources: { source: string; visits: number }[];
   devices: { device: "mobile" | "tablet" | "desktop"; visitors: number }[];
   products: { productId: string; name: string; carts: number; unitsSold: number }[];
-  socialClicks: number;
 }
 
 const RANGES = [
@@ -170,7 +170,7 @@ function BarList({ title, rows, total }: { title: string; rows: { label: string;
   );
 }
 
-export default function StatsPanel({ api }: { api: Api }) {
+export default function StatsPanel({ api, reloadKey }: { api: Api; reloadKey: number }) {
   const [days, setDays] = useState(30);
   const [data, setData] = useState<Stats | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -184,7 +184,7 @@ export default function StatsPanel({ api }: { api: Api }) {
     return () => {
       live = false;
     };
-  }, [api, days]);
+  }, [api, days, reloadKey]);
 
   const c = data?.current;
   const p = data?.previous;
@@ -199,7 +199,7 @@ export default function StatsPanel({ api }: { api: Api }) {
     : [];
 
   return (
-    <div className="space-y-6">
+    <div className="mt-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div role="group" aria-label="Periodo" className="flex gap-2">
           {RANGES.map((r) => (
@@ -229,7 +229,7 @@ export default function StatsPanel({ api }: { api: Api }) {
             <Tile label="Visitantes" value={compact(c.visitors)} cur={c.visitors} prev={p.visitors} days={data.days} />
             <Tile label="Ventas" value={mxn(c.revenueCents)} cur={c.revenueCents} prev={p.revenueCents} days={data.days} />
             <Tile label="Pedidos pagados" value={n(c.ordersPaid)} cur={c.ordersPaid} prev={p.ordersPaid} days={data.days} />
-            <Tile label="Clics a WhatsApp" value={n(c.whatsappClicks)} cur={c.whatsappClicks} prev={p.whatsappClicks} days={data.days} />
+            <Tile label="Clics a Instagram" value={n(c.socialClicks)} cur={c.socialClicks} prev={p.socialClicks} days={data.days} />
           </div>
           <p className="text-sm text-foam-muted">
             De cada 100 visitantes, <b className="text-foam">{c.visitors > 0 ? ((c.ordersPaid / c.visitors) * 100).toFixed(1) : "0"}</b> compran
@@ -310,7 +310,7 @@ export default function StatsPanel({ api }: { api: Api }) {
             Sin cookies: se cuentan personas por día con un código que cambia a diario, no se guarda la IP y no se
             cuenta a quien activa &ldquo;No rastrear&rdquo;. Robots y vistas previas de enlaces no cuentan. Para saber qué
             publicación trae visitas, usa enlaces con <code className="text-foam">?utm_source=instagram</code>.
-            {data.socialClicks > 0 && ` Clics a redes en el periodo: ${n(data.socialClicks)}.`}
+            {c.whatsappClicks > 0 && ` Clics a WhatsApp en el periodo: ${n(c.whatsappClicks)}.`}
           </p>
         </>
       )}
