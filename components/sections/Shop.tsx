@@ -11,7 +11,7 @@ export default async function Shop({ locale }: { locale: Locale }) {
   const t = getDictionary(locale);
   const { beers, products } = await getStorefront(locale);
   return (
-    <section id="tienda" aria-labelledby="shop-title" className="cv-auto relative py-section">
+    <section id="tienda" aria-labelledby="shop-title" className="cv-auto relative overflow-x-clip py-section">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-gold/30 to-transparent"

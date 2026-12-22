@@ -108,7 +108,7 @@ export default function Ingredients() {
       id="ingredientes"
       ref={root}
       aria-labelledby="ingredients-title"
-      className="cv-auto overflow-x-clip relative overflow-hidden bg-ink py-section xl:py-0"
+      className="cv-auto relative overflow-hidden bg-ink py-section xl:py-0"
     >
       <div className="relative">
         {/* Escenario con proporción fija (los hotspots van en % exactos).
