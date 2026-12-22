@@ -75,6 +75,8 @@ export interface ZonePatch {
   kind?: ZoneKind;
   shippingCents?: number | null;
   minOrderCents?: number | null;
+  /** Botellas mínimas del pedido. null = sin mínimo. */
+  minUnits?: number | null;
   /** Envío gratis desde este subtotal. null = nunca. */
   freeShippingFromCents?: number | null;
   /** Dirección y horario del punto de recogida, o tiempos de entrega. */
@@ -276,6 +278,13 @@ export function parseZonePatch(body: unknown, creating = false): Parsed<ZonePatc
       if (b[key] !== null && !isCents(b[key], MAX_PRICE_CENTS)) return { ok: false, error: "Monto inválido." };
       out[key] = b[key] as number | null;
     }
+  }
+  if (has(b, "minUnits")) {
+    const n = b.minUnits;
+    if (n !== null && !(typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= 999)) {
+      return { ok: false, error: "El mínimo de botellas va de 1 a 999." };
+    }
+    out.minUnits = n as number | null;
   }
   if (has(b, "active")) {
     if (typeof b.active !== "boolean") return { ok: false, error: "Valor inválido para activa." };

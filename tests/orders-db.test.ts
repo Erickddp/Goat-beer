@@ -66,7 +66,7 @@ before(async () => {
                    ('t-free', 't-free', 'Sin inventario', 'Stout', '', 6500, 'available')`;
   await sql`insert into delivery_zones (id, name, shipping_cents, min_order_cents)
             values ('t-zone', 'Zona prueba', 5000, 0)
-            on conflict (id) do update set shipping_cents = 5000, min_order_cents = 0, active = true`;
+            on conflict (id) do update set shipping_cents = 5000, min_order_cents = 0, min_units = null, active = true`;
 });
 
 after(async () => {

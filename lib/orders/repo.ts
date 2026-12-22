@@ -174,6 +174,7 @@ export interface ZoneRow {
   kind: "delivery" | "pickup";
   shipping_cents: number | null;
   min_order_cents: number | null;
+  min_units: number | null;
   free_shipping_from_cents: number | null;
   details: string | null;
   active: boolean;
@@ -181,7 +182,7 @@ export interface ZoneRow {
 
 export async function listActiveZones() {
   return db()<ZoneRow[]>`
-    select id, name, kind, shipping_cents, min_order_cents, free_shipping_from_cents, details, active
+    select id, name, kind, shipping_cents, min_order_cents, min_units, free_shipping_from_cents, details, active
     from delivery_zones where active order by sort_order, name`;
 }
 
@@ -191,6 +192,7 @@ export const toDeliveryZone = (z: ZoneRow): DeliveryZone => ({
   kind: z.kind,
   shippingCents: z.shipping_cents,
   minOrderCents: z.min_order_cents,
+  minUnits: z.min_units,
   freeShippingFromCents: z.free_shipping_from_cents,
   active: z.active,
 });
@@ -269,8 +271,8 @@ async function loadForQuote(tx: Tx, lines: readonly CartLine[], zoneId: string, 
         select id, stock, reserved from inventory_items where id = any(${itemIds})`;
   const free = new Map(items.map((r) => [r.id, r.stock === null ? null : r.stock - r.reserved]));
 
-  const prods = await tx<{ id: string; name: string; price_cents: number | null; status: string; price_tiers: PriceTier[]; mix_size: number | null }[]>`
-    select p.id, p.name, p.price_cents, ${tx.unsafe(EFFECTIVE_STATUS)} as status, p.price_tiers, p.mix_size
+  const prods = await tx<{ id: string; name: string; price_cents: number | null; status: string; price_tiers: PriceTier[]; mix_size: number | null; units_per_pack: number }[]>`
+    select p.id, p.name, p.units_per_pack, p.price_cents, ${tx.unsafe(EFFECTIVE_STATUS)} as status, p.price_tiers, p.mix_size
     from products p left join beers b on b.id = p.beer_id where p.id = any(${ids})`;
   const catalog: PricedProduct[] = prods.map((p) => ({
     id: p.id,
@@ -279,13 +281,14 @@ async function loadForQuote(tx: Tx, lines: readonly CartLine[], zoneId: string, 
     status: p.status,
     available: p.mix_size ? null : unitsAvailable(components.get(p.id), free),
     priceTiers: p.price_tiers,
+    unitsPerPack: p.units_per_pack,
     mix: p.mix_size
       ? { size: p.mix_size, options: mixRows.filter((m) => m.product_id === p.id).map((m) => ({ id: m.item_id, label: m.label })) }
       : null,
   }));
 
   const [z] = await tx<ZoneRow[]>`
-    select id, name, kind, shipping_cents, min_order_cents, free_shipping_from_cents, details, active
+    select id, name, kind, shipping_cents, min_order_cents, min_units, free_shipping_from_cents, details, active
     from delivery_zones where id = ${zoneId}`;
   return { catalog, zone: z ? toDeliveryZone(z) : null, zoneRow: z ?? null, stock: { components, free } };
 }

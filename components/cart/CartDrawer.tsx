@@ -5,13 +5,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCart, useCartTotals } from "@/lib/cart/store";
 import { findProduct, useCatalog } from "@/lib/catalog/store";
-import { maxQtyForLine, productQuantities } from "@/lib/cart/logic";
+import { bottleCount, maxQtyForLine, productQuantities } from "@/lib/cart/logic";
 import { lineKey, mixSummary } from "@/lib/cart/mix";
 import { orderMessage } from "@/lib/cart/message";
 import { unitPriceFor } from "@/lib/catalog/tiers";
+import { whatsappUrl } from "@/content/site";
 import DmButton from "@/components/ui/DmButton";
 import Dialog from "@/components/ui/Dialog";
-import { CloseIcon, MinusIcon, PlusIcon, TrashIcon, ArrowIcon } from "@/components/ui/Icons";
+import { CloseIcon, MinusIcon, PlusIcon, TrashIcon, ArrowIcon, WhatsAppIcon } from "@/components/ui/Icons";
 import { useLocale, useT } from "@/lib/i18n/client";
 import { pathFor } from "@/lib/i18n/config";
 import StorePausedNotice from "@/components/shop/StorePausedNotice";
@@ -22,6 +23,7 @@ export default function CartDrawer() {
   const { lines, isOpen, close, setQuantity, remove, startCheckout, notice, dismissNotice, checkoutError } = useCart();
   const products = useCatalog((s) => s.products);
   const paused = useCatalog((s) => s.store.paused);
+  const minUnits = useCatalog((s) => s.store.deliveryMinUnits ?? null);
   const [pending, setPending] = useState(false);
   const totals = useCartTotals();
   const qtyByProduct = productQuantities(lines);
@@ -34,6 +36,9 @@ export default function CartDrawer() {
     priceTbd: t.shop.priceTbd,
     money: t.language.price,
   });
+
+  const missing = minUnits ? minUnits - bottleCount(lines, products) : 0;
+  const wa = whatsappUrl(message);
 
   const onCheckout = async () => {
     setPending(true);
@@ -190,6 +195,11 @@ export default function CartDrawer() {
                 </span>
               </div>
               <p className="mt-2 text-sm text-foam-faint">{t.cart.taxesNote}</p>
+              {minUnits !== null && missing > 0 && (
+                <p role="status" className="mt-2 text-sm text-gold">
+                  {t.cart.minUnits(minUnits, missing)}
+                </p>
+              )}
               <StorePausedNotice className="mt-3" />
               {checkoutError && (
                 <p role="alert" className="mt-3 rounded-md bg-ruby/25 px-4 py-3 text-sm text-foam">
@@ -213,6 +223,17 @@ export default function CartDrawer() {
               <DmButton message={message} className="mt-3">
                 {t.instagram.cartDmShort}
               </DmButton>
+              {wa && (
+                <a
+                  href={wa}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-1 flex min-h-11 items-center justify-center gap-2 text-sm text-foam-muted transition-colors hover:text-foam"
+                >
+                  <WhatsAppIcon className="size-4" />
+                  {t.cart.checkoutSoonCta}
+                </a>
+              )}
             </footer>
           </>
         )}

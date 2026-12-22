@@ -176,3 +176,9 @@ test("validación de presentaciones nuevas", () => {
   assert.equal(parseProductInput({ id: "x-1", beerId: "a", unitsPerPack: 0 }).ok, false);
   assert.equal(parseProductInput({ id: "x-1", beerId: "a", unitsPerPack: 1, components: [{ itemId: "a", quantity: 0 }] }).ok, false);
 });
+
+test("zona: mínimo de botellas entero de 1 a 999, o null", () => {
+  assert.deepEqual(parseZonePatch({ minUnits: 12 }), { ok: true, value: { minUnits: 12 } });
+  assert.deepEqual(parseZonePatch({ minUnits: null }), { ok: true, value: { minUnits: null } });
+  for (const bad of [0, 1.5, 1000, "12"]) assert.equal(parseZonePatch({ minUnits: bad }).ok, false);
+});

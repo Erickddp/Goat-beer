@@ -210,6 +210,8 @@ const en: Dictionary = {
     subtotal: "Subtotal",
     subtotalTbd: "To be confirmed",
     pricePending: (names: string[]) => `${names.join(", ")}: no online price yet. Order it on Instagram, or remove it to pay for the rest.`,
+    minUnits: (min: number, missing: number) =>
+      `Delivery has a ${min}-bottle minimum: ${missing} to go. A six-pack counts as 6.`,
     barLabel: "View cart",
     taxesNote: "Prices in Mexican pesos (MXN). Shipping is confirmed with your order.",
     checkout: "Checkout",
@@ -274,6 +276,7 @@ const en: Dictionary = {
     free: "Free",
     total: "Total",
     quoting: "Calculating…",
+    minUnits: (n: number) => `Minimum order: ${n} bottles`,
     minOrder: (amount: string) => `Minimum order: ${amount}`,
     ageConfirm: "I'm 18 or older and will show a government-issued ID when I receive my order.",
     termsConfirm: "I accept the",

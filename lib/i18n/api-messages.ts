@@ -46,6 +46,7 @@ const es = {
   zoneUnavailable: "Por ahora no entregamos en esa zona.",
   shippingPending: (zone: string) => `Aún estamos definiendo el costo de envío en ${zone}. Pide por Instagram.`,
   belowMinimum: (min: string, current: string) => `El pedido mínimo es de ${min}. Llevas ${current}.`,
+  belowMinUnits: (min: number, units: number) => `El pedido mínimo es de ${min} botellas. Llevas ${units}.`,
   tooManyOpen: "Ya tienes pedidos esperando pago. Termina de pagarlos o espera a que venzan para hacer otro.",
   storePaused: "La tienda está en pausa por hoy. Escríbenos por Instagram y te avisamos cuando volvamos.",
   // Cupones (mismo mensaje para "no existe", "pausado", "vencido" y "aún no empieza": no ayuda a adivinar códigos)
@@ -112,6 +113,7 @@ const en: ApiMessages = {
   zoneUnavailable: "We don't deliver to that area yet.",
   shippingPending: (zone: string) => `We're still setting the delivery cost for ${zone}. Order on Instagram.`,
   belowMinimum: (min: string, current: string) => `The minimum order is ${min}. You have ${current}.`,
+  belowMinUnits: (min: number, units: number) => `The minimum order is ${min} bottles. You have ${units}.`,
   tooManyOpen: "You already have orders awaiting payment. Finish paying them or wait for them to expire to place another one.",
   storePaused: "The shop is paused for today. Message us on Instagram and we'll let you know when we're back.",
   couponInvalid: "That code isn't valid or has expired. Check the spelling.",

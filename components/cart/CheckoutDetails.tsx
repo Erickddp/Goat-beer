@@ -558,6 +558,7 @@ function DetailsForm() {
             ) : okQuote && !pickup && zone?.freeShippingFromCents != null && okQuote.shippingCents === 0 ? (
               <p className="pt-1 text-xs text-gold">{t.checkout.freeShippingReached}</p>
             ) : null}
+            {zone?.minUnits ? <p className="pt-1 text-xs text-foam-faint">{t.checkout.minUnits(zone.minUnits)}</p> : null}
             {zone?.minOrderCents ? (
               <p className="pt-1 text-xs text-foam-faint">
                 {t.checkout.minOrder(t.language.price(zone.minOrderCents) ?? "")}

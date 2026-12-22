@@ -218,6 +218,8 @@ const es = {
     subtotalTbd: "Por confirmar",
     /** Hay algo sin precio en el carrito: no se puede cobrar en línea. */
     pricePending: (names: string[]) => `${names.join(", ")}: todavía sin precio en línea. Pídelo por Instagram o quítalo para pagar lo demás.`,
+    minUnits: (min: number, missing: number) =>
+      `A domicilio el mínimo son ${min} botellas: te ${missing === 1 ? "falta 1" : `faltan ${missing}`}. Un six cuenta como 6.`,
     barLabel: "Ver carrito",
     taxesNote: "Precios en MXN. El costo de envío se confirma con tu pedido.",
     checkout: "Pagar",
@@ -283,6 +285,7 @@ const es = {
     free: "Gratis",
     total: "Total",
     quoting: "Calculando…",
+    minUnits: (n: number) => `Pedido mínimo: ${n} botellas`,
     minOrder: (amount: string) => `Pedido mínimo: ${amount}`,
     ageConfirm: "Soy mayor de 18 años y mostraré una identificación oficial al recibir mi pedido.",
     termsConfirm: "Acepto los",

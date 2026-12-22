@@ -59,6 +59,7 @@ interface Zone {
   kind: "delivery" | "pickup";
   shipping_cents: number | null;
   min_order_cents: number | null;
+  min_units: number | null;
   free_shipping_from_cents: number | null;
   details: string | null;
   active: boolean;
@@ -111,7 +112,8 @@ const FIELD_LABEL: Record<string, string> = {
   components: "receta",
   unit: "unidad",
   shipping_cents: "envío",
-  min_order_cents: "mínimo",
+  min_order_cents: "mínimo en pesos",
+  min_units: "mínimo de botellas",
   free_shipping_from_cents: "envío gratis desde",
   details: "detalles",
   max_uses: "usos máximos",
@@ -148,6 +150,7 @@ const EMPTY_LABEL: Record<string, string> = {
   shipping_cents: "por confirmar",
   stock: "sin control",
   min_order_cents: "sin mínimo",
+  min_units: "sin mínimo",
   free_shipping_from_cents: "nunca",
   max_uses: "sin límite",
   ends_at: "sin fecha",
@@ -312,7 +315,7 @@ export default function CatalogPanel({ api, reloadKey }: { api: Api; reloadKey: 
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           {data.zones.map((z) => (
             <ZoneEditor
-              key={`${z.id}-${z.shipping_cents}-${z.min_order_cents}-${z.free_shipping_from_cents}-${z.details}-${z.active}`}
+              key={`${z.id}-${z.shipping_cents}-${z.min_order_cents}-${z.min_units}-${z.free_shipping_from_cents}-${z.details}-${z.active}`}
               zone={z}
               api={api}
               onSaved={reload}
@@ -938,6 +941,7 @@ function ZoneEditor({
   const pickup = z.kind === "pickup";
   const [shipping, setShipping] = useState(centsToPesos(z.shipping_cents));
   const [min, setMin] = useState(centsToPesos(z.min_order_cents));
+  const [units, setUnits] = useState(z.min_units?.toString() ?? "");
   const [free, setFree] = useState(centsToPesos(z.free_shipping_from_cents));
   const [details, setDetails] = useState(z.details ?? "");
   const [active, setActive] = useState(z.active);
@@ -946,17 +950,21 @@ function ZoneEditor({
 
   const shippingCents = pesosToCents(shipping);
   const minCents = pesosToCents(min);
+  const unitsText = units.trim();
+  const minUnits = unitsText === "" ? null : /^[1-9]\d{0,2}$/.test(unitsText) ? Number(unitsText) : undefined;
   const freeCents = pesosToCents(free);
   const detailsValue = details.trim() || null;
   const dirty =
     (!pickup && shippingCents !== z.shipping_cents) ||
     minCents !== z.min_order_cents ||
+    minUnits !== z.min_units ||
     (!pickup && freeCents !== z.free_shipping_from_cents) ||
     detailsValue !== z.details ||
     active !== z.active;
   const invalid =
     shippingCents === undefined ||
     minCents === undefined ||
+    minUnits === undefined ||
     freeCents === undefined;
 
   const save = async () => {
@@ -968,6 +976,7 @@ function ZoneEditor({
         body: JSON.stringify({
           ...(!pickup && { shippingCents, freeShippingFromCents: freeCents }),
           minOrderCents: minCents,
+          minUnits,
           details: detailsValue,
           active,
         }),
@@ -1015,7 +1024,7 @@ function ZoneEditor({
           </label>
         )}
         <label className="text-sm text-foam-muted">
-          Pedido mínimo
+          Mínimo en pesos
           <input
             className={input}
             inputMode="decimal"
@@ -1023,6 +1032,17 @@ function ZoneEditor({
             value={min}
             onChange={(e) => setMin(e.target.value)}
             aria-invalid={minCents === undefined}
+          />
+        </label>
+        <label className="text-sm text-foam-muted">
+          Mínimo de botellas
+          <input
+            className={input}
+            inputMode="numeric"
+            placeholder="Sin mínimo"
+            value={units}
+            onChange={(e) => setUnits(e.target.value)}
+            aria-invalid={minUnits === undefined}
           />
         </label>
         {!pickup && (

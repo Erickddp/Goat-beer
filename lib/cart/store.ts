@@ -47,6 +47,8 @@ export interface CheckoutZone {
   kind: "delivery" | "pickup";
   shippingCents: number | null;
   minOrderCents: number | null;
+  /** Botellas mínimas del pedido. */
+  minUnits: number | null;
   /** Envío gratis desde este subtotal (ya con descuento). */
   freeShippingFromCents: number | null;
   /** Dirección y horario del punto de recogida, o notas de la zona. */

@@ -8,6 +8,7 @@
  * Inventario: crea las piezas de `inventoryItems` sin control de stock (null) y la receta de cada producto
  * solo si ese producto todavía no tiene una (las que se editen en el panel se respetan).
  */
+import { site } from "../content/site.ts";
 import postgres from "postgres";
 import { inventoryItems, productComponents, products } from "../content/products.ts";
 import { beers } from "../content/beers.ts";
@@ -86,8 +87,8 @@ try {
     }
 
     await tx`
-      insert into delivery_zones (id, name, sort_order)
-      values ('cd-juarez', 'Ciudad Juárez', 0)
+      insert into delivery_zones (id, name, sort_order, min_units)
+      values ('cd-juarez', 'Ciudad Juárez', 0, ${site.delivery.minUnits})
       on conflict (id) do nothing`;
     for (const it of inventoryItems) {
       await tx`insert into inventory_items (id, name, unit) values (${it.id}, ${it.name}, ${it.unit}) on conflict (id) do nothing`;

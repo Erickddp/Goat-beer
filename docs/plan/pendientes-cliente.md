@@ -9,16 +9,16 @@ Estado: `⬜ pendiente` · `🟨 en camino` · `✅ recibido`.
 |---|---|---|---|---|
 | 1 | **Permisos/licencias** para vender y repartir cerveza a domicilio (confirmación escrita) | Fase 4 / lanzamiento | 6 dic | ⬜ |
 | 2 | **Cuenta de la pasarela** (Mercado Pago o Stripe): alta con datos fiscales y bancarios del negocio | Fase 3 | 29 nov (iniciar) | ⬜ |
-| 3 | **Precios definitivos** en MXN: botella, six pack, caja de 12 | Fase 2–3 | 4 dic | ⬜ |
-| 4 | **Zonas de entrega**, costo de envío, mínimo de compra, horarios y quién reparte | Fase 3–4 | 11 dic | ⬜ |
+| 3 | **Precios definitivos** en MXN: botella, six pack, caja de 12. Botella $60 (22 dic); faltan six y caja | Fase 2–3 | 4 dic | 🟨 |
+| 4 | **Zonas de entrega**, costo de envío, mínimo de compra, horarios y quién reparte. Mínimo 12 botellas y envío aprox. $500 (22 dic); falta quién paga el envío y a qué zona | Fase 3–4 | 11 dic | 🟨 |
 | 5 | **Razón social, RFC y domicilio fiscal** (para avisos legales y facturación) | Fase 4 | 11 dic | ⬜ |
-| 6 | **Número de WhatsApp** del negocio (con el que se atienden pedidos) | Fase 2 / 4 | 4 dic | ⬜ |
+| 6 | **Número de WhatsApp** del negocio (con el que se atienden pedidos). Va en `NEXT_PUBLIC_WHATSAPP_NUMBER` | Fase 2 / 4 | 4 dic | ✅ |
 
 ## Diseño y marca
 
 | # | Pendiente | Bloquea | Fecha límite | Estado |
 |---|---|---|---|---|
-| 7 | **Diseño final de botella y etiqueta** (texto correcto: "Drunk G.O.A.T. Brewery") | Fase 2 | 4 dic | ⬜ |
+| 7 | **Diseño final de botella y etiqueta** (texto correcto: "Drunk G.O.A.T. Brewery"). La misma para todos los estilos; solo cambian estilo, alcohol e IBU (22 dic). Falta el archivo | Fase 2 | 4 dic | 🟨 |
 | 8 | **Videos nuevos** con la botella final: `pour` (10 s, mismo encuadre) y `overflow` | Fase 2 | 4 dic | ⬜ |
 | 9 | **Logo** en SVG o PNG transparente (≥ 1024 px) | Fase 2 | 4 dic | ⬜ |
 | 10 | **Foto de producto** con fondo transparente (botella; ideal también six pack y caja de 12) | Fase 2 | 4 dic | ⬜ |
@@ -30,7 +30,7 @@ Estado: `⬜ pendiente` · `🟨 en camino` · `✅ recibido`.
 | # | Pendiente | Bloquea | Fecha límite | Estado |
 |---|---|---|---|---|
 | 13 | URLs de **Instagram y Facebook** (y TikTok si aplica) | Fase 4 | 11 dic | ⬜ |
-| 14 | **Correo** de contacto del negocio y dominio deseado (ej. `drunkgoat.mx`) | Fase 4 | 11 dic | ⬜ |
+| 14 | **Correo** de contacto del negocio y dominio deseado. Quiere `cervezagoat.com` (22 dic); falta el correo | Fase 4 | 11 dic | 🟨 |
 | 15 | Revisión y aprobación de **copy**: historia, notas de cata, maridajes | Fase 4 | 11 dic | ⬜ |
 | 16 | **Leyendas** legales/sanitarias que deban ir en el sitio y en el empaque | Fase 4 | 11 dic | ⬜ |
 | 17 | **Inventario inicial** por presentación y quién lo actualiza | Fase 2 | 4 dic | ⬜ |

@@ -19,13 +19,15 @@ export interface SiteConfig {
   locales: readonly ["es", "en"];
   defaultLocale: "es";
   contact: {
-    /** Formato internacional sin "+" ni espacios, p. ej. "5216561234567". */
+    /** Formato internacional sin "+" ni espacios, p. ej. "526561234567". */
     whatsappNumber: string | null;
     whatsappDefaultMessage: string;
     email: string | null;
   };
   delivery: {
     zones: string[];
+    /** Botellas mínimas a domicilio. Semilla y respaldo sin base de datos; el valor vigente se edita en el panel. */
+    minUnits: number | null;
     notes: string;
   };
   social: SocialLink[];
@@ -82,12 +84,14 @@ export const site: SiteConfig = {
   locales: ["es", "en"],
   defaultLocale: "es",
   contact: {
-    whatsappNumber: null, // TODO: confirmar con el cliente
+    // En variable de entorno: el repositorio es público. Sin ella, WhatsApp no aparece en el sitio.
+    whatsappNumber: process.env.NEXT_PUBLIC_WHATSAPP_NUMBER?.replace(/\D/g, "") || null,
     whatsappDefaultMessage: "¡Hola! Quiero pedir Mezquite Stout 🐐",
     email: null,
   },
   delivery: {
     zones: ["Ciudad Juárez"],
+    minUnits: 12, // cliente, 2026-12-22
     notes: "Entregas a domicilio en Ciudad Juárez. Pronto más zonas.",
   },
   social: [
