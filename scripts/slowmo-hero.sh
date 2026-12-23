@@ -17,7 +17,9 @@ FFMPEG="${FFMPEG:-ffmpeg}"
 
 # --- Ajustables ---------------------------------------------------------
 SRC="public/media/pour.mp4"
-SLOWMO=2               # = SLOWMO en content/hero.ts (10 s → 20 s)
+# = SLOWMO_SEGMENTS en content/hero.ts: destape ×2, servido ×2.6, final ×2 (10 s → ~23 s)
+CUT_A=2.6; CUT_B=7.5
+RATE_A=2; RATE_B=2.6; RATE_C=2
 FPS=30
 CRF_DESKTOP=25
 CRF_MOBILE=26
@@ -34,9 +36,9 @@ mkdir -p "$OUT"
 # Negros del video → #0A0806 (fondo del sitio), igual que extract-frames.sh
 LIFT_TO_INK="lutrgb=r='if(lt(val\,9)\,10\,val*245/255+10)':g='if(lt(val\,9)\,8\,val*247/255+8)':b='if(lt(val\,9)\,6\,val*249/255+6)'"
 
-echo "→ Interpolando a cámara lenta ×$SLOWMO (tarda unos minutos)…"
+echo "→ Interpolando a cámara lenta ×$RATE_A / ×$RATE_B / ×$RATE_C (tarda unos minutos)…"
 "$FFMPEG" -v error -y -i "$SRC" -an \
-  -vf "setpts=$SLOWMO*PTS,minterpolate=fps=$FPS:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1" \
+  -filter_complex "[0:v]trim=0:$CUT_A,setpts=$RATE_A*(PTS-STARTPTS)[a];[0:v]trim=$CUT_A:$CUT_B,setpts=$RATE_B*(PTS-STARTPTS)[b];[0:v]trim=start=$CUT_B,setpts=$RATE_C*(PTS-STARTPTS)[c];[a][b][c]concat=n=3:v=1:a=0,minterpolate=fps=$FPS:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1" \
   -c:v libx264 -preset slow -crf 12 "$TMP/master.mp4"
 
 # H.264 (main, yuv420p) + faststart: reproduce en cualquier celular y arranca sin bajar todo
