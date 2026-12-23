@@ -44,11 +44,11 @@ export const instagram = {
   curatedPosts: [] as InstagramPost[],
   /** Fotos propias para el mosaico mientras no haya posts. Ninguna se presenta como post real. */
   moodboard: [
-    { src: "/media/hero-bottle-9x16.png", altKey: 0 },
-    { src: "/media/glass-foam.png", altKey: 1 },
-    { src: "/media/ingredients.png", altKey: 2 },
-    { src: "/media/pairing-carne-asada.png", altKey: 3 },
-    { src: "/media/desert-border.png", altKey: 4 },
-    { src: "/media/splash.png", altKey: 5 },
+    // Fotos del cliente (2026-12-22), editadas en luz, recorte y fondo.
+    { src: "/media/fotos/torre-de-barril.jpg", altKey: 0 },
+    { src: "/media/fotos/tarro-en-barra.jpg", altKey: 1 },
+    { src: "/media/fotos/copa-ambar.jpg", altKey: 2 },
+    { src: "/media/fotos/tarro-escarchado.jpg", altKey: 3 },
+    { src: "/media/ingredients.png", altKey: 4 },
   ],
 } as const;

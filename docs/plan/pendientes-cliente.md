@@ -39,7 +39,7 @@ Estado: `⬜ pendiente` · `🟨 en camino` · `✅ recibido`.
 | 20 | **Versión en inglés** (`/en`): revisar el copy en inglés y decidir si se cobra/entrega a clientes de El Paso (la edad legal en EE. UU. es 21; el sitio dice 18+ porque vende y entrega en México) | Lanzamiento /en | antes de lanzar | ⬜ |
 | 21 | **Traducción legal** de aviso de privacidad y términos: el sitio aclara que prevalece la versión en español; que el abogado confirme o entregue una versión oficial | Lanzamiento /en | antes de lanzar | ⬜ |
 | 22 | **Plantillas de WhatsApp en inglés** en Meta (mismos nombres que las de español, idioma `en_US`) para avisar a quien compra desde `/en` | Avisos en inglés | con WhatsApp | ⬜ |
-| 23 | **Próximas cervezas**: ahora son las que la marca enseña en Instagram (GOAT IPA, Lager de la Casa, Blonde Ale de Melón); confirmar nombres finales, números (ABV, IBU, SRM) y fechas | Tienda / catálogo | antes de lanzar | ⬜ |
+| 23 | **Próximas cervezas**: ahora son las que la marca enseña en Instagram (GOAT IPA, Lager de la Casa, Blonde Ale de Melón); confirmar nombres finales, números (ABV, IBU, SRM) y fechas. GOAT IPA: 5% ABV, 55 IBU y descripción recibidos (22 dic); faltan color, precio y fecha | Tienda / catálogo | antes de lanzar | ⬜ |
 
 ## Decisiones que necesitamos del cliente
 - ¿Cobro con **tarjeta, OXXO, SPEI**? ¿Solo tarjeta al inicio?

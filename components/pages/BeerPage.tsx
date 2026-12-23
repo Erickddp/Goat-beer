@@ -80,12 +80,15 @@ async function BeerContent({ slug, locale }: { slug: Promise<string>; locale: Lo
     { inLanguage: LOCALE_META[locale].htmlLang, beerPath: pathFor(locale, "beer") },
   );
 
+  const onlyNotes = beer.ingredients.length + beer.pairings.length === 0 && !beer.serving;
+
   // 0 = dato por confirmar: no se enseña.
   const stats = [
     { label: p.abv, value: `${beer.specs.abv}%`, n: beer.specs.abv },
     { label: p.ibu, value: `${beer.specs.ibu} IBU`, n: beer.specs.ibu },
     { label: p.srm, value: String(beer.specs.srm), n: beer.specs.srm },
-    { label: p.volume, value: `${beer.specs.volumeMl} ml`, n: beer.specs.volumeMl },
+    // El contenido es de la presentación: una próxima todavía no tiene ninguna confirmada.
+    { label: p.volume, value: `${beer.specs.volumeMl} ml`, n: soon ? 0 : beer.specs.volumeMl },
   ].filter((s) => s.n > 0);
 
   return (
@@ -173,13 +176,20 @@ async function BeerContent({ slug, locale }: { slug: Promise<string>; locale: Lo
 
       {beer.notes.length + beer.ingredients.length + beer.pairings.length > 0 && (
       <section aria-label={beer.name} className="mx-auto grid max-w-site gap-14 px-gutter pb-section lg:grid-cols-3">
-        <NoteList title={p.notes} items={beer.notes} />
-        <NoteList title={p.ingredients} items={beer.ingredients} />
-        <div>
-          <NoteList title={p.pairings} items={beer.pairings} />
-          <h2 className="mt-10 text-eyebrow text-gold">{p.serving}</h2>
-          <p className="mt-3 text-foam-muted">{beer.serving}</p>
-        </div>
+        {/* Una próxima puede traer solo parte de la ficha: no se dejan títulos vacíos. */}
+        {beer.notes.length > 0 && <NoteList title={p.notes} items={beer.notes} wide={onlyNotes} />}
+        {beer.ingredients.length > 0 && <NoteList title={p.ingredients} items={beer.ingredients} />}
+        {(beer.pairings.length > 0 || beer.serving) && (
+          <div>
+            {beer.pairings.length > 0 && <NoteList title={p.pairings} items={beer.pairings} />}
+            {beer.serving && (
+              <>
+                <h2 className="mt-10 text-eyebrow text-gold">{p.serving}</h2>
+                <p className="mt-3 text-foam-muted">{beer.serving}</p>
+              </>
+            )}
+          </div>
+        )}
       </section>
       )}
 
@@ -202,11 +212,11 @@ async function BeerContent({ slug, locale }: { slug: Promise<string>; locale: Lo
   );
 }
 
-function NoteList({ title, items }: { title: string; items: readonly BeerNote[] }) {
+function NoteList({ title, items, wide = false }: { title: string; items: readonly BeerNote[]; wide?: boolean }) {
   return (
-    <div>
+    <div className={wide ? "lg:col-span-3" : ""}>
       <h2 className="text-eyebrow text-gold">{title}</h2>
-      <ul className="mt-5 space-y-5">
+      <ul className={wide ? "mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4" : "mt-5 space-y-5"}>
         {items.map((n) => (
           <li key={n.id} className="border-l border-gold/25 pl-4">
             <h3 className="font-display text-xl text-foam">{n.title}</h3>
