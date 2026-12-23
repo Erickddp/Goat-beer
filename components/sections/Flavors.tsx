@@ -61,7 +61,7 @@ function FlavorCard({ beer }: { beer: Beer }) {
       href={pathFor(locale, "beer", beer.slug)}
       aria-label={f.moreAria(beer.name)}
       style={{ "--tone": tone } as CSSProperties}
-      className="group flex h-full flex-col overflow-hidden rounded-xl bg-stout shadow-gold-sm transition-shadow duration-300 hover:shadow-gold-md"
+      className="group flex h-full flex-col overflow-hidden rounded-xl bg-stout shadow-gold-sm transition-[box-shadow,translate] duration-300 ease-brew hover:-translate-y-1.5 hover:shadow-gold-md active:translate-y-0 motion-reduce:transition-none"
     >
       <div className="relative aspect-[4/5] overflow-hidden bg-ink">
         {photo ? (

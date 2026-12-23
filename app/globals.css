@@ -167,6 +167,19 @@
   }
 }
 
+/* Cada toque responde: botones y enlaces con forma de botón se hunden un poco al presionarlos.
+   Usa `scale` (no `transform`) para no pelear con las animaciones de GSAP. */
+@media (prefers-reduced-motion: no-preference) {
+  :where(button, a[class*="min-h-"], [role="button"]) {
+    transition-property: scale;
+    transition-duration: 0.18s;
+    transition-timing-function: var(--ease-brew);
+  }
+  :where(button, a[class*="min-h-"], [role="button"]):active {
+    scale: 0.96;
+  }
+}
+
 /* Cinta de sabores: dos copias seguidas que se recorren sin fin. Sin movimiento, queda quieta. */
 .ticker {
   overflow: hidden;
