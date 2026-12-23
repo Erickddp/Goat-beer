@@ -1,5 +1,6 @@
 import PourSequence from "@/components/hero/PourSequence";
 import Story from "@/components/sections/Story";
+import Crave from "@/components/sections/Crave";
 import Specs from "@/components/sections/Specs";
 import Tasting from "@/components/sections/Tasting";
 import Ingredients from "@/components/sections/Ingredients";
@@ -28,6 +29,7 @@ export default function HomePage({ locale }: { locale: Locale }) {
       <PourSequence />
 
       <Story />
+      <Crave />
       <Specs />
       <Tasting />
       <Ingredients />

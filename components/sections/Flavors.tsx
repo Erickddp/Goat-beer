@@ -164,8 +164,28 @@ export default function Flavors({ beers }: { beers: Beer[] }) {
     });
   });
 
+  // Cinta con todos los sabores de la casa, sin repetir.
+  const chipsOf = t.flavors.chips as Record<string, readonly string[]>;
+  const ticker = [...new Set(beers.flatMap((b) => chipsOf[b.id] ?? b.notes.map((n) => n.title)))];
+
   return (
-    <section ref={root} id="sabores" aria-labelledby="flavors-title" className="theme-dark cv-auto relative overflow-hidden bg-ink py-section">
+    <section ref={root} id="sabores" aria-labelledby="flavors-title" className="theme-dark cv-auto relative overflow-hidden bg-ink pb-section pt-10 md:pt-14">
+      {ticker.length > 3 && (
+        <div aria-hidden className="ticker mb-12 border-y border-foam/10 py-4 md:mb-16">
+          <div className="ticker-track font-display text-2xl font-light italic text-foam-faint md:text-3xl">
+            {[0, 1].map((copy) => (
+              <span key={copy} className="flex shrink-0 items-center">
+                {ticker.map((w) => (
+                  <span key={w} className="flex items-center">
+                    <span className="px-5">{w}</span>
+                    <span className="text-gold">·</span>
+                  </span>
+                ))}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="mx-auto max-w-site px-gutter">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <SectionHeader title={t.flavors.title} id="flavors-title" />

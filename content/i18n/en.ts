@@ -294,6 +294,15 @@ const en: Dictionary = {
     networkError: "We couldn't connect. Check your internet and try again.",
     legal: "Drink responsibly. Sale to minors is prohibited.",
   },
+  crave: {
+    title: "How it's poured",
+    cta: "Now I want one",
+    steps: [
+      { word: "On tap.", line: "Freshly poured, with the goat on the handle.", alt: "Beer tower with wooden tap handles and a freshly poured glass of amber beer" },
+      { word: "With its crown.", line: "Creamy foam right up to the rim.", alt: "Glass of amber beer with a tall head of foam under the tap" },
+      { word: "And ice cold.", line: "Golden, bubbly and ready for the first sip.", alt: "Mug of golden beer with bubbles and foam on a bar" },
+    ],
+  },
   flavors: {
     title: "One goat, many flavors",
     lede: "Mezquite Stout is ready to order. The rest are on their way: here's how each one tastes.",

@@ -303,6 +303,15 @@ const es = {
     networkError: "No pudimos conectar. Revisa tu internet e intenta de nuevo.",
     legal: "Evita el exceso. Prohibida la venta a menores de edad.",
   },
+  crave: {
+    title: "Así se sirve",
+    cta: "Ya se me antojó",
+    steps: [
+      { word: "De barril.", line: "Recién servida, con la manija de la cabra.", alt: "Torre de barril con las manijas de madera y una copa de cerveza ámbar recién servida" },
+      { word: "Con su corona.", line: "Espuma cremosa hasta el borde de la copa.", alt: "Copa de cerveza ámbar con una corona alta de espuma bajo la llave del barril" },
+      { word: "Y bien fría.", line: "Dorada, con burbujas y lista para el primer trago.", alt: "Tarro de cerveza dorada con burbujas y espuma sobre una barra" },
+    ],
+  },
   flavors: {
     title: "Una cabra, varios sabores",
     lede: "La Mezquite Stout ya se pide aquí. Las demás van saliendo: así sabe cada una.",

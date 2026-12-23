@@ -167,6 +167,26 @@
   }
 }
 
+/* Cinta de sabores: dos copias seguidas que se recorren sin fin. Sin movimiento, queda quieta. */
+.ticker {
+  overflow: hidden;
+}
+.ticker-track {
+  display: flex;
+  width: max-content;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ticker-track {
+    animation: ticker 38s linear infinite;
+  }
+}
+@keyframes ticker {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
 /* "?" de las cervezas que vienen: respira despacio, como algo que todavía fermenta. */
 @keyframes soon-breathe {
   0%, 100% { opacity: 0.55; transform: translateY(0); }
