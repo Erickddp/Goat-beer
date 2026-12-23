@@ -84,13 +84,14 @@ export interface AdminZone {
   kind: ZoneKind;
   shipping_cents: number | null;
   min_order_cents: number | null;
+  min_units: number | null;
   free_shipping_from_cents: number | null;
   details: string | null;
   active: boolean;
   sort_order: number;
 }
 
-const ZONE_COLS = "id, name, kind, shipping_cents, min_order_cents, free_shipping_from_cents, details, active, sort_order";
+const ZONE_COLS = "id, name, kind, shipping_cents, min_order_cents, min_units, free_shipping_from_cents, details, active, sort_order";
 
 const PAID = "('paid', 'preparing', 'shipped', 'delivered')";
 
@@ -350,19 +351,20 @@ export async function updateZone(id: string, patch: ZonePatch, note: string | nu
       ...(patch.name !== undefined && { name: patch.name }),
       ...(patch.shippingCents !== undefined && { shipping_cents: patch.shippingCents }),
       ...(patch.minOrderCents !== undefined && { min_order_cents: patch.minOrderCents }),
+      ...(patch.minUnits !== undefined && { min_units: patch.minUnits }),
       ...(patch.freeShippingFromCents !== undefined && { free_shipping_from_cents: patch.freeShippingFromCents }),
       ...(patch.details !== undefined && { details: patch.details }),
       ...(patch.active !== undefined && { active: patch.active }),
       ...(patch.sortOrder !== undefined && { sort_order: patch.sortOrder }),
     };
     const changes: Record<string, { from: unknown; to: unknown }> = {};
-    for (const k of ["name", "shipping_cents", "min_order_cents", "free_shipping_from_cents", "details", "active", "sort_order"] as const) {
+    for (const k of ["name", "shipping_cents", "min_order_cents", "min_units", "free_shipping_from_cents", "details", "active", "sort_order"] as const) {
       if (next[k] !== z[k]) changes[k] = { from: z[k], to: next[k] };
     }
     if (Object.keys(changes).length === 0) return z;
     const [row] = await tx<AdminZone[]>`
       update delivery_zones set name = ${next.name}, shipping_cents = ${next.shipping_cents},
-        min_order_cents = ${next.min_order_cents}, free_shipping_from_cents = ${next.free_shipping_from_cents},
+        min_order_cents = ${next.min_order_cents}, min_units = ${next.min_units}, free_shipping_from_cents = ${next.free_shipping_from_cents},
         details = ${next.details}, active = ${next.active}, sort_order = ${next.sort_order}
       where id = ${id}
       returning ${tx.unsafe(ZONE_COLS)}`;
@@ -375,8 +377,8 @@ export async function createZone(z: ZonePatch & { id: string; name: string }): P
   const kind = z.kind ?? "delivery";
   return db().begin(async (tx) => {
     const [row] = await tx<AdminZone[]>`
-      insert into delivery_zones (id, name, kind, shipping_cents, min_order_cents, free_shipping_from_cents, details, active, sort_order)
-      values (${z.id}, ${z.name}, ${kind}, ${kind === "pickup" ? 0 : (z.shippingCents ?? null)}, ${z.minOrderCents ?? null},
+      insert into delivery_zones (id, name, kind, shipping_cents, min_order_cents, min_units, free_shipping_from_cents, details, active, sort_order)
+      values (${z.id}, ${z.name}, ${kind}, ${kind === "pickup" ? 0 : (z.shippingCents ?? null)}, ${z.minOrderCents ?? null}, ${z.minUnits ?? null},
               ${kind === "pickup" ? null : (z.freeShippingFromCents ?? null)}, ${z.details ?? null}, ${z.active ?? false}, ${z.sortOrder ?? 0})
       on conflict (id) do nothing
       returning ${tx.unsafe(ZONE_COLS)}`;
@@ -483,6 +485,8 @@ export interface AdminBeer {
   style: string;
   line: string | null;
   flavor: string | null;
+  tastes: string[];
+  tone: string | null;
   tagline: string;
   description: string;
   specs: { abv: number; ibu: number; srm: number; volumeMl: number } | null;
@@ -499,7 +503,7 @@ export interface AdminBeer {
   product_ids: string[];
 }
 
-const BEER_COLS = "id, slug, name, style, line, flavor, tagline, description, specs, notes, ingredients, pairings, serving, image, status, sort_order, translations";
+const BEER_COLS = "id, slug, name, style, line, flavor, tastes, tone, tagline, description, specs, notes, ingredients, pairings, serving, image, status, sort_order, translations";
 
 async function listBeers(sql: postgres.Sql | Tx, id?: string): Promise<AdminBeer[]> {
   return sql<AdminBeer[]>`
@@ -517,6 +521,8 @@ const BEER_FIELDS = {
   style: "style",
   line: "line",
   flavor: "flavor",
+  tastes: "tastes",
+  tone: "tone",
   tagline: "tagline",
   description: "description",
   specs: "specs",

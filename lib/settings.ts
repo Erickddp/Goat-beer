@@ -10,6 +10,8 @@ export interface StoreStatus {
   paused: boolean;
   /** Lo que ve el cliente mientras está en pausa. */
   message: string | null;
+  /** Botellas mínimas a domicilio (el menor de las zonas activas). Solo lo llena la vitrina, para avisar en el carrito. */
+  deliveryMinUnits?: number | null;
 }
 
 export const STORE_OPEN: StoreStatus = { paused: false, message: null };

@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useId, useState } from "react";
 import { pesosToCents } from "@/lib/catalog/admin-validate";
-import { input, saveBtn, slug, type Api } from "./styles";
+import { endOfDayJuarez, todayJuarez } from "@/lib/time";
+import { input, saveBtn, slug, type Api, type OnSaved } from "./styles";
 import BeersPanel, { type Beer } from "./BeersPanel";
 import ImageUpload, { type UploadedImage } from "./ImageUpload";
 import ProductVolumeMix, {
@@ -58,6 +59,7 @@ interface Zone {
   kind: "delivery" | "pickup";
   shipping_cents: number | null;
   min_order_cents: number | null;
+  min_units: number | null;
   free_shipping_from_cents: number | null;
   details: string | null;
   active: boolean;
@@ -110,7 +112,8 @@ const FIELD_LABEL: Record<string, string> = {
   components: "receta",
   unit: "unidad",
   shipping_cents: "envío",
-  min_order_cents: "mínimo",
+  min_order_cents: "mínimo en pesos",
+  min_units: "mínimo de botellas",
   free_shipping_from_cents: "envío gratis desde",
   details: "detalles",
   max_uses: "usos máximos",
@@ -120,6 +123,40 @@ const FIELD_LABEL: Record<string, string> = {
   name: "nombre",
   sort_order: "orden",
   created: "creada",
+  price_tiers: "precio por volumen",
+  mix_size: "botellas del paquete armable",
+  mix_options: "opciones del paquete",
+  presentation: "etiqueta",
+  featured: "se muestra primero",
+  image: "foto",
+  translations: "textos en inglés",
+  beer_id: "cerveza",
+  low_stock_at: "avisar con",
+  short_description: "descripción corta",
+  tagline: "frase corta",
+  style: "estilo",
+  line: "línea",
+  flavor: "sabor",
+  serving: "cómo servirla",
+  specs: "números",
+  notes: "notas de cata",
+  ingredients: "ingredientes",
+  pairings: "maridajes",
+};
+
+/** Qué significa "sin valor" en cada campo del historial. */
+const EMPTY_LABEL: Record<string, string> = {
+  price_cents: "por confirmar",
+  shipping_cents: "por confirmar",
+  stock: "sin control",
+  min_order_cents: "sin mínimo",
+  min_units: "sin mínimo",
+  free_shipping_from_cents: "nunca",
+  max_uses: "sin límite",
+  ends_at: "sin fecha",
+  mix_size: "no armable",
+  low_stock_at: "aviso general",
+  presentation: "automática",
 };
 
 const LOW_STOCK = 5;
@@ -138,31 +175,45 @@ const when = (iso: string) =>
   });
 
 function describe(field: string, v: unknown): string {
-  if (v === null || v === undefined)
-    return field === "stock" ? "sin control" : "por confirmar";
+  if (v === null || v === undefined || v === "") return EMPTY_LABEL[field] ?? "vacío";
+  if (field === "price_tiers" && Array.isArray(v))
+    return (
+      (v as { minQty: number; priceCents: number }[]).map((t) => `desde ${t.minQty} a ${money(t.priceCents)}`).join(", ") ||
+      "sin escalones"
+    );
+  if (field === "ends_at" && typeof v === "string") return when(v);
   if (field === "components" && typeof v === "string") return v;
   if (field.endsWith("_cents") && typeof v === "number") return money(v);
   if (field === "status" && typeof v === "string")
     return STATUS_LABEL[v as ProductStatus] ?? v;
   if (typeof v === "boolean") return v ? "sí" : "no";
-  if (field === "free_shipping_from_cents" && v === null) return "nunca";
-  if (typeof v === "object") return "—";
+  if (typeof v === "object") return "editado";
   return String(v);
 }
 
-export default function CatalogPanel({ api }: { api: Api }) {
+export default function CatalogPanel({ api, reloadKey }: { api: Api; reloadKey: number }) {
   const [data, setData] = useState<CatalogData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const reload = useCallback(
-    () =>
+  /** Aviso flotante: la tarjeta se vuelve a montar al guardar, así que el "Guardado" vive aquí. */
+  const [saved, setSaved] = useState<string | null>(null);
+  useEffect(() => {
+    if (!saved) return;
+    const id = window.setTimeout(() => setSaved(null), 3500);
+    return () => window.clearTimeout(id);
+  }, [saved]);
+
+  const reload = useCallback<OnSaved>(
+    (what) => {
+      if (what) setSaved(what);
       api<CatalogData>("/api/admin/catalog").then(
         (d) => {
           setData(d);
           setError(null);
         },
         (e: Error) => setError(e.message),
-      ),
+      );
+    },
     [api],
   );
 
@@ -175,7 +226,7 @@ export default function CatalogPanel({ api }: { api: Api }) {
     return () => {
       alive = false;
     };
-  }, [api]);
+  }, [api, reloadKey]);
 
   if (!data)
     return (
@@ -184,6 +235,22 @@ export default function CatalogPanel({ api }: { api: Api }) {
 
   return (
     <div className="mt-8 space-y-12">
+      {error && (
+        <p role="alert" className="rounded-md bg-ruby/25 px-4 py-3 text-sm text-foam">
+          {error}
+        </p>
+      )}
+      <p role="status" className="sr-only">
+        {saved && `Guardado: ${saved}`}
+      </p>
+      {saved && (
+        <p
+          aria-hidden
+          className="fixed inset-x-4 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-50 mx-auto w-fit max-w-full truncate rounded-pill border border-gold/40 bg-stout px-5 py-3 text-sm text-foam shadow-gold-md"
+        >
+          ✓ Guardado: {saved}
+        </p>
+      )}
       <BeersPanel
         beers={data.beers}
         products={data.products}
@@ -203,7 +270,8 @@ export default function CatalogPanel({ api }: { api: Api }) {
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           {data.products.map((p) => (
             <ProductEditor
-              key={`${p.id}-${p.price_cents}-${p.status}-${p.beer_id}-${p.presentation}-${p.featured}-${p.image?.src}-${JSON.stringify(p.components)}-${JSON.stringify(p.translations ?? {})}`}
+              // Todo lo editable: si algo se queda fuera, la tarjeta no se refresca al guardarlo.
+              key={JSON.stringify({ ...p, available: 0, sold_30d: 0 })}
               product={p}
               beers={data.beers}
               items={data.items}
@@ -247,7 +315,7 @@ export default function CatalogPanel({ api }: { api: Api }) {
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           {data.zones.map((z) => (
             <ZoneEditor
-              key={`${z.id}-${z.shipping_cents}-${z.min_order_cents}-${z.free_shipping_from_cents}-${z.details}-${z.active}`}
+              key={`${z.id}-${z.shipping_cents}-${z.min_order_cents}-${z.min_units}-${z.free_shipping_from_cents}-${z.details}-${z.active}`}
               zone={z}
               api={api}
               onSaved={reload}
@@ -268,7 +336,7 @@ export default function CatalogPanel({ api }: { api: Api }) {
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           {data.coupons.map((c) => (
             <CouponCard
-              key={`${c.code}-${c.active}-${c.uses}`}
+              key={`${c.code}-${c.active}-${c.uses}-${c.max_uses}-${c.ends_at}`}
               coupon={c}
               api={api}
               onSaved={reload}
@@ -299,7 +367,9 @@ export default function CatalogPanel({ api }: { api: Api }) {
                     .map(([k, c]) =>
                       k === "created"
                         ? "alta"
-                        : `${FIELD_LABEL[k] ?? k}: ${describe(k, c.from)} → ${describe(k, c.to)}`,
+                        : describe(k, c.from) === describe(k, c.to)
+                          ? `${FIELD_LABEL[k] ?? k}: editado`
+                          : `${FIELD_LABEL[k] ?? k}: ${describe(k, c.from)} → ${describe(k, c.to)}`,
                     )
                     .join(" · ")}
                   {a.note && ` — ${a.note}`}
@@ -328,7 +398,7 @@ function ProductEditor({
   beers: Beer[];
   items: Item[];
   api: Api;
-  onSaved: () => void;
+  onSaved: OnSaved;
 }) {
   const id = useId();
   const [price, setPrice] = useState(centsToPesos(p.price_cents));
@@ -345,7 +415,7 @@ function ProductEditor({
   const [volumeMix, setVolumeMix] = useState(() => initialVolumeMix(p));
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
   const en = p.translations?.en ?? {};
   const [openEn, setOpenEn] = useState(false);
   const [enName, setEnName] = useState(en.name ?? "");
@@ -404,17 +474,17 @@ function ProductEditor({
         method: "PATCH",
         body: JSON.stringify(body),
       });
-      setMsg({ ok: true, text: "Guardado." });
-      onSaved();
+      onSaved(p.name);
     } catch (e) {
-      setMsg({ ok: false, text: (e as Error).message });
+      setMsg((e as Error).message);
+    } finally {
       setBusy(false);
     }
   };
 
   return (
     <article
-      className="rounded-md border border-foam/10 bg-stout/60 p-4"
+      className="min-w-0 rounded-md border border-foam/10 bg-stout/60 p-4"
       aria-labelledby={`${id}-name`}
     >
       <div className="flex items-start justify-between gap-3">
@@ -542,7 +612,7 @@ function ProductEditor({
             {recipe.map((r, i) => (
               <li key={r.item_id || i} className="flex items-center gap-2">
                 <input
-                  className={`${input} mt-0 w-20`}
+                  className={`${input} mt-0 !w-20`}
                   inputMode="numeric"
                   aria-label="Cantidad"
                   value={r.qty}
@@ -556,7 +626,7 @@ function ProductEditor({
                   aria-invalid={!/^\d{1,4}$/.test(r.qty) || r.qty === "0"}
                 />
                 <span className="text-foam-faint">×</span>
-                <span className="flex-1 truncate text-sm text-foam">
+                <span className="min-w-0 flex-1 truncate text-sm text-foam">
                   {items.find((it) => it.id === r.item_id)?.name ?? r.item_id}
                 </span>
                 <button
@@ -642,11 +712,8 @@ function ProductEditor({
         </p>
       )}
       {msg && (
-        <p
-          role={msg.ok ? "status" : "alert"}
-          className={`mt-3 text-sm ${msg.ok ? "text-gold-soft" : "text-ruby-bright"}`}
-        >
-          {msg.text}
+        <p role="alert" className="mt-3 text-sm text-ruby-bright">
+          {msg}
         </p>
       )}
       <button
@@ -670,13 +737,13 @@ function ItemEditor({
   item: Item;
   products: Product[];
   api: Api;
-  onSaved: () => void;
+  onSaved: OnSaved;
 }) {
   const id = useId();
   const [stock, setStock] = useState(it.stock === null ? "" : String(it.stock));
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
   const stockValue =
     stock.trim() === ""
       ? null
@@ -700,17 +767,17 @@ function ItemEditor({
           ...(note.trim() && { note: note.trim() }),
         }),
       });
-      setMsg({ ok: true, text: "Guardado." });
-      onSaved();
+      onSaved(it.name);
     } catch (e) {
-      setMsg({ ok: false, text: (e as Error).message });
+      setMsg((e as Error).message);
+    } finally {
       setBusy(false);
     }
   };
 
   return (
     <article
-      className="rounded-md border border-foam/10 bg-stout/60 p-4"
+      className="min-w-0 rounded-md border border-foam/10 bg-stout/60 p-4"
       aria-labelledby={`${id}-name`}
     >
       <div className="flex items-start justify-between gap-3">
@@ -719,7 +786,7 @@ function ItemEditor({
         </h3>
         {free !== null && free <= LOW_STOCK * 6 && (
           <span className="shrink-0 rounded-pill bg-ruby/50 px-2 py-0.5 text-xs">
-            {free === 0 ? "Agotado" : `Quedan ${free}`}
+            {free <= 0 ? "Agotado" : `Quedan ${free}`}
           </span>
         )}
       </div>
@@ -760,11 +827,8 @@ function ItemEditor({
         </label>
       )}
       {msg && (
-        <p
-          role={msg.ok ? "status" : "alert"}
-          className={`mt-3 text-sm ${msg.ok ? "text-gold-soft" : "text-ruby-bright"}`}
-        >
-          {msg.text}
+        <p role="alert" className="mt-3 text-sm text-ruby-bright">
+          {msg}
         </p>
       )}
       <button
@@ -780,7 +844,7 @@ function ItemEditor({
 }
 
 /** Alta de pieza: la botella de una cerveza nueva, un vaso, una caja de regalo… */
-function NewItem({ api, onSaved }: { api: Api; onSaved: () => void }) {
+function NewItem({ api, onSaved }: { api: Api; onSaved: OnSaved }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [unit, setUnit] = useState("botella");
@@ -872,30 +936,35 @@ function ZoneEditor({
 }: {
   zone: Zone;
   api: Api;
-  onSaved: () => void;
+  onSaved: OnSaved;
 }) {
   const pickup = z.kind === "pickup";
   const [shipping, setShipping] = useState(centsToPesos(z.shipping_cents));
   const [min, setMin] = useState(centsToPesos(z.min_order_cents));
+  const [units, setUnits] = useState(z.min_units?.toString() ?? "");
   const [free, setFree] = useState(centsToPesos(z.free_shipping_from_cents));
   const [details, setDetails] = useState(z.details ?? "");
   const [active, setActive] = useState(z.active);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
 
   const shippingCents = pesosToCents(shipping);
   const minCents = pesosToCents(min);
+  const unitsText = units.trim();
+  const minUnits = unitsText === "" ? null : /^[1-9]\d{0,2}$/.test(unitsText) ? Number(unitsText) : undefined;
   const freeCents = pesosToCents(free);
   const detailsValue = details.trim() || null;
   const dirty =
     (!pickup && shippingCents !== z.shipping_cents) ||
     minCents !== z.min_order_cents ||
+    minUnits !== z.min_units ||
     (!pickup && freeCents !== z.free_shipping_from_cents) ||
     detailsValue !== z.details ||
     active !== z.active;
   const invalid =
     shippingCents === undefined ||
     minCents === undefined ||
+    minUnits === undefined ||
     freeCents === undefined;
 
   const save = async () => {
@@ -907,14 +976,15 @@ function ZoneEditor({
         body: JSON.stringify({
           ...(!pickup && { shippingCents, freeShippingFromCents: freeCents }),
           minOrderCents: minCents,
+          minUnits,
           details: detailsValue,
           active,
         }),
       });
-      setMsg({ ok: true, text: "Guardado." });
-      onSaved();
+      onSaved(z.name);
     } catch (e) {
-      setMsg({ ok: false, text: (e as Error).message });
+      setMsg((e as Error).message);
+    } finally {
       setBusy(false);
     }
   };
@@ -954,7 +1024,7 @@ function ZoneEditor({
           </label>
         )}
         <label className="text-sm text-foam-muted">
-          Pedido mínimo
+          Mínimo en pesos
           <input
             className={input}
             inputMode="decimal"
@@ -962,6 +1032,17 @@ function ZoneEditor({
             value={min}
             onChange={(e) => setMin(e.target.value)}
             aria-invalid={minCents === undefined}
+          />
+        </label>
+        <label className="text-sm text-foam-muted">
+          Mínimo de botellas
+          <input
+            className={input}
+            inputMode="numeric"
+            placeholder="Sin mínimo"
+            value={units}
+            onChange={(e) => setUnits(e.target.value)}
+            aria-invalid={minUnits === undefined}
           />
         </label>
         {!pickup && (
@@ -999,11 +1080,8 @@ function ZoneEditor({
         </p>
       )}
       {msg && (
-        <p
-          role={msg.ok ? "status" : "alert"}
-          className={`mt-3 text-sm ${msg.ok ? "text-gold-soft" : "text-ruby-bright"}`}
-        >
-          {msg.text}
+        <p role="alert" className="mt-3 text-sm text-ruby-bright">
+          {msg}
         </p>
       )}
       <button
@@ -1019,7 +1097,7 @@ function ZoneEditor({
 }
 
 /** Alta de zona o punto de recogida. Nace inactiva para revisarla antes de abrirla. */
-function NewZone({ api, onSaved }: { api: Api; onSaved: () => void }) {
+function NewZone({ api, onSaved }: { api: Api; onSaved: OnSaved }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [kind, setKind] = useState<Zone["kind"]>("pickup");
@@ -1119,7 +1197,7 @@ function CouponCard({
 }: {
   coupon: Coupon;
   api: Api;
-  onSaved: () => void;
+  onSaved: OnSaved;
 }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -1134,9 +1212,10 @@ function CouponCard({
         method: "PATCH",
         body: JSON.stringify({ active: !c.active }),
       });
-      onSaved();
+      onSaved(c.code);
     } catch (e) {
       setMsg((e as Error).message);
+    } finally {
       setBusy(false);
     }
   };
@@ -1201,7 +1280,7 @@ function CouponCard({
   );
 }
 
-function NewCoupon({ api, onSaved }: { api: Api; onSaved: () => void }) {
+function NewCoupon({ api, onSaved }: { api: Api; onSaved: OnSaved }) {
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState("");
   const [kind, setKind] = useState<CouponKind>("percent");
@@ -1240,7 +1319,9 @@ function NewCoupon({ api, onSaved }: { api: Api; onSaved: () => void }) {
       : /^\d+$/.test(maxUses.trim())
         ? Number(maxUses.trim())
         : undefined;
+  const endsPast = ends !== "" && ends < todayJuarez();
   const invalid =
+    endsPast ||
     minCents === undefined ||
     valueNum === undefined ||
     valueNum === null ||
@@ -1260,8 +1341,7 @@ function NewCoupon({ api, onSaved }: { api: Api; onSaved: () => void }) {
           minSubtotalCents: minCents ?? 0,
           maxUses: usesNum,
           oncePerCustomer: once,
-          // Fin del día en Ciudad Juárez (UTC−6/−7): se guarda como fin del día local del navegador.
-          endsAt: ends ? new Date(`${ends}T23:59:59`).toISOString() : null,
+          endsAt: ends ? endOfDayJuarez(ends) : null,
         }),
       });
       setOpen(false);
@@ -1346,7 +1426,9 @@ function NewCoupon({ api, onSaved }: { api: Api; onSaved: () => void }) {
           <input
             className={input}
             type="date"
+            min={todayJuarez()}
             value={ends}
+            aria-invalid={endsPast}
             onChange={(e) => setEnds(e.target.value)}
           />
         </label>

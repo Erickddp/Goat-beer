@@ -10,7 +10,7 @@ import { publicOrder } from "@/lib/orders/public";
 import { isPaidLike } from "@/lib/orders/status";
 import { ClearCart } from "@/components/order/ClearCart";
 import { LiveRefresh } from "@/components/order/LiveRefresh";
-import { ReviewForm } from "@/components/order/ReviewForm";
+import { ReviewForm } from "@/components/reviews/ReviewForm";
 import { reviewOfOrder } from "@/lib/reviews/repo";
 import { getDictionary, type Dictionary } from "@/lib/i18n/dictionaries";
 import { LOCALE_META, pathFor, type Locale } from "@/lib/i18n/config";
@@ -182,9 +182,11 @@ async function OrderStatus({ token: tokenP, searchParams, locale }: { token: Pro
           </p>
         ) : (
           <ReviewForm
-            token={token}
+            endpoint={`/api/orders/${token}/review`}
+            optionField="productId"
+            className="relative mt-12 rounded-lg border border-gold/20 bg-stout/60 p-6"
             firstName={o.customerFirstName}
-            items={[...new Map(o.items.map((i) => [i.productId, { productId: i.productId, name: i.name.replace(/ \(.*\)$/, "") }])).values()]}
+            options={[...new Map(o.items.map((i) => [i.productId, { id: i.productId, name: i.name.replace(/ \(.*\)$/, "") }])).values()]}
           />
         ))}
 

@@ -113,3 +113,10 @@ export function lineLabel(line: CartLine, product: Product | undefined): string 
   const labels = Object.fromEntries((product?.mix?.options ?? []).map((o) => [o.id, o.label]));
   return `${name} (${mixSummary(line.mix, labels)})`;
 }
+
+/** Botellas que lleva el carrito (un six cuenta 6), para avisar del pedido mínimo. */
+export const bottleCount = (lines: readonly CartLine[], catalog: readonly Product[]): number =>
+  lines.reduce((s, l) => {
+    const p = catalog.find((x) => x.id === l.productId);
+    return s + l.quantity * (p?.mix?.size ?? p?.unitsPerPack ?? 1);
+  }, 0);

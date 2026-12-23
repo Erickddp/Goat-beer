@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Wordmark from "@/components/ui/Wordmark";
+import InstallApp from "@/components/ui/InstallApp";
 import { InstagramGlyph } from "@/components/ui/Icons";
 import { instagram } from "@/content/instagram";
 import { site } from "@/content/site";
@@ -38,6 +39,7 @@ export default function Footer({ locale, beers }: { locale: Locale; beers: Beer[
             <Wordmark size="lg" />
           </Link>
           <p className="mt-6 max-w-xs text-foam-muted">{t.footer.tagline}</p>
+          <InstallApp copy={t.footer.install} className="mt-8" />
         </div>
 
         <nav aria-label={t.footer.beersTitle} className="lg:col-span-3">

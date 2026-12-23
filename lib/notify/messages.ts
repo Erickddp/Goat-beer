@@ -285,10 +285,10 @@ export function stockAlertText(alerts: StockAlertLine[], adminUrl: string): stri
 }
 
 /** Aviso al negocio: llegó una reseña por aprobar. */
-export function reviewText(r: { rating: number; authorName: string; body: string; orderNumber: string }, adminUrl: string): string {
+export function reviewText(r: { rating: number; authorName: string; body: string; orderNumber: string | null; hasPhoto?: boolean }, adminUrl: string): string {
   const stars = "★".repeat(r.rating) + "☆".repeat(5 - r.rating);
   return [
-    `⭐ <b>Reseña nueva por aprobar</b> · pedido #${esc(r.orderNumber)}`,
+    `⭐ <b>Reseña nueva por aprobar</b> · ${r.orderNumber ? `pedido #${esc(r.orderNumber)}` : "sin pedido en el sitio"}${r.hasPhoto ? " · con foto" : ""}`,
     `${stars} — ${esc(r.authorName)}`,
     `“${esc(r.body.length > 280 ? `${r.body.slice(0, 280)}…` : r.body)}”`,
     "",

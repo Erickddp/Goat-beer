@@ -15,3 +15,6 @@ export const slug = (s: string) =>
     .slice(0, 40);
 
 export type Api = <T>(path: string, init?: RequestInit) => Promise<T>;
+
+/** Avisa al panel que algo se guardó (con su nombre, para el aviso) y recarga los datos. */
+export type OnSaved = (what?: string) => void;

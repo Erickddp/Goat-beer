@@ -4,7 +4,7 @@ import { isOrderStatus } from "@/lib/orders/status";
 import { adminGuard } from "@/lib/admin";
 
 /**
- * GET /api/admin/orders?status=paid,preparing&review=1&limit=50&before=ISO&counts=1
+ * GET /api/admin/orders?status=paid,preparing&review=1&limit=50&before=ISO&counts=1&q=ana
  * Cabecera: Authorization: Bearer <ADMIN_TOKEN>
  * Para n8n, una hoja de cálculo o el futuro panel del negocio.
  */
@@ -19,6 +19,7 @@ export async function GET(request: NextRequest) {
     statuses,
     needsReview: q.get("review") === "1",
     limit: Number(q.get("limit") ?? 50),
+    search: (q.get("q") ?? "").slice(0, 60),
     before: before && !Number.isNaN(before.getTime()) ? before : undefined,
   });
   const counts = q.get("counts") === "1" ? await orderCounts() : undefined;

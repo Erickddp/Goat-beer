@@ -144,7 +144,7 @@ before(async () => {
             status = 'available' where id in ('mezquite-stout-1', 'mezquite-stout-6', 'mezquite-stout-12')`;
   // Las tres presentaciones comparten la botella (receta de la semilla): 1, 6 y 12.
   await sql`update inventory_items set stock = 120 where id = 'mezquite-stout-355'`;
-  await sql`update delivery_zones set shipping_cents = 5000, min_order_cents = 30000, free_shipping_from_cents = 60000, active = true
+  await sql`update delivery_zones set shipping_cents = 5000, min_order_cents = 30000, min_units = null, free_shipping_from_cents = 60000, active = true
             where id = 'cd-juarez'`;
   await sql`update delivery_zones set details = 'Av. de prueba 123 · Lun a Sáb de 12 a 20 h', active = true
             where id = 'recoger-cerveceria'`;

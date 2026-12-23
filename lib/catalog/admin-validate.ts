@@ -75,6 +75,8 @@ export interface ZonePatch {
   kind?: ZoneKind;
   shippingCents?: number | null;
   minOrderCents?: number | null;
+  /** Botellas mínimas del pedido. null = sin mínimo. */
+  minUnits?: number | null;
   /** Envío gratis desde este subtotal. null = nunca. */
   freeShippingFromCents?: number | null;
   /** Dirección y horario del punto de recogida, o tiempos de entrega. */
@@ -94,7 +96,7 @@ export function parseProductPatch(body: unknown): Parsed<ProductPatch> {
   const out: ProductPatch = {};
   if (has(b, "priceCents")) {
     if (b.priceCents !== null && !isCents(b.priceCents, MAX_PRICE_CENTS)) {
-      return { ok: false, error: "Precio inválido: centavos enteros entre 0 y 5,000,000." };
+      return { ok: false, error: "Precio inválido: debe estar entre $0 y $50,000." };
     }
     out.priceCents = b.priceCents as number | null;
   }
@@ -277,6 +279,13 @@ export function parseZonePatch(body: unknown, creating = false): Parsed<ZonePatc
       out[key] = b[key] as number | null;
     }
   }
+  if (has(b, "minUnits")) {
+    const n = b.minUnits;
+    if (n !== null && !(typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= 999)) {
+      return { ok: false, error: "El mínimo de botellas va de 1 a 999." };
+    }
+    out.minUnits = n as number | null;
+  }
   if (has(b, "active")) {
     if (typeof b.active !== "boolean") return { ok: false, error: "Valor inválido para activa." };
     out.active = b.active;
@@ -289,9 +298,13 @@ export function parseZonePatch(body: unknown, creating = false): Parsed<ZonePatc
   return { ok: true, value: out };
 }
 
-/** "$65.00", "65", "1,250.5" → centavos. Vacío → null (por confirmar). Inválido → undefined. */
+/**
+ * "$65.00", "65", "1,250.5" → centavos. Vacío → null (por confirmar). Inválido → undefined.
+ * La coma separa miles ("1,250"), salvo al final con uno o dos dígitos: "80,50" son $80.50, no $8,050.
+ */
 export function pesosToCents(input: string): number | null | undefined {
-  const s = input.replace(/[$\s,]/g, "");
+  const raw = input.replace(/[$\s]/g, "");
+  const s = /^\d+,\d{1,2}$/.test(raw) ? raw.replace(",", ".") : raw.replace(/,(?=\d{3}(\D|$))/g, "");
   if (s === "") return null;
   if (!/^\d+(\.\d{1,2})?$/.test(s)) return undefined;
   return Math.round(Number(s) * 100);
@@ -434,6 +447,10 @@ export interface BeerPatch {
   style?: string;
   line?: string | null;
   flavor?: string | null;
+  /** Sabores para la portada, hasta 8. */
+  tastes?: string[];
+  /** Tono de la cerveza servida (#rrggbb) o null para calcularlo. */
+  tone?: string | null;
   tagline?: string;
   description?: string;
   specs?: BeerSpecsInput | null;
@@ -535,6 +552,16 @@ export function parseBeerPatch(body: unknown): Parsed<BeerPatch> {
     const s = parseSpecs(b.specs);
     if (typeof s === "string") return { ok: false, error: s };
     out.specs = s;
+  }
+  if (has(b, "tastes")) {
+    if (!Array.isArray(b.tastes) || b.tastes.some((t) => typeof t !== "string")) return { ok: false, error: "Sabores inválidos." };
+    const tastes = [...new Set((b.tastes as string[]).map((t) => cleanText(t, 30)).filter(Boolean))];
+    if (tastes.length > 8) return { ok: false, error: "Máximo 8 sabores por cerveza." };
+    out.tastes = tastes;
+  }
+  if (has(b, "tone")) {
+    if (b.tone !== null && (typeof b.tone !== "string" || !/^#[0-9a-f]{6}$/.test(b.tone))) return { ok: false, error: "Color inválido." };
+    out.tone = b.tone as string | null;
   }
   for (const k of ["notes", "ingredients", "pairings"] as const) {
     if (!has(b, k)) continue;

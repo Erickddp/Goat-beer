@@ -51,7 +51,7 @@ Técnica: **secuencia de imágenes en `<canvas>` controlada por scroll**, la té
 6. **Ingredientes**: `ingredients.png` con hotspots que muestran cada ingrediente al pasar el cursor.
 7. **Maridaje**: carrusel horizontal pinned (pastel de chocolate, tacos de carne asada, mole).
 8. **Tienda (preview)**: tarjetas de producto desde `content/products.ts` (Mezquite Stout individual, six pack, caja de 12 y "Próximamente" para otros estilos). Botón "Agregar", drawer del carrito, subtotal y botón "Pagar" que abre un modal "Pagos en línea muy pronto". Precios en MXN desde `products.ts` como `0`/`TBD` hasta que el cliente los confirme.
-9. **Reseñas**: componente listo para reseñas reales, alimentado por `content/reviews.ts`. En la preview muestra **tarjetas esqueleto claramente marcadas como "Ejemplo"**. No inventes nombres ni testimonios que parezcan reales.
+9. **Reseñas** (decisión de Erick, 2026-12-22): reales, con foto y perfil, escritas por los clientes en el sitio y aprobadas en el panel. Sin ninguna publicada se muestra la invitación a dejar la primera. No inventes nombres ni testimonios que parezcan reales.
 10. **Dónde comprar / Pedidos**: CTA a WhatsApp (número en `content/site.ts`), zona de entrega (Ciudad Juárez) e Instagram/Facebook.
 11. **Footer**: logo, redes, aviso de privacidad (página placeholder), **"Evita el exceso"** visible y "Prohibida la venta a menores de edad".
 

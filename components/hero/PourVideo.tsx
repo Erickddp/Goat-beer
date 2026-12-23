@@ -1,10 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { gsap, SplitText, MOTION_OK } from "@/lib/gsap";
 import { useSound } from "@/lib/sound";
 import { heroVideo } from "@/content/hero";
-import { useT } from "@/lib/i18n/client";
+import { InstagramGlyph } from "@/components/ui/Icons";
+import { instagram } from "@/content/instagram";
+import { useLocale, useT } from "@/lib/i18n/client";
+import { pathFor } from "@/lib/i18n/config";
 
 const MOBILE = "(max-width: 767px)";
 
@@ -14,11 +18,12 @@ const MOBILE = "(max-width: 767px)";
  * el scroll queda libre. Titulares, capítulos y el pop van sincronizados al
  * tiempo del video (una timeline de GSAP en pausa que sigue a currentTime).
  * Solo suena el destape (el chorro no: decisión del cliente).
- * Al terminar se queda en la copa servida con botón para servir otra.
+ * Al terminar se queda en la copa servida con botón para servir otra. "Comprar" y el DM están desde el inicio.
  * prefers-reduced-motion: imagen fija de la copa servida y el titular.
  */
 export default function PourVideo() {
   const t = useT();
+  const locale = useLocale();
   const root = useRef<HTMLElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -50,7 +55,7 @@ export default function PourVideo() {
         tl = gsap.timeline({ paused: true, defaults: { ease: "none" } });
         const [beat1, beat2, beat3] = q("[data-beat]");
 
-        const s1 = SplitText.create(beat1.querySelector("[data-split]")!, { type: "chars" });
+        const s1 = SplitText.create(beat1.querySelector("[data-split]")!, { type: "chars", aria: "none" });
         const span1 = b.pop - b.destapaOut + 0.3;
         tl.to(
           s1.chars,
@@ -66,7 +71,7 @@ export default function PourVideo() {
           b.destapaOut,
         ).to(beat1.querySelectorAll("[data-beat-extra]"), { opacity: 0, y: -10, duration: 0.4 }, b.destapaOut);
 
-        const s2 = SplitText.create(beat2.querySelectorAll("[data-split]"), { type: "chars", mask: "chars" });
+        const s2 = SplitText.create(beat2.querySelectorAll("[data-split]"), { type: "chars", mask: "chars", aria: "none" });
         gsap.set(beat2, { autoAlpha: 1 });
         gsap.set(s2.chars, { yPercent: 115 });
         const life2 = b.mezquiteOut - b.mezquiteIn;
@@ -78,7 +83,7 @@ export default function PourVideo() {
           .to(beat2.querySelector("[data-rule]"), { scaleX: 0, transformOrigin: "right center", duration: 0.8 }, b.mezquiteOut - 1);
 
         // "Hecha en la frontera." se queda al final, sobre la copa servida
-        const s3 = SplitText.create(beat3.querySelector("[data-split]")!, { type: "words,chars", mask: "chars" });
+        const s3 = SplitText.create(beat3.querySelector("[data-split]")!, { type: "words,chars", mask: "chars", aria: "none" });
         const extras3 = beat3.querySelectorAll("[data-beat-extra]");
         gsap.set(beat3, { autoAlpha: 1 });
         gsap.set(s3.chars, { yPercent: 115 });
@@ -92,12 +97,6 @@ export default function PourVideo() {
           { scaleX: 0 },
           { scaleX: 1, duration: dur },
           0,
-        );
-        // El indicador de scroll se aparta mientras pasan los titulares grandes
-        tl.to(q("[data-hint]"), { opacity: 0, duration: 0.6 }, b.mezquiteIn - 0.6).to(
-          q("[data-hint]"),
-          { opacity: 1, duration: 1 },
-          b.fronteraIn + 2.5,
         );
         tl.set({}, {}, dur);
       }, el);
@@ -264,25 +263,28 @@ export default function PourVideo() {
       <div className="pointer-events-none absolute inset-0">
         <div
           data-beat
-          className="absolute inset-x-0 bottom-[13svh] px-gutter text-center motion-reduce:hidden md:bottom-[14svh] md:left-[7vw] md:right-auto md:text-left"
+          className="absolute inset-x-0 bottom-[max(13svh,6rem)] px-gutter text-center motion-reduce:hidden md:bottom-[14svh] md:left-[7vw] md:right-auto md:text-left"
         >
           <p data-beat-extra className="text-eyebrow text-gold">
             {t.hero.eyebrow}
           </p>
-          <p data-split className="mt-3 font-display text-[clamp(3.75rem,13vw,12rem)] font-light italic leading-[0.9] tracking-[-0.03em] text-foam">
+          {/* Los titulares se parten letra por letra: el lector de pantalla lee esta copia entera. */}
+          <p className="sr-only">{t.hero.beats[0]}</p>
+          <p data-split aria-hidden className="mt-3 font-display text-[clamp(3.75rem,13vw,12rem)] font-light italic leading-[0.9] tracking-[-0.03em] text-foam">
             {t.hero.beats[0]}
           </p>
         </div>
 
         <div
           data-beat
-          className="absolute inset-x-0 bottom-[10svh] px-gutter opacity-0 motion-reduce:opacity-100 md:bottom-[9svh] md:left-[5vw] md:right-auto"
+          className="absolute inset-x-0 bottom-[max(12svh,6rem)] px-gutter opacity-0 motion-reduce:opacity-100 md:bottom-[max(9svh,6rem)] md:left-[5vw] md:right-auto"
         >
           <h1 className="flex flex-col font-display font-light leading-[0.86] tracking-[-0.035em] text-foam max-md:items-center">
-            <span data-line="a" className="block text-[clamp(3.5rem,12.5vw,13rem)]">
+            <span className="sr-only">Mezquite Stout</span>
+            <span data-line="a" aria-hidden className="block text-[clamp(3.5rem,12.5vw,13rem)]">
               <span data-split>Mezquite</span>
             </span>
-            <span data-line="b" className="flex items-center gap-[2vw] text-[clamp(3.5rem,12.5vw,13rem)] md:pl-[16vw]">
+            <span data-line="b" aria-hidden className="flex items-center gap-[2vw] text-[clamp(3.5rem,12.5vw,13rem)] md:pl-[16vw]">
               <span data-rule aria-hidden className="hidden h-px w-[12vw] origin-left bg-gold/70 md:block" />
               <span data-split>Stout</span>
             </span>
@@ -291,12 +293,13 @@ export default function PourVideo() {
 
         <div
           data-beat
-          className="absolute inset-x-0 bottom-[13svh] px-gutter text-center opacity-0 motion-reduce:hidden md:bottom-[16svh] md:left-[7vw] md:right-auto md:max-w-[40vw] md:text-left"
+          className="absolute inset-x-0 bottom-[max(13svh,6rem)] px-gutter text-center opacity-0 motion-reduce:hidden md:bottom-[16svh] md:left-[7vw] md:right-auto md:max-w-[40vw] md:text-left"
         >
           <p data-beat-extra className="text-eyebrow tabular-nums text-gold">
             31.69° N, 106.42° O
           </p>
-          <p data-split className="mt-3 font-display text-display-lg font-light italic text-foam">
+          <p className="sr-only">{t.hero.beats[2]}</p>
+          <p data-split aria-hidden className="mt-3 font-display text-display-lg font-light italic text-foam">
             {t.hero.beats[2]}
           </p>
           <p data-beat-extra className="mt-4 text-foam-muted md:max-w-sm">
@@ -360,16 +363,24 @@ export default function PourVideo() {
         {t.hero.replay}
       </button>
 
-      {/* Indicador de scroll */}
-      <div
-        data-hint
-        aria-hidden
-        className="absolute bottom-6 left-1/2 flex -translate-x-1/2 flex-col items-center gap-3 text-eyebrow text-foam-faint motion-reduce:hidden"
-      >
-        {t.hero.videoHint}
-        <span className="relative h-10 w-px overflow-hidden bg-foam/15">
-          <span className="absolute inset-x-0 top-0 h-1/2 bg-gold motion-safe:animate-[scroll-hint_1.8s_var(--ease-brew)_infinite]" />
-        </span>
+      {/* Comprar, siempre a la mano: la tienda queda muchas pantallas abajo */}
+      <div className="hero-cta absolute bottom-[calc(1.25rem+env(safe-area-inset-bottom))] left-1/2 z-10 flex -translate-x-1/2 items-center gap-3">
+        <Link
+          href={pathFor(locale, "shop")}
+          className="inline-flex min-h-12 items-center whitespace-nowrap rounded-md bg-gold px-7 font-semibold text-ink transition-[background-color,box-shadow] duration-200 hover:bg-gold-soft hover:shadow-gold-glow"
+        >
+          {t.hero.buy}
+        </Link>
+        <a
+          href={instagram.dmUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={t.hero.dm}
+          className="inline-flex min-h-12 min-w-12 items-center justify-center gap-2 whitespace-nowrap rounded-md border border-foam/30 bg-ink/50 font-semibold text-foam backdrop-blur-md transition-colors duration-200 hover:border-[#E1306C] md:px-5"
+        >
+          <InstagramGlyph className="size-6" />
+          <span className="hidden md:inline">{t.hero.dm}</span>
+        </a>
       </div>
     </section>
   );

@@ -5,11 +5,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCart, useCartTotals } from "@/lib/cart/store";
 import { findProduct, useCatalog } from "@/lib/catalog/store";
-import { maxQtyForLine, productQuantities } from "@/lib/cart/logic";
+import { bottleCount, maxQtyForLine, productQuantities } from "@/lib/cart/logic";
 import { lineKey, mixSummary } from "@/lib/cart/mix";
+import { orderMessage } from "@/lib/cart/message";
 import { unitPriceFor } from "@/lib/catalog/tiers";
+import { whatsappUrl } from "@/content/site";
+import DmButton from "@/components/ui/DmButton";
 import Dialog from "@/components/ui/Dialog";
-import { CloseIcon, MinusIcon, PlusIcon, TrashIcon, ArrowIcon } from "@/components/ui/Icons";
+import { CloseIcon, MinusIcon, PlusIcon, TrashIcon, ArrowIcon, WhatsAppIcon } from "@/components/ui/Icons";
 import { useLocale, useT } from "@/lib/i18n/client";
 import { pathFor } from "@/lib/i18n/config";
 import StorePausedNotice from "@/components/shop/StorePausedNotice";
@@ -20,10 +23,22 @@ export default function CartDrawer() {
   const { lines, isOpen, close, setQuantity, remove, startCheckout, notice, dismissNotice, checkoutError } = useCart();
   const products = useCatalog((s) => s.products);
   const paused = useCatalog((s) => s.store.paused);
+  const minUnits = useCatalog((s) => s.store.deliveryMinUnits ?? null);
   const [pending, setPending] = useState(false);
   const totals = useCartTotals();
   const qtyByProduct = productQuantities(lines);
   const subtotal = t.language.price(totals.subtotalCents);
+  /** Lo que aún no tiene precio no se puede cobrar en línea: se avisa aquí, no después de llenar los datos. */
+  const unpriced = [...qtyByProduct.keys()].map((id) => findProduct(products, id)).filter((p) => p?.priceCents === null);
+  const message = orderMessage(lines, products, {
+    greeting: t.site.whatsappCart,
+    subtotal: t.cart.subtotal,
+    priceTbd: t.shop.priceTbd,
+    money: t.language.price,
+  });
+
+  const missing = minUnits ? minUnits - bottleCount(lines, products) : 0;
+  const wa = whatsappUrl(message);
 
   const onCheckout = async () => {
     setPending(true);
@@ -135,7 +150,7 @@ export default function CartDrawer() {
                           <TrashIcon className="size-4" />
                         </button>
                       </div>
-                      <div className="mt-auto flex items-center justify-between pt-3">
+                      <div className="mt-auto flex items-center justify-between gap-3 pt-3">
                         <div
                           role="group"
                           aria-label={`${t.cart.quantity}: ${product.name}`}
@@ -162,7 +177,7 @@ export default function CartDrawer() {
                             <PlusIcon className="size-4" />
                           </button>
                         </div>
-                        <span className="font-display tabular-nums text-foam-muted">
+                        <span className={`text-right tabular-nums text-foam-muted ${lineTotal ? "font-display" : "text-sm"}`}>
                           {lineTotal ?? t.shop.priceTbd}
                         </span>
                       </div>
@@ -180,21 +195,45 @@ export default function CartDrawer() {
                 </span>
               </div>
               <p className="mt-2 text-sm text-foam-faint">{t.cart.taxesNote}</p>
+              {minUnits !== null && missing > 0 && (
+                <p role="status" className="mt-2 text-sm text-gold">
+                  {t.cart.minUnits(minUnits, missing)}
+                </p>
+              )}
               <StorePausedNotice className="mt-3" />
               {checkoutError && (
                 <p role="alert" className="mt-3 rounded-md bg-ruby/25 px-4 py-3 text-sm text-foam">
                   {checkoutError}
                 </p>
               )}
+              {unpriced.length > 0 && (
+                <p role="status" className="mt-3 rounded-md bg-gold/10 px-4 py-3 text-sm text-foam">
+                  {t.cart.pricePending(unpriced.map((p) => p!.name))}
+                </p>
+              )}
               <button
                 data-magnetic
                 type="button"
                 onClick={onCheckout}
-                disabled={pending || paused}
+                disabled={pending || paused || unpriced.length > 0}
                 className="mt-5 flex min-h-13 w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-gold px-6 font-semibold text-ink transition-[background-color,box-shadow] duration-200 hover:bg-gold-soft hover:shadow-gold-glow disabled:cursor-not-allowed disabled:opacity-70"
               >
                 {pending ? t.cart.checkingOut : t.cart.checkout}
               </button>
+              <DmButton message={message} className="mt-3">
+                {t.instagram.cartDmShort}
+              </DmButton>
+              {wa && (
+                <a
+                  href={wa}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-1 flex min-h-11 items-center justify-center gap-2 text-sm text-foam-muted transition-colors hover:text-foam"
+                >
+                  <WhatsAppIcon className="size-4" />
+                  {t.cart.checkoutSoonCta}
+                </a>
+              )}
             </footer>
           </>
         )}

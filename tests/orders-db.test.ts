@@ -66,7 +66,7 @@ before(async () => {
                    ('t-free', 't-free', 'Sin inventario', 'Stout', '', 6500, 'available')`;
   await sql`insert into delivery_zones (id, name, shipping_cents, min_order_cents)
             values ('t-zone', 'Zona prueba', 5000, 0)
-            on conflict (id) do update set shipping_cents = 5000, min_order_cents = 0, active = true`;
+            on conflict (id) do update set shipping_cents = 5000, min_order_cents = 0, min_units = null, active = true`;
 });
 
 after(async () => {
@@ -204,6 +204,18 @@ test("admin: filtro por varios estados, marca de revisión y resumen diario", { 
 
   const counts = await repo.orderCounts();
   assert.ok((counts.byStatus.paid ?? 0) >= 1 && (counts.byStatus.preparing ?? 0) >= 1);
+});
+
+test("admin: buscar por nombre, teléfono o número de pedido, sin tomar % como comodín", { skip }, async () => {
+  const created = await repo.createOrder(input("buscar-1", 1, "t-free", { phone: "5216561239876" }), "manual");
+  assert.ok(created.ok);
+  const id = created.order.id;
+  const finds = async (search: string) => (await repo.listOrders({ search, limit: 200 })).some((o) => o.id === id);
+  assert.ok(await finds("prueba auto"));
+  assert.ok(await finds("(656) 123-9876"));
+  assert.ok(await finds(`#${id.slice(0, 6).toUpperCase()}`));
+  assert.ok(!(await finds("nadie con ese nombre")));
+  assert.equal((await repo.listOrders({ search: "%" })).length, 0);
 });
 
 test("catálogo desde el panel: precio, stock contra apartado, quitar control y bitácora", { skip }, async () => {
@@ -707,6 +719,33 @@ test("reseñas: solo pedidos entregados, una por pedido, moderación con bitáco
   const log = await sql`select note from admin_audit where entity = 'review' and entity_id = ${sent.id}`;
   assert.equal(log.length, 1);
   assert.ok((await reviews.reviewCounts()).published >= 1);
+});
+
+test("reseña abierta: sin pedido no es verificada, y su foto solo es pública al publicarla", { skip }, async () => {
+  const reviews = await import("../lib/reviews/repo.ts");
+  const photo = { data: new Uint8Array([0xff, 0xd8, 1, 2, 3]), width: 800, height: 600 };
+  const sent = await reviews.submitOpenReview({
+    rating: 4, body: "La probé en Los Suggars.", authorName: "Luz P.", city: null, productId: null,
+    beerId: "no-existe", instagram: "luz.p", photo, avatar: null,
+  });
+  assert.ok(sent.ok);
+  if (!sent.ok) return;
+  const row = (await reviews.listReviews("pending")).find((r) => r.id === sent.id)!;
+  assert.deepEqual([row.order_number, row.beer_name, row.has_photo, row.has_avatar], [null, null, true, false]);
+  assert.equal(await reviews.reviewPhoto(sent.id, "photo", true), null, "por aprobar: no es pública");
+  assert.deepEqual(new Uint8Array((await reviews.reviewPhoto(sent.id, "photo", false))!), photo.data);
+
+  await reviews.moderateReview(sent.id, "published", null);
+  assert.ok(await reviews.reviewPhoto(sent.id, "photo", true));
+  const pub = (await reviews.queryPublishedReviews()).find((r) => r.id === sent.id)!;
+  assert.equal(pub.verifiedPurchase, false);
+  assert.equal(pub.instagram, "luz.p");
+  assert.deepEqual(pub.photo, { src: `/api/reviews/${sent.id}/photo`, width: 800, height: 600 });
+
+  assert.deepEqual(await reviews.deleteReview(sent.id), { ok: false, reason: "not_hidden" });
+  await reviews.moderateReview(sent.id, "rejected", null);
+  assert.deepEqual(await reviews.deleteReview(sent.id), { ok: true });
+  assert.equal(await reviews.reviewPhoto(sent.id, "photo", false), null);
 });
 
 test("reporte semanal: semana anterior completa en hora de Juárez, contra la previa, clientes nuevos y que repiten", { skip }, async () => {

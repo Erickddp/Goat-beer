@@ -50,7 +50,7 @@ export default function OverviewPanel({
   reloadKey,
   onGo,
 }: {
-  api: Api; reloadKey: number; onGo: (s: "pedidos" | "tienda") => void }) {
+  api: Api; reloadKey: number; onGo: (s: "pedidos" | "tienda", tab?: "todo" | "route" | "pending" | "review") => void }) {
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -92,16 +92,16 @@ export default function OverviewPanel({
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {(
             [
-              ["Por preparar o entregar", data.orders.toFulfill],
-              ["En camino", data.orders.shipped],
-              ["Esperando pago", data.orders.awaitingPayment],
-              ["Revisar", data.orders.needsReview],
+              ["Por preparar o entregar", data.orders.toFulfill, "todo"],
+              ["En camino", data.orders.shipped, "route"],
+              ["Esperando pago", data.orders.awaitingPayment, "pending"],
+              ["Revisar", data.orders.needsReview, "review"],
             ] as const
-          ).map(([label, n]) => (
+          ).map(([label, n, tab]) => (
             <button
               key={label}
               type="button"
-              onClick={() => onGo("pedidos")}
+              onClick={() => onGo("pedidos", tab)}
               className="cursor-pointer rounded-lg border border-foam/10 p-4 text-left transition-colors hover:border-gold/50"
             >
               <p className="font-display text-3xl tabular-nums text-foam">{n}</p>
@@ -209,7 +209,7 @@ function StoreSwitch({ api, store, onSaved }: { api: Api; store: Overview["store
           value={message}
           maxLength={280}
           onChange={(e) => setMessage(e.target.value)}
-          placeholder="La tienda está en pausa por hoy. Escríbenos por WhatsApp y te avisamos cuando volvamos."
+          placeholder="La tienda está en pausa por hoy. Escríbenos por Instagram y te avisamos cuando volvamos."
         />
       </label>
       {store.paused && message.trim() !== (store.message ?? "") && (
@@ -288,7 +288,7 @@ function StockCard({ row, api, onSaved, defaultThreshold }: { row: StockRow; api
           <label className="text-xs text-foam-muted">
             Llegaron ({row.unit})
             <input
-              className={`${input} w-28`}
+              className={`${input} !w-28`}
               inputMode="numeric"
               value={add}
               onChange={(e) => setAdd(e.target.value.replace(/\D/g, ""))}
@@ -303,7 +303,7 @@ function StockCard({ row, api, onSaved, defaultThreshold }: { row: StockRow; api
           <label className="text-xs text-foam-muted">
             Avisar con
             <input
-              className={`${input} w-24`}
+              className={`${input} !w-24`}
               inputMode="numeric"
               value={threshold}
               onChange={(e) => setThreshold(e.target.value.replace(/\D/g, ""))}

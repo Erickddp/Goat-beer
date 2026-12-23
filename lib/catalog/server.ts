@@ -4,6 +4,8 @@ import { products as contentProducts, type Product, type ProductStatus } from "@
 import { beers as contentBeers, type Beer, type BeerNote } from "@/content/beers";
 import { db, hasDatabase } from "@/lib/db";
 import { AVAILABLE_UNITS, EFFECTIVE_STATUS } from "./sql";
+import { site } from "@/content/site";
+import { listActiveZones } from "@/lib/orders/repo";
 import { readStoreStatus, STORE_OPEN, type StoreStatus } from "@/lib/settings";
 import { reportError } from "@/lib/observability/report";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
@@ -155,6 +157,8 @@ interface BeerRow {
   style: string;
   line: string | null;
   flavor: string | null;
+  tastes: string[] | null;
+  tone: string | null;
   tagline: string;
   description: string;
   translations: unknown;
@@ -186,13 +190,15 @@ const toBeer = (r: BeerRow): Beer => {
     status: r.status,
     line: r.line,
     flavor: r.flavor,
+    tastes: r.tastes ?? [],
+    tone: r.tone,
     translations: parseBeerTranslations(r.translations, r),
   };
 };
 
 async function queryBeers(): Promise<Beer[]> {
   const rows = await db()<BeerRow[]>`
-    select id, slug, name, style, line, flavor, tagline, description, specs, notes, ingredients, pairings,
+    select id, slug, name, style, line, flavor, tastes, tone, tagline, description, specs, notes, ingredients, pairings,
            serving, image, status, translations
     from beers where status <> 'hidden'
     order by sort_order, name`;
@@ -229,9 +235,11 @@ export async function getStoreStatus(): Promise<StoreStatus> {
   "use cache";
   cacheLife("minutes");
   cacheTag(CATALOG_TAG);
-  if (!hasDatabase()) return STORE_OPEN;
+  if (!hasDatabase()) return { ...STORE_OPEN, deliveryMinUnits: site.delivery.minUnits };
   try {
-    return await readStoreStatus();
+    const [status, zones] = await Promise.all([readStoreStatus(), listActiveZones()]);
+    const mins = zones.filter((z) => z.kind === "delivery").map((z) => z.min_units ?? 0);
+    return { ...status, deliveryMinUnits: mins.length ? Math.min(...mins) || null : null };
   } catch (err) {
     await reportError({ source: "server", scope: "catalog", error: err });
     return STORE_OPEN;

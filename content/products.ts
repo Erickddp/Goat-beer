@@ -100,7 +100,7 @@ export const products: Product[] = [
     shortDescription: "Una botella de 355 ml. Para el cafecito de la mañana (dirán los envidiosos).",
     translations: { en: { style: "Oatmeal stout with mesquite", shortDescription: "One 355 ml (12 oz) bottle. For your morning coffee (or so the haters will say)." } },
     unitsPerPack: 1,
-    priceCents: null,
+    priceCents: 6000, // cliente, 2026-12-22
     currency: "MXN",
     status: "available",
     featured: true,

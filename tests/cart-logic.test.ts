@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { computeTotals, maxQtyFor, MAX_QTY, reconcileLines } from "../lib/cart/logic.ts";
+import { orderMessage } from "../lib/cart/message.ts";
 import type { Product } from "../content/products.ts";
 
 const base = {
@@ -97,4 +98,21 @@ test("computeTotals: subtotal null si algún producto no tiene precio", () => {
   );
   assert.equal(t.subtotalCents, null);
   assert.equal(t.itemCount, 2);
+});
+
+const texts = { greeting: "Quiero pedir:", subtotal: "Subtotal", priceTbd: "por confirmar", money: (c: number | null) => (c === null ? null : `$${c / 100}`) };
+
+test("mensaje para el DM: renglones con importe y subtotal con precio por volumen", () => {
+  const cat = [p("uno"), p("vol", { priceCents: 10000, priceTiers: [{ minQty: 3, priceCents: 9000 }] })];
+  assert.equal(
+    orderMessage([{ productId: "uno", quantity: 2 }, { productId: "vol", quantity: 3 }], cat, texts),
+    "Quiero pedir:\n• 2 × UNO ($100)\n• 3 × VOL ($270)\nSubtotal: $370",
+  );
+});
+
+test("mensaje para el DM: si algo no tiene precio, no se inventa subtotal", () => {
+  assert.equal(
+    orderMessage([{ productId: "sin-precio", quantity: 1 }, { productId: "uno", quantity: 1 }], catalog, texts),
+    "Quiero pedir:\n• 1 × SIN-PRECIO (por confirmar)\n• 1 × UNO ($50)",
+  );
 });

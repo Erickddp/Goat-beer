@@ -42,13 +42,22 @@ export const instagram = {
   limit: 5,
   /** Posts destacados a mano (se usan cuando no hay token o la API falla). */
   curatedPosts: [] as InstagramPost[],
-  /** Fotos propias para el mosaico mientras no haya posts. Ninguna se presenta como post real. */
+  /**
+   * Fotos propias para la galería mientras no haya posts. Ninguna se presenta como post real.
+   * Las del cliente (2026-12-22) van editadas solo en luz, recorte y fondo. `altKey` apunta a
+   * `instagram.moodboardAlts` de cada idioma. El orden es el de la galería.
+   */
   moodboard: [
-    { src: "/media/hero-bottle-9x16.png", altKey: 0 },
-    { src: "/media/glass-foam.png", altKey: 1 },
-    { src: "/media/ingredients.png", altKey: 2 },
-    { src: "/media/pairing-carne-asada.png", altKey: 3 },
-    { src: "/media/desert-border.png", altKey: 4 },
-    { src: "/media/splash.png", altKey: 5 },
+    { src: "/media/fotos/torre-de-barril.jpg", width: 1200, height: 1200, altKey: 0 },
+    { src: "/media/fotos/burbujas.jpg", width: 720, height: 960, altKey: 7 },
+    { src: "/media/beers/goat-ipa.jpg", width: 800, height: 1600, altKey: 8 },
+    { src: "/media/fotos/tarro-escarchado.jpg", width: 1200, height: 1200, altKey: 3 },
+    { src: "/media/fotos/manija-cabra.jpg", width: 800, height: 1000, altKey: 5 },
+    { src: "/media/glass-foam.png", width: 1792, height: 2400, altKey: 10 },
+    { src: "/media/fotos/tarro-en-barra.jpg", width: 1200, height: 1387, altKey: 1 },
+    { src: "/media/fotos/espuma-ipa.jpg", width: 720, height: 720, altKey: 6 },
+    { src: "/media/beers/tex-mex-lager.jpg", width: 600, height: 1200, altKey: 9 },
+    { src: "/media/fotos/copa-ambar.jpg", width: 1200, height: 1200, altKey: 2 },
+    { src: "/media/ingredients.png", width: 2752, height: 1536, altKey: 4 },
   ],
 } as const;

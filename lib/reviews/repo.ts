@@ -1,20 +1,26 @@
 import "server-only";
 /**
- * Reseñas: alta desde el enlace del pedido (solo entregados, una por pedido), moderación en el panel
- * y lectura de las publicadas para la vitrina.
+ * Reseñas: alta desde el enlace del pedido (solo entregados, una por pedido; "compra verificada") o desde el
+ * formulario abierto del home (sin pedido), moderación en el panel y lectura de las publicadas para la vitrina.
  * Imports relativos con extensión .ts para poder probarse con `node --test --conditions=react-server`.
  */
 import { db } from "../db/index.ts";
 import type { Review } from "../../content/reviews.ts";
+import type { PhotoKind } from "./photo.ts";
 import type { ReviewInput } from "./validate.ts";
 
 export type ReviewStatus = "pending" | "published" | "rejected";
 
 export interface AdminReview {
   id: string;
-  order_number: string;
+  /** null = sin pedido en el sitio (no verificada). */
+  order_number: string | null;
   product_id: string | null;
   product_name: string | null;
+  beer_name: string | null;
+  instagram: string | null;
+  has_photo: boolean;
+  has_avatar: boolean;
   rating: number;
   body: string;
   author_name: string;
@@ -27,6 +33,35 @@ export type SubmitResult =
   | { ok: true; id: string; orderNumber: string }
   | { ok: false; reason: "not_found" | "not_delivered" | "already_reviewed" };
 
+type Tx = Parameters<Parameters<ReturnType<typeof db>["begin"]>[1]>[0];
+
+async function savePhotos(tx: Tx, reviewId: string, input: ReviewInput) {
+  for (const kind of ["photo", "avatar"] as const) {
+    const p = input[kind];
+    if (!p) continue;
+    await tx`insert into review_photos (review_id, kind, data, width, height)
+             values (${reviewId}, ${kind}, ${Buffer.from(p.data)}, ${p.width}, ${p.height})`;
+  }
+}
+
+/** Tope de reseñas sin pedido esperando aprobación: si alguien automatiza el formulario, no llena la base. */
+const MAX_OPEN_PENDING = 200;
+
+/** Reseña sin pedido (compró por Instagram, WhatsApp o en un punto de venta). Nunca se marca como verificada. */
+export async function submitOpenReview(input: ReviewInput): Promise<{ ok: true; id: string } | { ok: false; reason: "full" }> {
+  return db().begin(async (tx) => {
+    const [{ n }] = await tx<{ n: number }[]>`select count(*)::int as n from reviews where status = 'pending' and order_id is null`;
+    if (n >= MAX_OPEN_PENDING) return { ok: false, reason: "full" } as const;
+    const [row] = await tx<{ id: string }[]>`
+      insert into reviews (beer_id, rating, body, author_name, city, instagram, consent)
+      values ((select id from beers where id = ${input.beerId ?? null}), ${input.rating}, ${input.body}, ${input.authorName},
+              ${input.city}, ${input.instagram ?? null}, true)
+      returning id`;
+    await savePhotos(tx, row.id, input);
+    return { ok: true, id: row.id } as const;
+  });
+}
+
 /** Por el token del pedido. El producto debe venir en el pedido; si no, se toma el primero. */
 export async function submitReview(token: string, input: ReviewInput): Promise<SubmitResult> {
   return db().begin(async (tx) => {
@@ -36,10 +71,11 @@ export async function submitReview(token: string, input: ReviewInput): Promise<S
     const items = await tx<{ product_id: string }[]>`select product_id from order_items where order_id = ${o.id} order by line_no`;
     const productId = items.find((i) => i.product_id === input.productId)?.product_id ?? items[0]?.product_id ?? null;
     const [row] = await tx<{ id: string }[]>`
-      insert into reviews (order_id, product_id, rating, body, author_name, city, consent)
-      values (${o.id}, ${productId}, ${input.rating}, ${input.body}, ${input.authorName}, ${input.city}, true)
+      insert into reviews (order_id, product_id, rating, body, author_name, city, instagram, consent)
+      values (${o.id}, ${productId}, ${input.rating}, ${input.body}, ${input.authorName}, ${input.city}, ${input.instagram ?? null}, true)
       on conflict (order_id) do nothing returning id`;
     if (!row) return { ok: false, reason: "already_reviewed" } as const;
+    await savePhotos(tx, row.id, input);
     return { ok: true, id: row.id, orderNumber: o.id.replace(/-/g, "").slice(0, 6).toUpperCase() } as const;
   });
 }
@@ -54,8 +90,12 @@ export async function listReviews(status: ReviewStatus | "all" = "pending", limi
   const sql = db();
   return sql<AdminReview[]>`
     select r.id, upper(left(replace(r.order_id::text, '-', ''), 6)) as order_number, r.product_id, p.name as product_name,
+           b.name as beer_name, r.instagram,
+           exists (select 1 from review_photos f where f.review_id = r.id and f.kind = 'photo') as has_photo,
+           exists (select 1 from review_photos f where f.review_id = r.id and f.kind = 'avatar') as has_avatar,
            r.rating, r.body, r.author_name, r.city, r.status, r.created_at
     from reviews r left join products p on p.id = r.product_id
+         left join beers b on b.id = coalesce(r.beer_id, p.beer_id)
     where ${status === "all"} or r.status = ${status}
     order by r.created_at desc limit ${limit}`;
 }
@@ -83,11 +123,57 @@ export async function moderateReview(id: string, status: "published" | "rejected
   });
 }
 
+/**
+ * Borra para siempre una reseña oculta, con sus fotos (p. ej. si la persona pide que quitemos sus datos).
+ * Una publicada primero se oculta.
+ */
+export async function deleteReview(id: string): Promise<{ ok: true } | { ok: false; reason: "not_found" | "not_hidden" }> {
+  if (!UUID.test(id)) return { ok: false, reason: "not_found" };
+  return db().begin(async (tx) => {
+    const [r] = await tx<{ status: ReviewStatus }[]>`select status from reviews where id = ${id} for update`;
+    if (!r) return { ok: false, reason: "not_found" } as const;
+    if (r.status !== "rejected") return { ok: false, reason: "not_hidden" } as const;
+    await tx`delete from reviews where id = ${id}`;
+    await tx`insert into admin_audit (entity, entity_id, changes) values ('review', ${id}, ${tx.json({ deleted: true })})`;
+    return { ok: true } as const;
+  });
+}
+
+/** Foto de una reseña. Con `publishedOnly`, solo si la reseña ya está publicada. */
+export async function reviewPhoto(id: string, kind: string, publishedOnly: boolean): Promise<Buffer | null> {
+  if (!UUID.test(id) || (kind !== "photo" && kind !== "avatar")) return null;
+  const [row] = await db()<{ data: Buffer }[]>`
+    select f.data from review_photos f join reviews r on r.id = f.review_id
+    where f.review_id = ${id} and f.kind = ${kind satisfies PhotoKind} and (r.status = 'published' or not ${publishedOnly}::boolean)`;
+  return row?.data ?? null;
+}
+
 /** Publicadas, en la forma de `content/reviews.ts` (sin datos del pedido). */
 export async function queryPublishedReviews(limit = 24): Promise<Review[]> {
-  const rows = await db()<{ id: string; product_id: string | null; author_name: string; rating: number; body: string; city: string | null; created_at: Date }[]>`
-    select id, product_id, author_name, rating, body, city, created_at from reviews
-    where status = 'published' order by created_at desc limit ${limit}`;
+  const rows = await db()<
+    {
+      id: string;
+      verified: boolean;
+      product_id: string | null;
+      beer_id: string | null;
+      author_name: string;
+      rating: number;
+      body: string;
+      city: string | null;
+      instagram: string | null;
+      created_at: Date;
+      photo_w: number | null;
+      photo_h: number | null;
+      has_avatar: boolean;
+    }[]
+  >`
+    select r.id, r.order_id is not null as verified, r.product_id, coalesce(r.beer_id, p.beer_id) as beer_id, r.author_name,
+           r.rating, r.body, r.city, r.instagram, r.created_at, f.width as photo_w, f.height as photo_h,
+           exists (select 1 from review_photos a where a.review_id = r.id and a.kind = 'avatar') as has_avatar
+    from reviews r
+    left join products p on p.id = r.product_id
+    left join review_photos f on f.review_id = r.id and f.kind = 'photo'
+    where r.status = 'published' order by r.created_at desc limit ${limit}`;
   return rows.map((r) => ({
     id: r.id,
     productId: r.product_id ?? "",
@@ -96,8 +182,12 @@ export async function queryPublishedReviews(limit = 24): Promise<Review[]> {
     body: r.body,
     createdAt: new Date(r.created_at).toISOString(),
     source: "web",
-    verifiedPurchase: true,
+    verifiedPurchase: r.verified,
     ...(r.city && { city: r.city }),
+    ...(r.beer_id && { beerId: r.beer_id }),
+    ...(r.instagram && { instagram: r.instagram }),
+    ...(r.photo_w && r.photo_h && { photo: { src: `/api/reviews/${r.id}/photo`, width: r.photo_w, height: r.photo_h } }),
+    ...(r.has_avatar && { avatarSrc: `/api/reviews/${r.id}/avatar` }),
   }));
 }
 

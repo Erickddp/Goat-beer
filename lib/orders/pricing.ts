@@ -17,6 +17,8 @@ export interface PricedProduct {
   available: number | null;
   /** Precios por volumen. */
   priceTiers?: readonly PriceTier[];
+  /** Botellas por unidad (6 en un six), para el mínimo de la zona. Sin valor = 1. */
+  unitsPerPack?: number;
   /** Paquete armable: tamaño y opciones permitidas (ids de pieza) con su etiqueta. */
   mix?: { size: number; options: readonly { id: string; label: string }[] } | null;
 }
@@ -74,6 +76,8 @@ export interface DeliveryZone {
   kind: FulfillmentKind;
   shippingCents: number | null;
   minOrderCents: number | null;
+  /** Botellas mínimas del pedido (un six cuenta 6). null = sin mínimo. */
+  minUnits?: number | null;
   /** Envío gratis cuando el subtotal con descuento llega a este monto. */
   freeShippingFromCents: number | null;
   active: boolean;
@@ -107,6 +111,7 @@ export type QuoteError =
   | { code: "zone_unavailable" }
   | { code: "shipping_pending"; zone: string }
   | { code: "below_minimum"; minOrderCents: number; subtotalCents: number }
+  | { code: "below_min_units"; minUnits: number; units: number }
   | { code: "coupon_invalid"; reason: CouponRejection; minSubtotalCents?: number }
   | { code: "too_many_open" }
   | { code: "store_paused"; message: string | null };
@@ -199,6 +204,13 @@ export function quoteOrder(
   else if (zone.kind === "delivery" && zone.shippingCents === null) errors.push({ code: "shipping_pending", zone: zone.name });
 
   const subtotalCents = out.reduce((s, l) => s + l.unitPriceCents * l.quantity, 0);
+  const units = lines.reduce((s, l) => {
+    const p = byId.get(l.productId);
+    return s + l.quantity * (p?.mix?.size ?? p?.unitsPerPack ?? 1);
+  }, 0);
+  if (zone?.active && zone.minUnits && errors.length === 0 && units < zone.minUnits) {
+    errors.push({ code: "below_min_units", minUnits: zone.minUnits, units });
+  }
   if (zone?.active && zone.minOrderCents !== null && errors.length === 0 && subtotalCents < zone.minOrderCents) {
     errors.push({ code: "below_minimum", minOrderCents: zone.minOrderCents, subtotalCents });
   }
@@ -276,6 +288,8 @@ export function quoteErrorMessage(errors: readonly QuoteError[], locale: Locale 
       return m.shippingPending(e.zone);
     case "below_minimum":
       return m.belowMinimum(apiMoney(e.minOrderCents, locale), apiMoney(e.subtotalCents, locale));
+    case "below_min_units":
+      return m.belowMinUnits(e.minUnits, e.units);
     case "coupon_invalid":
       return couponErrorMessage(e.reason, e.minSubtotalCents, locale);
     case "too_many_open":

@@ -35,6 +35,7 @@ export async function POST(request: Request) {
       kind: z.kind,
       shippingCents: z.shipping_cents,
       minOrderCents: z.min_order_cents,
+      minUnits: z.min_units,
       freeShippingFromCents: z.free_shipping_from_cents,
       details: z.details,
     }));

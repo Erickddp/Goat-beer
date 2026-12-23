@@ -267,7 +267,7 @@ test("pedido en línea con demasiadas piezas se manda a mayoreo; cupón sin pist
   ];
   const r = parseCheckoutBody({ ...goodBody, lines });
   assert.equal(r.kind, "invalid");
-  assert.match(r.kind === "invalid" ? r.message : "", /WhatsApp/);
+  assert.match(r.kind === "invalid" ? r.message : "", /Instagram/);
   // Sin distinguir si el código existe, está pausado o vencido
   const msgs = (["not_found", "inactive", "expired", "not_started"] as const).map((reason) =>
     quoteErrorMessage([{ code: "coupon_invalid", reason }]),
@@ -315,7 +315,7 @@ test("reseña: valida estrellas, texto, nombre autorizado y permiso; sin enlaces
   const ok = parseReviewInput({ rating: 5, body: "  Sabrosa y bien fría,\n llegó rapidísimo. ", authorName: " Ana  R. ", city: "", consent: true, productId: "mezquite-stout-6" });
   assert.deepEqual(ok, {
     ok: true,
-    value: { rating: 5, body: "Sabrosa y bien fría,\n llegó rapidísimo.", authorName: "Ana R.", city: null, productId: "mezquite-stout-6" },
+    value: { rating: 5, body: "Sabrosa y bien fría,\n llegó rapidísimo.", authorName: "Ana R.", city: null, productId: "mezquite-stout-6", beerId: null, instagram: null, photo: null, avatar: null },
   });
   const bad = parseReviewInput({ rating: 6, body: "corta", authorName: "x", consent: false });
   assert.equal(bad.ok, false);
@@ -352,4 +352,20 @@ test("CSV: escapa comas y comillas, neutraliza fórmulas, BOM y hora local; medi
   assert.ok(csv.startsWith("﻿Pedido,Creado"));
   const row = csv.split("\r\n")[1];
   assert.equal(row, '79D70A,2026-12-04 13:00,,paid,"Ana, R.",526561234567,,Recoge,Cervecería,Centro,manual,,,Six,2,350.00,350.00,700.00,700.00,0.00,0.00,700.00');
+});
+
+test("mínimo de botellas: un six cuenta 6 y recoger no lleva mínimo", () => {
+  const c: PricedProduct[] = [
+    { id: "one", name: "Botella", priceCents: 6000, status: "available", available: null, unitsPerPack: 1 },
+    { id: "six", name: "Six", priceCents: 36000, status: "available", available: null, unitsPerPack: 6 },
+  ];
+  const z: DeliveryZone = { ...zone, minOrderCents: null, minUnits: 12 };
+  const short = quoteOrder([{ productId: "six", quantity: 1 }, { productId: "one", quantity: 5 }], c, z);
+  assert.ok(!short.ok);
+  if (!short.ok) {
+    assert.deepEqual(short.errors, [{ code: "below_min_units", minUnits: 12, units: 11 }]);
+    assert.match(quoteErrorMessage(short.errors), /12 botellas. Llevas 11/);
+  }
+  assert.ok(quoteOrder([{ productId: "six", quantity: 1 }, { productId: "one", quantity: 6 }], c, z).ok);
+  assert.ok(quoteOrder([{ productId: "one", quantity: 1 }], c, { ...pickup, minUnits: null }).ok);
 });

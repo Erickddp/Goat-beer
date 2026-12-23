@@ -40,6 +40,10 @@ export interface Beer {
   line?: string | null;
   /** Nombre corto del sabor dentro de su línea ("Original", "Café de olla"). */
   flavor?: string | null;
+  /** Sabores para la sección "Sabores" de la portada (se editan en el panel). Vacío = los de `flavors.chips` o sus notas. */
+  tastes?: readonly string[];
+  /** Tono de la cerveza servida, en hex (#c96a1e). Sin él, se calcula. */
+  tone?: string | null;
   /** Textos en otros idiomas (lo que falte sale en español). Ver lib/catalog/localize.ts. */
   translations?: Translations<BeerTranslation>;
 }
@@ -93,27 +97,44 @@ export const beers: Beer[] = [
   // Sin presentaciones ni foto propia: la tienda muestra la silueta y "Próximamente", y su página no enseña
   // números. Specs en 0 = por confirmar con el cliente (no se publican mientras estén en "coming-soon").
   {
+    // Ficha del cliente (2026-12-22): 5% y 55 IBU. Color (SRM), precio y fecha de salida siguen por confirmar.
     id: "goat-ipa",
     slug: "goat-ipa",
     name: "GOAT IPA",
     style: "India Pale Ale",
-    tagline: "El sabor que deja huella.",
+    tagline: "Para los amantes del gusto adquirido: el amargor.",
     description:
-      "La IPA de la casa: dorada, lupulada y con el carácter de la cabra. Receta, números y fecha de salida por confirmar.",
-    specs: { abv: 0, ibu: 0, srm: 0, volumeMl: 355 },
-    notes: [],
+      "Una IPA en equilibrio entre el amargor, el dulzor de las maltas caramelo y la sensación alcohólica. Por eso sus 55 IBU no saturan el paladar y resulta una cerveza muy bebible, con sabor a frutas tropicales y leves matices cítricos.",
+    specs: { abv: 5, ibu: 55, srm: 0, volumeMl: 355 },
+    notes: [
+      { id: "amargor", title: "Amargor en equilibrio", body: "55 IBU que se sienten sin saturar el paladar." },
+      { id: "maltas", title: "Maltas caramelo", body: "Su dulzor le hace contrapeso al lúpulo." },
+      { id: "tropical", title: "Fruta tropical", body: "Maracuyá, mango y papaya." },
+      { id: "citricos", title: "Cítricos", body: "Leves matices de lima-limón y naranja." },
+    ],
     ingredients: [],
     pairings: [],
     serving: "",
-    image: comingSoonImage,
+    image: {
+      src: "/media/beers/goat-ipa.jpg",
+      alt: "Copa de GOAT IPA color ámbar con una corona alta de espuma, recién servida de barril",
+      width: 800,
+      height: 1600,
+    },
     status: "coming-soon",
     translations: {
       en: {
         style: "India Pale Ale",
-        tagline: "A taste that leaves its mark.",
+        tagline: "For lovers of an acquired taste: bitterness.",
         description:
-          "The house IPA: golden, hoppy and with the goat's character. Recipe, numbers and release date to be confirmed.",
-        imageAlt: "Bottle silhouette: coming soon",
+          "An IPA that balances bitterness, caramel malt sweetness and a touch of alcohol warmth. That's why its 55 IBU never overwhelm the palate: it's a very drinkable beer, with tropical fruit flavor and light citrus hints.",
+        notes: [
+          { id: "amargor", title: "Balanced bitterness", body: "55 IBU you can feel without tiring your palate." },
+          { id: "maltas", title: "Caramel malts", body: "Their sweetness is the counterweight to the hops." },
+          { id: "tropical", title: "Tropical fruit", body: "Passion fruit, mango and papaya." },
+          { id: "citricos", title: "Citrus", body: "Light hints of lemon-lime and orange." },
+        ],
+        imageAlt: "Glass of amber GOAT IPA with a tall head of foam, freshly poured from the tap",
       },
     },
   },

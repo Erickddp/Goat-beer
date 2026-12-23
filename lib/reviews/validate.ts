@@ -1,6 +1,7 @@
 /** Validación de la reseña que manda el comprador. Pura, para probarse con `node --test`. */
 import { apiMessages } from "../i18n/api-messages.ts";
 import type { Locale } from "../i18n/config.ts";
+import { parseReviewPhoto, type ReviewPhoto } from "./photo.ts";
 
 export interface ReviewInput {
   rating: 1 | 2 | 3 | 4 | 5;
@@ -9,9 +10,15 @@ export interface ReviewInput {
   city: string | null;
   /** Producto del pedido que reseña (null = el primero del pedido). */
   productId: string | null;
+  /** Cerveza que probó (reseñas sin pedido). */
+  beerId?: string | null;
+  /** Usuario de Instagram a mostrar, sin @. */
+  instagram?: string | null;
+  photo?: ReviewPhoto | null;
+  avatar?: ReviewPhoto | null;
 }
 
-export type ReviewField = "rating" | "body" | "authorName" | "city" | "consent";
+export type ReviewField = "rating" | "body" | "authorName" | "city" | "consent" | "instagram" | "photo" | "avatar";
 
 const clean = (v: unknown, max: number) =>
   typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "";
@@ -35,8 +42,33 @@ export function parseReviewInput(
   if (authorName.length < 2) errors.authorName = m.reviewName;
   else if (LINK.test(authorName) || /@/.test(authorName)) errors.authorName = m.reviewNameOnly;
   const city = clean(b.city, 40) || null;
+  // Se acepta "@usuario" o el enlace del perfil, que es lo que la gente pega.
+  const instagram =
+    clean(b.instagram, 120)
+      .toLowerCase()
+      .replace(/^(https?:\/\/)?(www\.)?instagram\.com\//, "")
+      .replace(/^@/, "")
+      .replace(/[/?#].*$/, "") || null;
+  if (instagram && !/^[a-z0-9._]{1,30}$/.test(instagram)) errors.instagram = m.reviewInstagram;
+  const photo = parseReviewPhoto(b.photo, "photo");
+  if (photo === null) errors.photo = m.reviewPhoto;
+  const avatar = parseReviewPhoto(b.avatar, "avatar");
+  if (avatar === null) errors.avatar = m.reviewPhoto;
   if (b.consent !== true) errors.consent = m.reviewConsent;
-  const productId = typeof b.productId === "string" && /^[a-z0-9][a-z0-9-]{0,63}$/.test(b.productId) ? b.productId : null;
+  const slug = (v: unknown) => (typeof v === "string" && /^[a-z0-9][a-z0-9-]{0,63}$/.test(v) ? v : null);
   if (Object.keys(errors).length > 0) return { ok: false, errors };
-  return { ok: true, value: { rating: rating as ReviewInput["rating"], body: text, authorName, city, productId } };
+  return {
+    ok: true,
+    value: {
+      rating: rating as ReviewInput["rating"],
+      body: text,
+      authorName,
+      city,
+      productId: slug(b.productId),
+      beerId: slug(b.beerId),
+      instagram,
+      photo: photo ?? null,
+      avatar: avatar ?? null,
+    },
+  };
 }

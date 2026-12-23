@@ -167,6 +167,39 @@
   }
 }
 
+/* Cada toque responde: botones y enlaces con forma de botón se hunden un poco al presionarlos.
+   Usa `scale` (no `transform`) para no pelear con las animaciones de GSAP. */
+@media (prefers-reduced-motion: no-preference) {
+  :where(button, a[class*="min-h-"], [role="button"]) {
+    transition-property: scale;
+    transition-duration: 0.18s;
+    transition-timing-function: var(--ease-brew);
+  }
+  :where(button, a[class*="min-h-"], [role="button"]):active {
+    scale: 0.96;
+  }
+}
+
+/* Cinta de sabores: dos copias seguidas que se recorren sin fin. Sin movimiento, queda quieta. */
+.ticker {
+  overflow: hidden;
+}
+.ticker-track {
+  display: flex;
+  width: max-content;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ticker-track {
+    animation: ticker 38s linear infinite;
+  }
+}
+@keyframes ticker {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
 /* "?" de las cervezas que vienen: respira despacio, como algo que todavía fermenta. */
 @keyframes soon-breathe {
   0%, 100% { opacity: 0.55; transform: translateY(0); }
@@ -211,6 +244,20 @@
 .ui-modal[open] {
   opacity: 1;
   transform: none;
+}
+
+/* Visor de fotos: más ancho que un modal de formulario y con el fondo casi negro. */
+.ui-modal.ui-lightbox {
+  width: min(calc(100vw - 1.5rem), 64rem);
+}
+.ui-modal.ui-lightbox[open]::backdrop {
+  background: rgb(10 8 6 / 0.9);
+}
+@keyframes lightbox-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
 }
 
 @starting-style {
@@ -430,6 +477,10 @@ label {
   html[data-cartbar] .sound-toggle,
   html[data-cartbar] .legal-shield {
     bottom: calc(5.25rem + env(safe-area-inset-bottom));
+  }
+  /* Con algo en el carrito, "Ver carrito" ya es el botón de compra. */
+  html[data-cartbar] .hero-cta {
+    display: none;
   }
   html[data-cartbar] .legal-notice {
     bottom: calc(9.25rem + env(safe-area-inset-bottom));

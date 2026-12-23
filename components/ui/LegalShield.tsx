@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { CloseIcon, ShieldCheckIcon } from "@/components/ui/Icons";
 import { useLocale, useT } from "@/lib/i18n/client";
 import { pathFor } from "@/lib/i18n/config";
+import { useScrollAway } from "@/lib/use-scroll-away";
 
 const SEEN_KEY = "goat-age-notice";
 /** Tiempo visible: lo justo para leer dos líneas con calma (~200 palabras por minuto, con holgura). */
@@ -62,6 +63,8 @@ export default function LegalShield() {
     return () => window.clearTimeout(timer.current);
   }, [notice, paused, hide]);
 
+  const away = useScrollAway();
+
   if (pathname.startsWith("/admin")) return null;
   const rulesHref = pathFor(locale, "rules");
 
@@ -114,7 +117,9 @@ export default function LegalShield() {
         href={rulesHref}
         aria-label={t.ageNotice.shield}
         title={t.ageNotice.shield}
-        className="legal-shield fixed bottom-5 left-5 z-40 grid size-11 place-items-center rounded-full border border-shield/45 bg-night/80 text-shield shadow-[0_8px_24px_-10px_rgb(0_0_0/0.5)] backdrop-blur-md transition-[border-color,transform] duration-200 hover:scale-105 hover:border-shield"
+        className={`legal-shield fixed bottom-5 left-5 z-40 grid size-11 place-items-center rounded-full border border-shield/45 bg-night/80 text-shield shadow-[0_8px_24px_-10px_rgb(0_0_0/0.5)] backdrop-blur-md transition-[border-color,transform,opacity] duration-300 hover:scale-105 hover:border-shield focus-visible:translate-y-0 focus-visible:opacity-100 ${
+          away && notice === "hidden" ? "pointer-events-none translate-y-4 opacity-0" : ""
+        }`}
       >
         <ShieldCheckIcon className="size-5" />
       </Link>
