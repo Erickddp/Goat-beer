@@ -22,6 +22,7 @@ export function ReviewForm({
   optionField,
   options,
   firstName = "",
+  initialRating = 0,
   className = "",
 }: {
   endpoint: string;
@@ -29,12 +30,14 @@ export function ReviewForm({
   optionField: "productId" | "beerId";
   options: ReviewOption[];
   firstName?: string;
+  /** Estrellas ya elegidas antes de abrir el formulario (las de la invitación del home). */
+  initialRating?: number;
   className?: string;
 }) {
   const t = useT();
   const r = t.reviewForm;
   const locale = useLocale();
-  const [rating, setRating] = useState(0);
+  const [rating, setRating] = useState(initialRating);
   const [body, setBody] = useState("");
   const [authorName, setAuthorName] = useState(firstName ? `${firstName} ` : "");
   const [city, setCity] = useState("");

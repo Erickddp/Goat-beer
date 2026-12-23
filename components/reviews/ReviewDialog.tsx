@@ -6,7 +6,18 @@ import { useT } from "@/lib/i18n/client";
 import { ReviewForm, type ReviewOption } from "./ReviewForm";
 
 /** Formulario abierto del home, en una ventana que se desplaza por dentro en celular. */
-export default function ReviewDialog({ open, onClose, beers }: { open: boolean; onClose: () => void; beers: ReviewOption[] }) {
+export default function ReviewDialog({
+  open,
+  onClose,
+  beers,
+  initialRating = 0,
+}: {
+  open: boolean;
+  onClose: () => void;
+  beers: ReviewOption[];
+  /** Estrellas que la persona ya tocó en la invitación. Cambiarlas reinicia el formulario. */
+  initialRating?: number;
+}) {
   const t = useT();
   return (
     <Dialog open={open} onClose={onClose} labelledBy="review-form-title" variant="modal">
@@ -20,7 +31,7 @@ export default function ReviewDialog({ open, onClose, beers }: { open: boolean; 
           <CloseIcon className="size-5" />
         </button>
         <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain p-6 sm:p-8">
-          <ReviewForm endpoint="/api/reviews" optionField="beerId" options={beers} />
+          <ReviewForm key={initialRating} endpoint="/api/reviews" optionField="beerId" options={beers} initialRating={initialRating} />
         </div>
       </div>
     </Dialog>

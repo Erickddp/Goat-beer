@@ -114,10 +114,18 @@ export default function Reviews({ items, beers }: { items: Review[]; beers: Revi
   const count = shown.length + (invite ? 1 : 0);
   const [formOpen, setFormOpen] = useState(false);
   const [formLoaded, setFormLoaded] = useState(false);
+  // Estrellas tocadas en la invitación: el formulario abre con ellas puestas.
+  const [preset, setPreset] = useState(0);
+  const [hover, setHover] = useState(0);
   const openForm = useCallback(() => {
     setFormLoaded(true);
     setFormOpen(true);
   }, []);
+  const rate = (n: number) => {
+    setPreset(n);
+    openForm();
+  };
+  const average = shown.length ? items.reduce((sum, r) => sum + r.rating, 0) / items.length : 0;
   const closeForm = useCallback(() => setFormOpen(false), []);
 
   useEffect(() => {
@@ -187,7 +195,15 @@ export default function Reviews({ items, beers }: { items: Review[]; beers: Revi
     <section ref={root} id="resenas" aria-labelledby="reviews-title" className="cv-auto relative overflow-hidden bg-stout/40 py-section">
       <div className="mx-auto max-w-site px-gutter">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <SectionHeader title={t.reviews.title} id="reviews-title" />
+          <div>
+            <SectionHeader title={t.reviews.title} id="reviews-title" />
+            {shown.length > 0 && (
+              <p data-note className="mt-5 flex items-center gap-3 text-lg text-foam-muted">
+                <Stars rating={Math.round(average)} />
+                {t.reviews.summary(average.toFixed(1), items.length)}
+              </p>
+            )}
+          </div>
           {count > 0 && (
             <button type="button" data-note onClick={openForm} className={`${ctaClass} self-start lg:self-auto`}>
               <CameraIcon className="size-5" />
@@ -197,18 +213,59 @@ export default function Reviews({ items, beers }: { items: Review[]; beers: Revi
         </div>
 
         {count === 0 ? (
-          <div data-note className="mt-10 rounded-lg bg-stout p-7 shadow-gold-sm md:mt-14 md:p-12">
-            <div aria-hidden className="flex gap-1.5 text-gold">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <StarIcon key={n} className="size-7" />
-              ))}
+          <div data-note className="mt-10 grid overflow-hidden rounded-xl bg-stout shadow-gold-sm md:mt-14 md:grid-cols-[5fr_7fr]">
+            {/* Foto real de la casa: aquí va a ir la del primer cliente. */}
+            <div className="relative min-h-60 md:min-h-full">
+              <Image
+                src="/media/fotos/tarro-en-barra.jpg"
+                alt={t.reviews.emptyPhotoAlt}
+                fill
+                sizes="(min-width: 768px) 40vw, 100vw"
+                quality={70}
+                className="object-cover"
+              />
             </div>
-            <h3 className="mt-6 max-w-[22ch] font-display text-display-md font-light text-balance text-foam">{t.reviews.emptyTitle}</h3>
-            <p className="mt-4 max-w-[52ch] text-lg text-foam-muted">{t.reviews.emptyBody}</p>
-            <button type="button" onClick={openForm} className={`${ctaClass} mt-8 w-full sm:w-auto`}>
-              <CameraIcon className="size-5" />
-              {t.reviews.cta}
-            </button>
+            <div className="p-7 md:p-12">
+              <h3 className="max-w-[22ch] font-display text-display-md font-light text-balance text-foam">{t.reviews.emptyTitle}</h3>
+              <p className="mt-4 max-w-[52ch] text-lg text-foam-muted">{t.reviews.emptyBody}</p>
+
+              {/* Las estrellas ya son el primer paso: tocarlas abre el formulario con esa calificación. */}
+              <div className="mt-7">
+                <div className="-ml-2 flex" onMouseLeave={() => setHover(0)}>
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => rate(n)}
+                      onMouseEnter={() => setHover(n)}
+                      onFocus={() => setHover(n)}
+                      onBlur={() => setHover(0)}
+                      aria-label={t.reviews.starAria(n)}
+                      className="grid size-12 cursor-pointer place-items-center text-gold transition-transform duration-200 hover:scale-110 active:scale-95"
+                    >
+                      <StarIcon filled={n <= (hover || preset)} className="size-8" />
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-1 text-sm text-foam-faint">{t.reviews.emptyStars}</p>
+              </div>
+
+              <ol className="mt-7 grid gap-3 border-t border-foam/10 pt-6 sm:grid-cols-3 sm:gap-5">
+                {t.reviews.steps.map((step, i) => (
+                  <li key={step} className="flex gap-3 sm:flex-col sm:gap-2">
+                    <span aria-hidden className="font-display text-2xl leading-none text-gold">
+                      {i + 1}
+                    </span>
+                    <span className="text-foam-muted">{step}</span>
+                  </li>
+                ))}
+              </ol>
+
+              <button type="button" onClick={openForm} className={`${ctaClass} mt-8 w-full sm:w-auto`}>
+                <CameraIcon className="size-5" />
+                {t.reviews.cta}
+              </button>
+            </div>
           </div>
         ) : (
           <>
@@ -242,7 +299,7 @@ export default function Reviews({ items, beers }: { items: Review[]; beers: Revi
           </>
         )}
       </div>
-      {formLoaded && <ReviewDialog open={formOpen} onClose={closeForm} beers={beers} />}
+      {formLoaded && <ReviewDialog open={formOpen} onClose={closeForm} beers={beers} initialRating={preset} />}
     </section>
   );
 }

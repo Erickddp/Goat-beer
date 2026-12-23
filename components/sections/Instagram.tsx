@@ -7,6 +7,7 @@ import { useSectionMotion } from "@/lib/useSectionMotion";
 import SectionHeader from "@/components/ui/SectionHeader";
 import { InstagramGlyph, InstagramIcon } from "@/components/ui/Icons";
 import InstagramLink from "@/components/ui/InstagramLink";
+import PhotoGallery from "@/components/gallery/PhotoGallery";
 import { instagram, type InstagramPost } from "@/content/instagram";
 import { useT } from "@/lib/i18n/client";
 
@@ -19,7 +20,7 @@ interface Tile {
   badge?: string;
 }
 
-/** Cinco fotos: la primera ocupa 2×2: rompe la cuadrícula y se siente más revista que feed. */
+/** Posts reales: cinco fotos, la primera ocupa 2×2: rompe la cuadrícula y se siente más revista que feed. */
 const tileCls = (i: number) => (i === 0 ? "col-span-2 row-span-2" : "");
 
 /**
@@ -40,12 +41,14 @@ export default function Instagram({ posts }: { posts: InstagramPost[] }) {
         caption: p.caption,
         badge: p.mediaType === "VIDEO" ? t.instagram.video : p.mediaType === "CAROUSEL_ALBUM" ? t.instagram.carousel : undefined,
       }))
-    : instagram.moodboard.slice(0, 5).map((m) => ({
-        key: m.src,
-        href: instagram.profileUrl,
-        src: m.src,
-        alt: t.instagram.moodboardAlts[m.altKey] ?? "",
-      }));
+    : [];
+  // Sin posts todavía: galería de fotos propias que se abren en grande.
+  const photos = instagram.moodboard.map((m) => ({
+    src: m.src,
+    width: m.width,
+    height: m.height,
+    alt: t.instagram.moodboardAlts[m.altKey] ?? "",
+  }));
 
   useSectionMotion(root, (q) => {
     gsap.from(q("[data-title], [data-lede], [data-handle]"), {
@@ -120,6 +123,8 @@ export default function Instagram({ posts }: { posts: InstagramPost[] }) {
           </div>
         </div>
 
+        {!real && <PhotoGallery photos={photos} moreHref={instagram.profileUrl} />}
+        {real && (
         <ul
           data-grid
           className="mt-10 grid grid-cols-2 gap-3 md:mt-14 md:grid-cols-4 md:gap-4 lg:mt-20"
@@ -162,6 +167,7 @@ export default function Instagram({ posts }: { posts: InstagramPost[] }) {
             </li>
           ))}
         </ul>
+        )}
 
         {/* Reseñas en video de la cuenta aliada: el puente entre la ficha de la cerveza y los reels. */}
         <div data-lede className="mt-10 flex flex-col gap-4 border-t border-foam/10 pt-8 md:mt-14 md:flex-row md:items-center md:justify-between">

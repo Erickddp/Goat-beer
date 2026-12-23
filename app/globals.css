@@ -213,6 +213,20 @@
   transform: none;
 }
 
+/* Visor de fotos: más ancho que un modal de formulario y con el fondo casi negro. */
+.ui-modal.ui-lightbox {
+  width: min(calc(100vw - 1.5rem), 64rem);
+}
+.ui-modal.ui-lightbox[open]::backdrop {
+  background: rgb(10 8 6 / 0.9);
+}
+@keyframes lightbox-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
 @starting-style {
   .ui-drawer[open] {
     transform: translateX(100%);
