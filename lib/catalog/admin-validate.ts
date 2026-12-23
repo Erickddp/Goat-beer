@@ -447,6 +447,10 @@ export interface BeerPatch {
   style?: string;
   line?: string | null;
   flavor?: string | null;
+  /** Sabores para la portada, hasta 8. */
+  tastes?: string[];
+  /** Tono de la cerveza servida (#rrggbb) o null para calcularlo. */
+  tone?: string | null;
   tagline?: string;
   description?: string;
   specs?: BeerSpecsInput | null;
@@ -548,6 +552,16 @@ export function parseBeerPatch(body: unknown): Parsed<BeerPatch> {
     const s = parseSpecs(b.specs);
     if (typeof s === "string") return { ok: false, error: s };
     out.specs = s;
+  }
+  if (has(b, "tastes")) {
+    if (!Array.isArray(b.tastes) || b.tastes.some((t) => typeof t !== "string")) return { ok: false, error: "Sabores inválidos." };
+    const tastes = [...new Set((b.tastes as string[]).map((t) => cleanText(t, 30)).filter(Boolean))];
+    if (tastes.length > 8) return { ok: false, error: "Máximo 8 sabores por cerveza." };
+    out.tastes = tastes;
+  }
+  if (has(b, "tone")) {
+    if (b.tone !== null && (typeof b.tone !== "string" || !/^#[0-9a-f]{6}$/.test(b.tone))) return { ok: false, error: "Color inválido." };
+    out.tone = b.tone as string | null;
   }
   for (const k of ["notes", "ingredients", "pairings"] as const) {
     if (!has(b, k)) continue;

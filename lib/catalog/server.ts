@@ -157,6 +157,8 @@ interface BeerRow {
   style: string;
   line: string | null;
   flavor: string | null;
+  tastes: string[] | null;
+  tone: string | null;
   tagline: string;
   description: string;
   translations: unknown;
@@ -188,13 +190,15 @@ const toBeer = (r: BeerRow): Beer => {
     status: r.status,
     line: r.line,
     flavor: r.flavor,
+    tastes: r.tastes ?? [],
+    tone: r.tone,
     translations: parseBeerTranslations(r.translations, r),
   };
 };
 
 async function queryBeers(): Promise<Beer[]> {
   const rows = await db()<BeerRow[]>`
-    select id, slug, name, style, line, flavor, tagline, description, specs, notes, ingredients, pairings,
+    select id, slug, name, style, line, flavor, tastes, tone, tagline, description, specs, notes, ingredients, pairings,
            serving, image, status, translations
     from beers where status <> 'hidden'
     order by sort_order, name`;

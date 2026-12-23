@@ -42,6 +42,7 @@ export default function PhotoGallery({ photos, moreHref }: { photos: GalleryPhot
                 height={p.height}
                 sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
                 quality={70}
+                unoptimized={p.unoptimized}
                 className="h-auto w-full transition-transform duration-700 ease-out group-hover:scale-105 motion-reduce:transition-none"
               />
               <span

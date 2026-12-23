@@ -8,6 +8,7 @@ import SectionHeader from "@/components/ui/SectionHeader";
 import { InstagramGlyph, InstagramIcon } from "@/components/ui/Icons";
 import InstagramLink from "@/components/ui/InstagramLink";
 import PhotoGallery from "@/components/gallery/PhotoGallery";
+import type { GalleryPhoto } from "@/components/gallery/Lightbox";
 import { instagram, type InstagramPost } from "@/content/instagram";
 import { useT } from "@/lib/i18n/client";
 
@@ -27,7 +28,7 @@ const tileCls = (i: number) => (i === 0 ? "col-span-2 row-span-2" : "");
  * "En Instagram": galería de posts (reales, de la API o elegidos a mano) o, mientras no haya,
  * un mosaico con fotos propias de la marca que lleva al perfil. Nunca inventa posts ni captions.
  */
-export default function Instagram({ posts }: { posts: InstagramPost[] }) {
+export default function Instagram({ posts, gallery = [] }: { posts: InstagramPost[]; gallery?: GalleryPhoto[] }) {
   const t = useT();
   const root = useRef<HTMLElement>(null);
   const real = posts.length > 0;
@@ -43,12 +44,15 @@ export default function Instagram({ posts }: { posts: InstagramPost[] }) {
       }))
     : [];
   // Sin posts todavía: galería de fotos propias que se abren en grande.
-  const photos = instagram.moodboard.map((m) => ({
-    src: m.src,
-    width: m.width,
-    height: m.height,
-    alt: t.instagram.moodboardAlts[m.altKey] ?? "",
-  }));
+  // Las del panel mandan; mientras no suba ninguna, las que vienen con el sitio.
+  const photos: GalleryPhoto[] = gallery.length
+    ? gallery
+    : instagram.moodboard.map((m) => ({
+        src: m.src,
+        width: m.width,
+        height: m.height,
+        alt: t.instagram.moodboardAlts[m.altKey] ?? "",
+      }));
 
   useSectionMotion(root, (q) => {
     gsap.from(q("[data-title], [data-lede], [data-handle]"), {

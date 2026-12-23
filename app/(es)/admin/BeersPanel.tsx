@@ -27,6 +27,8 @@ export interface Beer {
   style: string;
   line: string | null;
   flavor: string | null;
+  tastes: string[];
+  tone: string | null;
   tagline: string;
   description: string;
   specs: { abv: number; ibu: number; srm: number; volumeMl: number } | null;
@@ -122,6 +124,8 @@ function BeerEditor({
     line: b.line ?? "",
     flavor: b.flavor ?? "",
     style: b.style,
+    tastes: (b.tastes ?? []).join(", "),
+    tone: b.tone ?? "",
     tagline: b.tagline,
     description: b.description,
     serving: b.serving,
@@ -165,6 +169,9 @@ function BeerEditor({
   if ((f.line.trim() || null) !== b.line) body.line = f.line.trim() || null;
   if ((f.flavor.trim() || null) !== b.flavor) body.flavor = f.flavor.trim() || null;
   for (const k of ["style", "tagline", "description", "serving"] as const) if (f[k].trim() !== b[k]) body[k] = f[k].trim();
+  const tastes = [...new Set(f.tastes.split(",").map((t) => t.trim()).filter(Boolean))];
+  if (JSON.stringify(tastes) !== JSON.stringify(b.tastes ?? [])) body.tastes = tastes;
+  if ((f.tone || null) !== (b.tone ?? null)) body.tone = f.tone || null;
   if (f.status !== b.status) body.status = f.status;
   if (Number(f.sortOrder) !== b.sort_order && /^-?\d+$/.test(f.sortOrder)) body.sortOrder = Number(f.sortOrder);
   if (specsDirty) body.specs = specs;
@@ -307,6 +314,29 @@ function BeerEditor({
             Descripción
             <textarea className={`${input} min-h-24`} maxLength={1500} value={f.description} onChange={set("description")} />
           </label>
+          <div className="grid grid-cols-[1fr_auto] items-end gap-3">
+            <label className="block text-sm text-foam-muted">
+              Sabores para la portada (separados por coma, máximo 8)
+              <input className={input} maxLength={260} placeholder="Maracuyá, Mango, Cítricos" value={f.tastes} onChange={set("tastes")} />
+            </label>
+            <label className="block text-sm text-foam-muted">
+              Color servida
+              <span className="mt-1 flex items-center gap-2">
+                <input
+                  type="color"
+                  aria-label="Color de la cerveza servida"
+                  className="h-10 w-14 cursor-pointer rounded-md border border-foam/15 bg-ink/60"
+                  value={f.tone || "#d4a537"}
+                  onChange={set("tone")}
+                />
+                {f.tone && (
+                  <button type="button" className="cursor-pointer text-xs text-foam-muted underline" onClick={() => setF((x) => ({ ...x, tone: "" }))}>
+                    Quitar
+                  </button>
+                )}
+              </span>
+            </label>
+          </div>
           <div className="grid grid-cols-4 gap-2">
             {(["abv", "ibu", "srm", "volumeMl"] as const).map((k) => (
               <label key={k} className="text-sm text-foam-muted">

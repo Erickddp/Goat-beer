@@ -11,6 +11,8 @@ export interface GalleryPhoto {
   alt: string;
   width: number;
   height: number;
+  /** Fotos subidas desde el panel: ya vienen reducidas y se sirven tal cual. */
+  unoptimized?: boolean;
 }
 
 const roundBtn =
@@ -78,6 +80,7 @@ export default function Lightbox({
             height={photo.height}
             sizes="(min-width: 1024px) 60rem, 100vw"
             quality={80}
+            unoptimized={photo.unoptimized}
             className="h-auto max-h-[68dvh] w-auto max-w-full rounded-lg object-contain shadow-gold-md motion-safe:animate-[lightbox-in_0.35s_var(--ease-brew)]"
           />
           <button type="button" onClick={onClose} aria-label={t.checkout.close} className={`${roundBtn} absolute right-2 top-2`}>

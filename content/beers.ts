@@ -40,6 +40,10 @@ export interface Beer {
   line?: string | null;
   /** Nombre corto del sabor dentro de su línea ("Original", "Café de olla"). */
   flavor?: string | null;
+  /** Sabores para la sección "Sabores" de la portada (se editan en el panel). Vacío = los de `flavors.chips` o sus notas. */
+  tastes?: readonly string[];
+  /** Tono de la cerveza servida, en hex (#c96a1e). Sin él, se calcula. */
+  tone?: string | null;
   /** Textos en otros idiomas (lo que falte sale en español). Ver lib/catalog/localize.ts. */
   translations?: Translations<BeerTranslation>;
 }

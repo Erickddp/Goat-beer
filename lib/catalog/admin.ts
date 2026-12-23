@@ -485,6 +485,8 @@ export interface AdminBeer {
   style: string;
   line: string | null;
   flavor: string | null;
+  tastes: string[];
+  tone: string | null;
   tagline: string;
   description: string;
   specs: { abv: number; ibu: number; srm: number; volumeMl: number } | null;
@@ -501,7 +503,7 @@ export interface AdminBeer {
   product_ids: string[];
 }
 
-const BEER_COLS = "id, slug, name, style, line, flavor, tagline, description, specs, notes, ingredients, pairings, serving, image, status, sort_order, translations";
+const BEER_COLS = "id, slug, name, style, line, flavor, tastes, tone, tagline, description, specs, notes, ingredients, pairings, serving, image, status, sort_order, translations";
 
 async function listBeers(sql: postgres.Sql | Tx, id?: string): Promise<AdminBeer[]> {
   return sql<AdminBeer[]>`
@@ -519,6 +521,8 @@ const BEER_FIELDS = {
   style: "style",
   line: "line",
   flavor: "flavor",
+  tastes: "tastes",
+  tone: "tone",
   tagline: "tagline",
   description: "description",
   specs: "specs",

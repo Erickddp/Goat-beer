@@ -25,7 +25,18 @@ const TONES: Record<string, string> = {
   "blonde-melon": "#edd272",
 };
 const toneOf = (beer: Beer) =>
+  beer.tone ??
   TONES[beer.id] ?? (beer.specs.srm >= 20 ? "#6b3a1c" : beer.specs.srm >= 9 ? "#c96a1e" : "#d4a537");
+
+/**
+ * Sabores de una cerveza: en español mandan los del panel; en inglés, la traducción del sitio si la hay.
+ * Sin ninguno, los títulos de sus notas de cata.
+ */
+function tastesOf(beer: Beer, locale: string, chips: Record<string, readonly string[]>): readonly string[] {
+  const own = beer.tastes?.length ? beer.tastes : undefined;
+  const picked = locale === "es" ? (own ?? chips[beer.id]) : (chips[beer.id] ?? own);
+  return picked ?? beer.notes.map((n) => n.title);
+}
 
 /** La stout se vende en botella recortada (fondo transparente); aquí luce mejor servida. */
 const SERVED: Record<string, string> = { "mezquite-stout": "/media/glass-foam.png" };
@@ -41,7 +52,7 @@ function FlavorCard({ beer }: { beer: Beer }) {
   const f = t.flavors;
   const tone = toneOf(beer);
   const photo = SERVED[beer.id] ?? (beer.image.src !== SILHOUETTE ? beer.image.src : null);
-  const chips: readonly string[] = (f.chips as Record<string, readonly string[]>)[beer.id] ?? beer.notes.map((n) => n.title);
+  const chips = tastesOf(beer, locale, f.chips as Record<string, readonly string[]>);
   const { abv, ibu } = beer.specs;
   const available = beer.status === "available";
 
@@ -165,8 +176,8 @@ export default function Flavors({ beers }: { beers: Beer[] }) {
   });
 
   // Cinta con todos los sabores de la casa, sin repetir.
-  const chipsOf = t.flavors.chips as Record<string, readonly string[]>;
-  const ticker = [...new Set(beers.flatMap((b) => chipsOf[b.id] ?? b.notes.map((n) => n.title)))];
+  const locale = useLocale();
+  const ticker = [...new Set(beers.flatMap((b) => tastesOf(b, locale, t.flavors.chips as Record<string, readonly string[]>)))];
 
   return (
     <section ref={root} id="sabores" aria-labelledby="flavors-title" className="theme-dark cv-auto relative overflow-hidden bg-ink pb-section pt-10 md:pt-14">

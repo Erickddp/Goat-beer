@@ -15,11 +15,24 @@ import { sectionHref } from "@/lib/i18n/config";
  * cada una con su frase. Al fondo suben burbujas, como si se viera desde dentro del vaso.
  * Sin movimiento: no se fija; queda la primera foto con las tres frases a la vista.
  */
-export default function Crave() {
+export interface CraveStep {
+  src: string;
+  /** Qué parte de la foto se conserva al recortarla al marco. */
+  focus?: string;
+  word: string;
+  line: string;
+  alt: string;
+  unoptimized?: boolean;
+}
+
+export default function Crave({ custom = [] }: { custom?: CraveStep[] }) {
   const t = useT();
   const locale = useLocale();
   const root = useRef<HTMLElement>(null);
-  const steps = t.crave.steps.slice(0, craveSlides.length);
+  // Las del panel mandan; mientras no suba ninguna, las que vienen con el sitio.
+  const steps: CraveStep[] = custom.length
+    ? custom
+    : craveSlides.flatMap((s, i) => (t.crave.steps[i] ? [{ ...s, ...t.crave.steps[i] }] : []));
 
   useSectionMotion(
     root,
@@ -57,16 +70,17 @@ export default function Crave() {
 
         <div className="relative mx-auto grid w-full max-w-site items-center gap-5 px-gutter md:grid-cols-2 md:gap-14">
           <div className="relative mx-auto h-[32svh] w-full overflow-hidden rounded-xl shadow-gold-md md:order-2 md:aspect-[4/5] md:h-auto md:max-h-[72svh]">
-            {craveSlides.map((s, i) => (
+            {steps.map((s, i) => (
               <div key={s.src} data-slide className={`absolute inset-0 ${i > 0 ? "opacity-0" : ""}`}>
                 <div data-zoom className="absolute inset-0">
                   <Image
                     src={s.src}
-                    alt={steps[i]?.alt ?? ""}
+                    alt={s.alt}
+                    unoptimized={s.unoptimized}
                     fill
                     sizes="(min-width: 768px) 45vw, 80vw"
                     quality={75}
-                    style={{ objectPosition: s.focus }}
+                    style={{ objectPosition: s.focus ?? "50% 50%" }}
                     className="object-cover"
                   />
                 </div>
