@@ -519,6 +519,12 @@ const es = {
     rules: "Reglas de venta y permisos",
     rights: "Todos los derechos reservados.",
     legalNav: "Legal",
+    install: {
+      title: "App",
+      body: "Ten la cabra a un toque: instala Drunk G.O.A.T. en tu pantalla de inicio. Sin tienda de apps.",
+      button: "Instalar app",
+      iosHint: "En Safari toca Compartir (el cuadro con la flecha) y luego \"Agregar a inicio\".",
+    },
   },
   legal: {
     updated: (date: string) => `Última actualización: ${date}`,

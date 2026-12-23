@@ -11,6 +11,7 @@ import MobileCartBar from "@/components/cart/MobileCartBar";
 import CatalogSync from "@/components/providers/CatalogSync";
 import ErrorReporter from "@/components/providers/ErrorReporter";
 import Analytics from "@/components/providers/Analytics";
+import PwaRegister from "@/components/providers/PwaRegister";
 import { getStorefront } from "@/lib/catalog/server";
 import { LocaleProvider } from "@/lib/i18n/client";
 import { LOCALE_META, type Locale } from "@/lib/i18n/config";
@@ -43,6 +44,7 @@ export default async function SiteShell({ locale, children }: { locale: Locale; 
           <CatalogSync products={catalog} beers={beers} store={store} />
           <CartRoot />
           <ErrorReporter />
+          <PwaRegister />
           {/* usePathname lee la URL: dentro de Suspense para no frenar el prerender. */}
           <Suspense fallback={null}>
             <Analytics />

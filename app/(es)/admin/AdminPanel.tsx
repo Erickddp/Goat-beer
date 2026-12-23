@@ -2,13 +2,23 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import CatalogPanel from "./CatalogPanel";
+import SitePhotosPanel from "./SitePhotosPanel";
 import OverviewPanel from "./OverviewPanel";
 import StatsPanel from "./StatsPanel";
 import AccessPanel from "./AccessPanel";
 import { input } from "./styles";
+import InstallApp from "@/components/ui/InstallApp";
 
-type Section = "resumen" | "pedidos" | "tienda" | "estadisticas" | "ajustes";
-const SECTION_LABEL: Record<Section, string> = { resumen: "Resumen", pedidos: "Pedidos", tienda: "Tienda", estadisticas: "Estadísticas", ajustes: "Ajustes" };
+/** Para que el dueño tenga el panel como app en su teléfono (atajo "Panel" al mantener presionado el ícono). */
+const INSTALL_COPY = {
+  title: "Panel en tu teléfono",
+  body: "Instala la app y entra al panel desde la pantalla de inicio.",
+  button: "Instalar app",
+  iosHint: "En Safari toca Compartir (el cuadro con la flecha) y luego \"Agregar a inicio\".",
+};
+
+type Section = "resumen" | "pedidos" | "tienda" | "portada" | "estadisticas" | "ajustes";
+const SECTION_LABEL: Record<Section, string> = { resumen: "Resumen", pedidos: "Pedidos", tienda: "Tienda", portada: "Portada", estadisticas: "Estadísticas", ajustes: "Ajustes" };
 
 /**
  * Panel del negocio sobre /api/admin/*. Se entra con Face ID / huella o con clave; la sesión es una cookie HttpOnly.
@@ -413,10 +423,11 @@ function Orders({ onExpired, onLogout }: { onExpired: () => void; onLogout: () =
           <h1 className="mt-2 font-display text-display-md font-light">
             {SECTION_LABEL[section]}
           </h1>
+          <InstallApp copy={INSTALL_COPY} className="mt-4" />
         </div>
         <div className="flex flex-wrap gap-2">
           <div role="group" aria-label="Sección" className="flex rounded-md border border-gold/30 p-1">
-            {(["resumen", "pedidos", "tienda", "estadisticas"] as const).map((s) => (
+            {(["resumen", "pedidos", "tienda", "portada", "estadisticas"] as const).map((s) => (
               <button
                 key={s}
                 type="button"
@@ -465,6 +476,8 @@ function Orders({ onExpired, onLogout }: { onExpired: () => void; onLogout: () =
         <AccessPanel api={api} reloadKey={reloadKey} />
       ) : section === "tienda" ? (
         <CatalogPanel api={api} reloadKey={reloadKey} />
+      ) : section === "portada" ? (
+        <SitePhotosPanel api={api} reloadKey={reloadKey} />
       ) : (
         <>
           <div role="tablist" aria-label="Filtrar pedidos" className="mt-8 flex gap-2 overflow-x-auto pb-2">
