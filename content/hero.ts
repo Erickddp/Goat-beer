@@ -201,14 +201,41 @@ export const source: HeroSource = framesSource;
 export const heroMode: "video" | "scroll" = "video";
 
 /**
- * Qué tan lento: 2 = el video de 10 s dura 20 s. No se usa playbackRate (a 24 fps
- * se vería a saltos): scripts/slowmo-hero.sh genera cuadros intermedios con
- * interpolación de movimiento y exporta a 30 fps. Si cambias SLOWMO, vuelve a
- * correr el script con el mismo valor.
+ * Qué tan lento, por tramos del video original (segundos): el destape y el final
+ * van a ×2 y el servido a ×2.6 (el cliente lo pidió más despacio, 2026-12-23).
+ * No se usa playbackRate (a 24 fps se vería a saltos): scripts/slowmo-hero.sh
+ * genera cuadros intermedios con interpolación de movimiento y exporta a 30 fps.
+ * Si cambias SLOWMO_SEGMENTS, pon los mismos valores en el script y vuelve a correrlo.
  */
-export const SLOWMO = 2;
+export const SLOWMO_SEGMENTS = [
+  { until: 2.6, rate: 2 },
+  { until: 7.5, rate: 2.6 },
+  { until: 10, rate: 2 },
+] as const;
 /** Segundo del video original → segundo del video lento. */
-const slow = (seconds: number) => +(seconds * SLOWMO).toFixed(2);
+export const slow = (seconds: number) => {
+  let out = 0;
+  let from = 0;
+  for (const seg of SLOWMO_SEGMENTS) {
+    const span = Math.min(seconds, seg.until) - from;
+    if (span <= 0) break;
+    out += span * seg.rate;
+    from = seg.until;
+  }
+  return +out.toFixed(2);
+};
+
+/**
+ * Cámara sobre el video lento: en el segundo `t` (del video original) la imagen se
+ * escala `z` veces y el punto (cx, cy) del cuadro (0–1) queda centrado. Entre puntos
+ * se interpola suave. En celular el cuadro es el recorte 4:3 del script.
+ */
+export interface VideoCameraKey {
+  t: number;
+  z: number;
+  cx: number;
+  cy: number;
+}
 
 export const heroVideo = {
   desktop: { src: "/media/hero/pour-slow-desktop.mp4", poster: "/media/hero/poster-desktop.webp" },
@@ -216,6 +243,26 @@ export const heroVideo = {
   mobile: { src: "/media/hero/pour-slow-mobile.mp4", poster: "/media/hero/poster-mobile.webp" },
   /** Imagen fija para prefers-reduced-motion (la copa servida). */
   reducedPoster: framesSource.reducedPoster,
+  camera: {
+    desktop: [
+      { t: 0, z: 1, cx: 0.5, cy: 0.5 },
+      { t: 0.9, z: 1.14, cx: 0.4, cy: 0.42 }, // se acerca al cuello antes del pop
+      { t: 2.0, z: 1.1, cx: 0.42, cy: 0.42 },
+      { t: 3.2, z: 1, cx: 0.5, cy: 0.5 }, // se abre para el chorro
+      { t: 6.0, z: 1.08, cx: 0.55, cy: 0.56 },
+      { t: 7.6, z: 1.18, cx: 0.57, cy: 0.58 }, // la copa desbordándose
+      { t: 10, z: 1.24, cx: 0.57, cy: 0.57 },
+    ],
+    mobile: [
+      { t: 0, z: 1, cx: 0.5, cy: 0.5 },
+      { t: 0.9, z: 1.55, cx: 0.33, cy: 0.3 }, // el cuello y la corcholata
+      { t: 2.0, z: 1.4, cx: 0.34, cy: 0.32 }, // el humo
+      { t: 3.2, z: 1, cx: 0.5, cy: 0.5 }, // botella acostada: cuadro completo
+      { t: 6.0, z: 1.25, cx: 0.6, cy: 0.6 },
+      { t: 7.6, z: 1.5, cx: 0.62, cy: 0.62 }, // la copa y su espuma
+      { t: 10, z: 1.6, cx: 0.62, cy: 0.6 },
+    ],
+  } satisfies Record<"desktop" | "mobile", VideoCameraKey[]>,
   /** Momentos clave en segundos del video lento (mismos tiempos que `beats`). */
   beats: {
     destapaOut: slow(0.75),

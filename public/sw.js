@@ -5,7 +5,7 @@
  * - Nunca toca /api, /admin ni /pedido: datos privados o en vivo.
  * Cambia VERSION para invalidar la caché tras cambios grandes de assets.
  */
-const VERSION = "v1";
+const VERSION = "v2";
 const STATIC_CACHE = `goat-static-${VERSION}`;
 const PAGES_CACHE = `goat-pages-${VERSION}`;
 const OFFLINE_URL = "/offline.html";

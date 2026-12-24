@@ -86,9 +86,13 @@ const en: Dictionary = {
     ],
     closing: "Celebrating who we are while we build what we dream.",
   },
+  essence: {
+    readMore: "Read the story",
+    fullSheet: "See the full sheet",
+  },
   specs: {
     eyebrow: "Spec sheet",
-    title: "The goat by the numbers",
+    title: "By the numbers",
     intro: "Every batch is brewed with food safety, precision and plenty of character. For those who read the label before popping the cap.",
     abv: "Alcohol",
     abvNote: "Well-integrated warmth. You feel it; it doesn't show off.",
@@ -144,9 +148,9 @@ const en: Dictionary = {
   },
   shop: {
     eyebrow: "Shop",
-    title: "Take the goat home",
+    title: "Take it home",
     intro: "Straight from the brewery to your fridge. For now we deliver in Ciudad Juárez, Mexico.",
-    pageTitle: "The goat's shop",
+    pageTitle: "The shop",
     pageIntro: "Pick your pack, fill your cart and we'll handle the rest. Prices in Mexican pesos; delivery in Ciudad Juárez only. You can also order by DM on Instagram.",
     viewAll: "See the full shop",
     soonHeading: "In the fermenter",
@@ -298,13 +302,14 @@ const en: Dictionary = {
     title: "How it's poured",
     cta: "Now I want one",
     steps: [
-      { word: "On tap.", line: "Freshly poured, with the goat on the handle.", alt: "Beer tower with wooden tap handles and a freshly poured glass of amber beer" },
+      { word: "Dark and creamy.", line: "The stout fills the glass and the foam rises on its own.", alt: "Glass of dark stout being filled, with creamy foam up to the rim" },
+      { word: "On tap.", line: "Freshly poured, straight from the tap.", alt: "Beer tower with wooden tap handles and a freshly poured glass of amber beer" },
       { word: "With its crown.", line: "Creamy foam right up to the rim.", alt: "Glass of amber beer with a tall head of foam under the tap" },
       { word: "And ice cold.", line: "Golden, bubbly and ready for the first sip.", alt: "Mug of golden beer with bubbles and foam on a bar" },
     ],
   },
   flavors: {
-    title: "One goat, many flavors",
+    title: "One character, many flavors",
     lede: "Mezquite Stout is ready to order. The rest are on their way: here's how each one tastes.",
     available: "Available now",
     abv: "Alcohol",
@@ -472,7 +477,7 @@ const en: Dictionary = {
     error: "We couldn't send your review.",
     networkError: "We couldn't send your review. Check your connection.",
     thanksTitle: "Cheers, and thank you!",
-    thanks: "Your review reached the goat. We'll publish it as soon as we check it.",
+    thanks: "We got your review. We'll publish it as soon as we check it.",
   },
   notFound: {
     heading: "This page went out for pechitas",
@@ -510,7 +515,7 @@ const en: Dictionary = {
     legalNav: "Legal",
     install: {
       title: "App",
-      body: "Keep the goat one tap away: install Drunk G.O.A.T. on your home screen. No app store needed.",
+      body: "Keep it one tap away: install Drunk G.O.A.T. on your home screen. No app store needed.",
       button: "Install app",
       iosHint: "In Safari, tap Share (the square with the arrow), then \"Add to Home Screen\".",
     },

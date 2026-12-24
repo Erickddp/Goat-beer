@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import Image from "next/image";
 import { gsap } from "@/lib/gsap";
 import { useSectionMotion } from "@/lib/useSectionMotion";
@@ -11,7 +11,7 @@ import { useLocale, useT } from "@/lib/i18n/client";
 import { sectionHref } from "@/lib/i18n/config";
 
 /**
- * Antojo: la sección se fija y el scroll pasa tres fotos reales (de barril, la espuma, bien fría),
+ * Antojo: la sección se fija y el scroll pasa un clip de la stout y tres fotos reales (de barril, la espuma, bien fría),
  * cada una con su frase. Al fondo suben burbujas, como si se viera desde dentro del vaso.
  * Sin movimiento: no se fija; queda la primera foto con las tres frases a la vista.
  */
@@ -23,6 +23,8 @@ export interface CraveStep {
   line: string;
   alt: string;
   unoptimized?: boolean;
+  /** Clip en bucle sobre la foto; corre solo mientras la sección está a la vista. */
+  video?: string;
 }
 
 export default function Crave({ custom = [] }: { custom?: CraveStep[] }) {
@@ -33,6 +35,25 @@ export default function Crave({ custom = [] }: { custom?: CraveStep[] }) {
   const steps: CraveStep[] = custom.length
     ? custom
     : craveSlides.flatMap((s, i) => (t.crave.steps[i] ? [{ ...s, ...t.crave.steps[i] }] : []));
+
+  // Los clips solo corren con la sección a la vista y si la persona no pidió menos movimiento.
+  useEffect(() => {
+    const el = root.current;
+    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const clips = Array.from(el.querySelectorAll("video"));
+    if (!clips.length) return;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        for (const v of clips) {
+          if (entry.isIntersecting) void v.play().catch(() => {});
+          else v.pause();
+        }
+      },
+      { threshold: 0.15 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   useSectionMotion(
     root,
@@ -83,6 +104,19 @@ export default function Crave({ custom = [] }: { custom?: CraveStep[] }) {
                     style={{ objectPosition: s.focus ?? "50% 50%" }}
                     className="object-cover"
                   />
+                  {s.video && (
+                    <video
+                      src={s.video}
+                      muted
+                      loop
+                      playsInline
+                      preload="none"
+                      disablePictureInPicture
+                      aria-hidden
+                      style={{ objectPosition: s.focus ?? "50% 50%" }}
+                      className="absolute inset-0 size-full object-cover motion-reduce:hidden"
+                    />
+                  )}
                 </div>
               </div>
             ))}
@@ -95,10 +129,10 @@ export default function Crave({ custom = [] }: { custom?: CraveStep[] }) {
             <h2 id="crave-title" className="text-eyebrow text-gold">
               {t.crave.title}
             </h2>
-            <ol className="mt-3 space-y-3 md:mt-8 md:space-y-8">
+            <ol className="mt-3 space-y-3 md:mt-6 md:space-y-5">
               {steps.map((s) => (
                 <li key={s.word} data-word>
-                  <p className="font-display text-[clamp(1.75rem,6vw,5rem)] font-light leading-none text-foam">{s.word}</p>
+                  <p className="font-display text-[clamp(1.75rem,min(6vw,7svh),5rem)] font-light leading-none text-foam">{s.word}</p>
                   <p className="mt-1 max-w-[34ch] text-sm text-foam-muted md:mt-2 md:text-lg">{s.line}</p>
                 </li>
               ))}

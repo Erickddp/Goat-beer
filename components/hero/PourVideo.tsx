@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { gsap, SplitText, MOTION_OK } from "@/lib/gsap";
 import { useSound } from "@/lib/sound";
-import { heroVideo } from "@/content/hero";
+import { heroVideo, slow } from "@/content/hero";
 import { InstagramGlyph } from "@/components/ui/Icons";
 import { instagram } from "@/content/instagram";
 import { useLocale, useT } from "@/lib/i18n/client";
@@ -34,7 +34,8 @@ export default function PourVideo() {
     const v = video.current;
     if (!el || !v || !window.matchMedia(MOTION_OK).matches) return;
 
-    const variant = window.matchMedia(MOBILE).matches ? heroVideo.mobile : heroVideo.desktop;
+    const isMobile = window.matchMedia(MOBILE).matches;
+    const variant = isMobile ? heroVideo.mobile : heroVideo.desktop;
     v.src = variant.src;
     v.load();
 
@@ -90,6 +91,33 @@ export default function PourVideo() {
         gsap.set(extras3, { opacity: 0, y: 16 });
         tl.to(s3.chars, { yPercent: 0, duration: 1.2, stagger: 0.05, ease: "power3.out" }, b.fronteraIn)
           .to(extras3, { opacity: 1, y: 0, duration: 1, stagger: 0.25 }, b.fronteraIn + 0.6);
+
+        // Cámara: acercamientos suaves sobre el video (cuello, chorro, copa servida)
+        const cam = q("[data-cam]")[0];
+        const W = el.clientWidth;
+        const H = el.clientHeight;
+        // Tamaño del cuadro en pantalla: celular = caja 4:3 de 120vw; escritorio = "cover" de 16:9
+        const cover = Math.max(W / 16, H / 9);
+        const fw = isMobile ? W * 1.2 : cover * 16;
+        const fh = isMobile ? W * 0.9 : cover * 9;
+        const pose = (k: { z: number; cx: number; cy: number }) => {
+          let x = -k.z * (k.cx - 0.5) * fw;
+          let y = -k.z * (k.cy - 0.5) * fh;
+          if (!isMobile) {
+            // sin enseñar los bordes del video
+            const mx = (k.z * fw - W) / 2;
+            const my = (k.z * fh - H) / 2;
+            x = gsap.utils.clamp(-mx, mx, x);
+            y = gsap.utils.clamp(-my, my, y);
+          }
+          return { scale: k.z, x, y };
+        };
+        const keys = isMobile ? heroVideo.camera.mobile : heroVideo.camera.desktop;
+        gsap.set(cam, { transformOrigin: isMobile ? "50% 40%" : "50% 50%", ...pose(keys[0]) });
+        keys.slice(1).forEach((k, i) => {
+          const from = slow(keys[i].t);
+          tl!.to(cam, { ...pose(k), duration: slow(k.t) - from, ease: "sine.inOut" }, from);
+        });
 
         const dur = v.duration || 25;
         tl.fromTo(q("[data-hud-fill]"), { scaleY: 0 }, { scaleY: 1, duration: dur }, 0).fromTo(
@@ -222,6 +250,7 @@ export default function PourVideo() {
       className="theme-dark relative h-svh overflow-hidden bg-ink"
     >
       <div data-stage className="absolute inset-0 will-change-transform">
+        <div data-cam className="absolute inset-0 will-change-transform">
         {/* Póster: primer cuadro desde el HTML (LCP); con movimiento reducido, la copa servida */}
         <picture>
           <source media={`(prefers-reduced-motion: reduce) and ${MOBILE}`} srcSet={heroVideo.reducedPoster.mobile} />
@@ -243,6 +272,8 @@ export default function PourVideo() {
           aria-label={t.hero.sequenceAlt}
           className="hero-video-frame motion-reduce:hidden"
         />
+
+        </div>
 
         {/* Destello del pop */}
         <div

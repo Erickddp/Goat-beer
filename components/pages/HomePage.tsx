@@ -1,15 +1,13 @@
 import PourSequence from "@/components/hero/PourSequence";
-import Story from "@/components/sections/Story";
 import CraveSection from "@/components/sections/CraveSection";
-import Specs from "@/components/sections/Specs";
-import Tasting from "@/components/sections/Tasting";
-import Ingredients from "@/components/sections/Ingredients";
+import Essence from "@/components/sections/Essence";
 import Pairing from "@/components/sections/Pairing";
 import FlavorsSection from "@/components/sections/FlavorsSection";
 import Shop from "@/components/sections/Shop";
 import ReviewsSection from "@/components/sections/ReviewsSection";
 import InstagramSection from "@/components/sections/InstagramSection";
 import Order from "@/components/sections/Order";
+import Curtains from "@/components/ui/Curtains";
 import { site } from "@/content/site";
 import { siteUrl } from "@/lib/config";
 import { LOCALE_META, pathFor, type Locale } from "@/lib/i18n/config";
@@ -26,16 +24,15 @@ export default function HomePage({ locale }: { locale: Locale }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: ldJson([businessJsonLd(site, siteUrl(), undefined, lang), websiteJsonLd(site, siteUrl(), lang)]) }}
       />
+      <Curtains />
       <PourSequence />
 
-      <Story />
+      {/* Primero se antoja y se compra; la historia y los detalles van después. */}
       <CraveSection />
-      <Specs />
-      <Tasting />
-      <Ingredients />
-      <Pairing />
-      <FlavorsSection locale={locale} />
       <Shop locale={locale} />
+      <FlavorsSection locale={locale} />
+      <Essence />
+      <Pairing />
       <ReviewsSection locale={locale} />
       <InstagramSection />
       <Order />
