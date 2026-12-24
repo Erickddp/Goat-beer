@@ -298,6 +298,7 @@ const en: Dictionary = {
     title: "How it's poured",
     cta: "Now I want one",
     steps: [
+      { word: "Dark and creamy.", line: "The stout fills the glass and the foam rises on its own.", alt: "Glass of dark stout being filled, with creamy foam up to the rim" },
       { word: "On tap.", line: "Freshly poured, with the goat on the handle.", alt: "Beer tower with wooden tap handles and a freshly poured glass of amber beer" },
       { word: "With its crown.", line: "Creamy foam right up to the rim.", alt: "Glass of amber beer with a tall head of foam under the tap" },
       { word: "And ice cold.", line: "Golden, bubbly and ready for the first sip.", alt: "Mug of golden beer with bubbles and foam on a bar" },

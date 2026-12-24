@@ -307,6 +307,7 @@ const es = {
     title: "Así se sirve",
     cta: "Ya se me antojó",
     steps: [
+      { word: "Oscura y cremosa.", line: "La stout llena la copa y la espuma sube sola.", alt: "Copa de cerveza stout oscura llenándose, con espuma cremosa hasta el borde" },
       { word: "De barril.", line: "Recién servida, con la manija de la cabra.", alt: "Torre de barril con las manijas de madera y una copa de cerveza ámbar recién servida" },
       { word: "Con su corona.", line: "Espuma cremosa hasta el borde de la copa.", alt: "Copa de cerveza ámbar con una corona alta de espuma bajo la llave del barril" },
       { word: "Y bien fría.", line: "Dorada, con burbujas y lista para el primer trago.", alt: "Tarro de cerveza dorada con burbujas y espuma sobre una barra" },
