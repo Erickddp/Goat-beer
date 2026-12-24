@@ -92,6 +92,10 @@ const es = {
     ],
     closing: "Celebrar lo que somos, mientras construimos lo que soñamos.",
   },
+  essence: {
+    readMore: "Leer la historia",
+    fullSheet: "Ver la ficha completa",
+  },
   specs: {
     eyebrow: "Ficha técnica",
     title: "Los números",

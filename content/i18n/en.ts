@@ -86,6 +86,10 @@ const en: Dictionary = {
     ],
     closing: "Celebrating who we are while we build what we dream.",
   },
+  essence: {
+    readMore: "Read the story",
+    fullSheet: "See the full sheet",
+  },
   specs: {
     eyebrow: "Spec sheet",
     title: "By the numbers",

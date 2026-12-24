@@ -1,9 +1,6 @@
 import PourSequence from "@/components/hero/PourSequence";
-import Story from "@/components/sections/Story";
 import CraveSection from "@/components/sections/CraveSection";
-import Specs from "@/components/sections/Specs";
-import Tasting from "@/components/sections/Tasting";
-import Ingredients from "@/components/sections/Ingredients";
+import Essence from "@/components/sections/Essence";
 import Pairing from "@/components/sections/Pairing";
 import FlavorsSection from "@/components/sections/FlavorsSection";
 import Shop from "@/components/sections/Shop";
@@ -34,10 +31,7 @@ export default function HomePage({ locale }: { locale: Locale }) {
       <CraveSection />
       <Shop locale={locale} />
       <FlavorsSection locale={locale} />
-      <Story />
-      <Specs />
-      <Tasting />
-      <Ingredients />
+      <Essence />
       <Pairing />
       <ReviewsSection locale={locale} />
       <InstagramSection />
