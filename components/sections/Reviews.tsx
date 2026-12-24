@@ -215,7 +215,7 @@ export default function Reviews({ items, beers }: { items: Review[]; beers: Revi
         {count === 0 ? (
           <div data-note className="mt-10 grid overflow-hidden rounded-xl bg-stout shadow-gold-sm md:mt-14 md:grid-cols-[5fr_7fr]">
             {/* Foto real de la casa: aquí va a ir la del primer cliente. */}
-            <div className="relative min-h-60 md:min-h-full">
+            <div data-curtain className="relative min-h-60 md:min-h-full">
               <Image
                 src="/media/fotos/tarro-en-barra.jpg"
                 alt={t.reviews.emptyPhotoAlt}

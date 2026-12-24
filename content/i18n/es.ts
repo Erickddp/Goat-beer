@@ -94,7 +94,7 @@ const es = {
   },
   specs: {
     eyebrow: "Ficha técnica",
-    title: "Los números de la cabra",
+    title: "Los números",
     intro: "Cada lote se hace con inocuidad, precisión y mucho carácter. Para los que leen la etiqueta antes de destapar.",
     abv: "Alcohol",
     abvNote: "Calidez bien integrada. Se siente, no se presume.",
@@ -150,9 +150,9 @@ const es = {
   },
   shop: {
     eyebrow: "Tienda",
-    title: "Llévate la cabra a casa",
+    title: "Llévatela a casa",
     intro: "Directo de la cervecería a tu refri. Por ahora entregamos en Ciudad Juárez.",
-    pageTitle: "La tienda de la cabra",
+    pageTitle: "La tienda",
     pageIntro: "Escoge tu presentación, arma tu carrito y nosotros nos encargamos del resto. También puedes pedir por DM en Instagram.",
     viewAll: "Ver la tienda completa",
     soonHeading: "En el fermentador",
@@ -308,13 +308,13 @@ const es = {
     cta: "Ya se me antojó",
     steps: [
       { word: "Oscura y cremosa.", line: "La stout llena la copa y la espuma sube sola.", alt: "Copa de cerveza stout oscura llenándose, con espuma cremosa hasta el borde" },
-      { word: "De barril.", line: "Recién servida, con la manija de la cabra.", alt: "Torre de barril con las manijas de madera y una copa de cerveza ámbar recién servida" },
+      { word: "De barril.", line: "Recién servida, directo de la llave.", alt: "Torre de barril con las manijas de madera y una copa de cerveza ámbar recién servida" },
       { word: "Con su corona.", line: "Espuma cremosa hasta el borde de la copa.", alt: "Copa de cerveza ámbar con una corona alta de espuma bajo la llave del barril" },
       { word: "Y bien fría.", line: "Dorada, con burbujas y lista para el primer trago.", alt: "Tarro de cerveza dorada con burbujas y espuma sobre una barra" },
     ],
   },
   flavors: {
-    title: "Una cabra, varios sabores",
+    title: "Un carácter, varios sabores",
     lede: "La Mezquite Stout ya se pide aquí. Las demás van saliendo: así sabe cada una.",
     available: "Ya disponible",
     abv: "Alcohol",
@@ -429,7 +429,7 @@ const es = {
       ticket: (until: string) => `Ya generaste tu ficha de pago. En cuanto pagues en OXXO o por SPEI, esta página cambia sola.${until ? ` Tu cerveza queda apartada ${until}` : ""}`,
       waiting: (until: string) => `Estamos esperando la confirmación de tu pago; esta página se actualiza sola.${until ? ` Tu cerveza queda apartada ${until}` : ""}`,
       paid: (name: string, pickup: boolean) =>
-        `¡Salud, ${name}! Tu pago quedó confirmado. La cabra ya está en eso; te avisamos por WhatsApp cuando ${pickup ? "esté lista para recoger" : "salga a ruta"}.`,
+        `¡Salud, ${name}! Tu pago quedó confirmado. Ya estamos en eso; te avisamos por WhatsApp cuando ${pickup ? "esté lista para recoger" : "salga a ruta"}.`,
       preparing: (name: string) => `${name}, ya estamos preparando tu pedido. Bien fría, como debe ser.`,
       shippedPickup: (place: string) => `Ya está listo en ${place}: trae una identificación oficial para recogerlo.`,
       shipped: "Tu pedido va en camino. Ten a la mano una identificación oficial para recibirlo.",
@@ -484,7 +484,7 @@ const es = {
     error: "No pudimos enviar tu reseña.",
     networkError: "No pudimos enviar tu reseña. Revisa tu conexión.",
     thanksTitle: "¡Salud y gracias!",
-    thanks: "Tu reseña llegó a la cabra. La publicamos en cuanto la revisemos.",
+    thanks: "Recibimos tu reseña. La publicamos en cuanto la revisemos.",
   },
   notFound: {
     heading: "Esta página se fue por pechitas",
@@ -522,7 +522,7 @@ const es = {
     legalNav: "Legal",
     install: {
       title: "App",
-      body: "Ten la cabra a un toque: instala Drunk G.O.A.T. en tu pantalla de inicio. Sin tienda de apps.",
+      body: "Tenla a un toque: instala Drunk G.O.A.T. en tu pantalla de inicio. Sin tienda de apps.",
       button: "Instalar app",
       iosHint: "En Safari toca Compartir (el cuadro con la flecha) y luego \"Agregar a inicio\".",
     },

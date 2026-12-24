@@ -10,6 +10,7 @@ import Shop from "@/components/sections/Shop";
 import ReviewsSection from "@/components/sections/ReviewsSection";
 import InstagramSection from "@/components/sections/InstagramSection";
 import Order from "@/components/sections/Order";
+import Curtains from "@/components/ui/Curtains";
 import { site } from "@/content/site";
 import { siteUrl } from "@/lib/config";
 import { LOCALE_META, pathFor, type Locale } from "@/lib/i18n/config";
@@ -26,16 +27,18 @@ export default function HomePage({ locale }: { locale: Locale }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: ldJson([businessJsonLd(site, siteUrl(), undefined, lang), websiteJsonLd(site, siteUrl(), lang)]) }}
       />
+      <Curtains />
       <PourSequence />
 
-      <Story />
+      {/* Primero se antoja y se compra; la historia y los detalles van después. */}
       <CraveSection />
+      <Shop locale={locale} />
+      <FlavorsSection locale={locale} />
+      <Story />
       <Specs />
       <Tasting />
       <Ingredients />
       <Pairing />
-      <FlavorsSection locale={locale} />
-      <Shop locale={locale} />
       <ReviewsSection locale={locale} />
       <InstagramSection />
       <Order />

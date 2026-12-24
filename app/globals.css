@@ -554,3 +554,19 @@ label {
   0%, 60% { transform: translateX(-120%); }
   100% { transform: translateX(120%); }
 }
+
+/* Telón de fotos (components/ui/Curtains.tsx) */
+html.curtains [data-curtain] {
+  clip-path: inset(14% 10% 14% 10% round 1rem);
+  transition: clip-path 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+}
+html.curtains [data-curtain] > * {
+  scale: 1.14;
+  transition: scale 1.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+html.curtains [data-curtain="open"] {
+  clip-path: inset(0 round 0);
+}
+html.curtains [data-curtain="open"] > * {
+  scale: 1;
+}
