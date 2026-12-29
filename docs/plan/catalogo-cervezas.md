@@ -61,12 +61,15 @@ La UI actual es una capa delgada encima de eso: `components/shop/BeerCard.tsx` (
   No lleva receta fija: las botellas salen de lo que elige el cliente. En el panel: casilla "Paquete armable".
 - La línea del carrito lleva la mezcla: `{ productId: "arma-tu-six", quantity: 1, mix: { "mezquite-stout-355": 3, "cafe-355": 3 } }`.
   Misma mezcla = misma línea; otra mezcla = otra línea (`lineKey`).
-- El servidor revisa que sumen el tamaño, que cada opción siga a la venta (una cerveza oculta o próximamente
-  desaparece de las opciones) y aparta **por botella elegida**. El pedido guarda la mezcla (`order_items.mix`) y el
+- El servidor revisa que sumen el tamaño, que cada opción siga a la venta (una cerveza oculta desaparece
+  de las opciones; una próximamente llega con `soon: true`, se enseña y no se puede cobrar) y aparta **por botella elegida**. El pedido guarda la mezcla (`order_items.mix`) y el
   nombre con el detalle ("Arma tu six (3 Mezquite Stout + 3 Café de olla)") para Telegram, correo y Mercado Pago.
 - Vitrina: `buildListing` devuelve `{ kind: "mix", size, options (con botellas libres), tiers }`;
   `components/shop/MixPackCard.tsx` es la tarjeta actual (contadores por cerveza). Rediseñar = reemplazar ese archivo.
-- Sirve igual para "arma tu caja de 12" o un four pack armable: solo cambia `mixSize`.
+- Sirve igual para una caja de 12 o un four pack armable: solo cambia `mixSize`.
+- **Caja de 12 surtida** (`caja-12-surtida`, en la semilla): 12 botellas con los cuatro estilos y botón "3 de cada estilo".
+  Mientras no tenga precio se pide por DM con la mezcla escrita, y ahí sí se pueden elegir estilos que aún no salen.
+  Al ponerle precio en el panel pasa a cobrarse en línea, solo con los estilos que ya estén a la venta.
 
 ## Textos en inglés
 

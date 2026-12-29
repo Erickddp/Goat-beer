@@ -124,7 +124,7 @@ export const site: SiteConfig = {
       address: null, // TODO: domicilio fiscal
       privacyEmail: null, // TODO
     },
-    legalUpdated: "2026-12-07",
+    legalUpdated: "2026-12-28",
   },
 };
 

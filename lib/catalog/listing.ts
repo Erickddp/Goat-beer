@@ -147,10 +147,10 @@ export function buildListing(beers: readonly Beer[], products: readonly Product[
         kind: "mix",
         product: p,
         size: p.mix.size,
-        options: p.mix.options.map((o) => ({ ...o, soldOut: o.available !== null && o.available < 1 })),
+        options: p.mix.options.map((o) => ({ ...o, soldOut: !o.soon && o.available !== null && o.available < 1 })),
         tiers: p.priceTiers ?? [],
         // Sin opciones que vender (o sin botellas para llenar uno) no se puede armar.
-        status: status === "available" && p.mix.options.length === 0 ? "sold-out" : status,
+        status: status === "available" && !p.mix.options.some((o) => !o.soon) ? "sold-out" : status,
       };
     });
   const rank = (l: Listing) => (l.status === "coming-soon" ? 2 : l.kind === "beer" ? 0 : 1);

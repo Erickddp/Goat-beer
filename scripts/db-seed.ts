@@ -5,6 +5,7 @@
  * Por defecto NO pisa nada que se pueda editar en el panel (precios, estado, textos, fotos, fichas):
  * solo inserta cervezas, productos, piezas y zonas que falten, y corrige datos estructurales (slug, botellas, SKU).
  * Con `-- --force` sobrescribe todo con lo que diga content/ (borra lo editado en el panel: cuidado).
+ * Paquetes armables (`mix`): las opciones se cargan solo al crear el producto; después mandan las del panel.
  * Inventario: crea las piezas de `inventoryItems` sin control de stock (null) y la receta de cada producto
  * solo si ese producto todavía no tiene una (las que se editen en el panel se respetan).
  */
@@ -55,6 +56,8 @@ try {
       }
     }
 
+    // Paquetes armables recién creados: sus opciones van después de las piezas de inventario.
+    const newMixes: typeof products = [];
     for (const [i, p] of products.entries()) {
       const row = {
         id: p.id,
@@ -73,14 +76,17 @@ try {
         sku: p.sku ?? null,
         beer_id: p.beerId ?? null,
         presentation: p.presentation ?? null,
+        mix_size: p.mix?.size ?? null,
         sort_order: i,
       };
       const always = ["slug", "units_per_pack", "sku"] as const;
-      const editable = ["name", "style", "short_description", "specs", "image", "beer_id", "presentation", "price_cents", "status", "featured", "sort_order"] as const;
+      const editable = ["name", "style", "short_description", "specs", "image", "beer_id", "presentation", "price_cents", "status", "featured", "sort_order", "mix_size"] as const;
       const update = force ? [...always, ...editable] : always;
-      await tx`
+      const [saved] = await tx<{ created: boolean }[]>`
         insert into products ${tx(row)}
-        on conflict (id) do update set ${tx(row, ...update)}`;
+        on conflict (id) do update set ${tx(row, ...update)}
+        returning (xmax = 0) as created`;
+      if (p.mix && (saved.created || force)) newMixes.push(p);
       if (p.translations && Object.keys(p.translations).length) {
         await tx`update products set translations = ${json(p.translations)} where id = ${p.id} and translations = '{}'::jsonb`;
       }
@@ -92,6 +98,12 @@ try {
       on conflict (id) do nothing`;
     for (const it of inventoryItems) {
       await tx`insert into inventory_items (id, name, unit) values (${it.id}, ${it.name}, ${it.unit}) on conflict (id) do nothing`;
+    }
+    for (const p of newMixes) {
+      await tx`delete from product_mix_options where product_id = ${p.id}`;
+      for (const [i, o] of p.mix!.options.entries()) {
+        await tx`insert into product_mix_options (product_id, item_id, label, beer_id, sort_order) values (${p.id}, ${o.id}, ${o.label}, ${o.beerId ?? null}, ${i})`;
+      }
     }
     for (const [productId, comps] of Object.entries(productComponents)) {
       const [has] = await tx`select 1 from product_components where product_id = ${productId} limit 1`;

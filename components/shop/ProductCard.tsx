@@ -51,11 +51,13 @@ interface ProductCardProps {
   beerLink?: boolean;
   /** Paquete armable: la mezcla elegida. "Agregar" se habilita cuando está completa. */
   mix?: MixSelection | null;
+  /** Mensaje para el DM mientras no haya precio (por defecto, preguntar cuánto cuesta). */
+  dmMessage?: string;
   /** Después de agregar (p. ej. limpiar la mezcla). */
   onAdded?: () => void;
 }
 
-export default function ProductCard({ product, title, description, picker, beerLink = true, mix, onAdded }: ProductCardProps) {
+export default function ProductCard({ product, title, description, picker, beerLink = true, mix, dmMessage, onAdded }: ProductCardProps) {
   const t = useT();
   const locale = useLocale();
   const root = useRef<HTMLElement>(null);
@@ -287,7 +289,9 @@ export default function ProductCard({ product, title, description, picker, beerL
                 {t.shop.soldOut}
               </span>
             ) : available && !price ? (
-              <DmButton message={t.instagram.askPriceMessage(product.name)}>{t.instagram.askPrice}</DmButton>
+              <DmButton message={dmMessage ?? t.instagram.askPriceMessage(product.name)}>
+                {dmMessage ? t.shop.mix.dm : t.instagram.askPrice}
+              </DmButton>
             ) : available ? (
               <button
                 data-magnetic

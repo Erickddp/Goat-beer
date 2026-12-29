@@ -181,6 +181,11 @@ const en: Dictionary = {
       less: (label: string) => `One less ${label}`,
       soldOut: "Sold out",
       clear: "Start over",
+      even: (n: number) => `${n} of each style`,
+      soon: "Coming soon",
+      soonNote: "Styles marked “Coming soon” aren't out yet: we'll tell you when by DM.",
+      dm: "Order by DM",
+      dmMessage: (name: string, detail: string) => `Hi! I'd like a ${name}: ${detail}. How much is it, how much is shipping, and when could you have it ready?`,
     },
     beerPage: {
       back: "Back to the shop",
@@ -217,7 +222,7 @@ const en: Dictionary = {
     minUnits: (min: number, missing: number) =>
       `Delivery has a ${min}-bottle minimum: ${missing} to go. A six-pack counts as 6.`,
     barLabel: "View cart",
-    taxesNote: "Prices in Mexican pesos (MXN). Shipping is confirmed with your order.",
+    taxesNote: "Prices in Mexican pesos (MXN), shipping not included. You cover shipping, and we confirm the cost with your order.",
     checkout: "Checkout",
     checkingOut: "One moment…",
     remove: "Remove",

@@ -40,7 +40,7 @@ interface ProductRow {
   available: number | null;
   price_tiers: NonNullable<Product["priceTiers"]>;
   mix_size: number | null;
-  mix_options: { id: string; label: string; beerId: string | null; available: number | null }[] | null;
+  mix_options: { id: string; label: string; beerId: string | null; available: number | null; soon: boolean }[] | null;
   translations: unknown;
 }
 
@@ -52,12 +52,14 @@ function mixOf(r: ProductRow): Pick<Product, "mix" | "stock"> {
     label: o.label,
     ...(o.beerId && { beerId: o.beerId }),
     available: o.available,
+    ...(o.soon && { soon: true }),
   }));
-  const unlimited = options.some((o) => o.available === null);
-  const total = options.reduce((s, o) => s + Math.max(0, o.available ?? 0), 0);
+  const sellable = options.filter((o) => !o.soon);
+  const unlimited = sellable.some((o) => o.available === null);
+  const total = sellable.reduce((s, o) => s + Math.max(0, o.available ?? 0), 0);
   return {
     mix: { size: r.mix_size, options },
-    stock: options.length === 0 ? 0 : unlimited ? null : Math.floor(total / r.mix_size),
+    stock: sellable.length === 0 ? 0 : unlimited ? null : Math.floor(total / r.mix_size),
   };
 }
 
@@ -94,11 +96,12 @@ async function queryCatalog(): Promise<Product[]> {
              case when p.mix_size is null then null else coalesce((
                select json_agg(json_build_object(
                         'id', m.item_id, 'label', m.label, 'beerId', m.beer_id,
-                        'available', case when i.stock is null then null else greatest(i.stock - i.reserved, 0) end)
+                        'available', case when i.stock is null then null else greatest(i.stock - i.reserved, 0) end,
+                        'soon', coalesce(mb.status, 'available') = 'coming-soon')
                       order by m.sort_order, m.label)
                from product_mix_options m join inventory_items i on i.id = m.item_id
                left join beers mb on mb.id = m.beer_id
-               where m.product_id = p.id and coalesce(mb.status, 'available') = 'available'
+               where m.product_id = p.id and coalesce(mb.status, 'available') <> 'hidden'
              ), '[]'::json) end as mix_options,
              p.translations, coalesce(b.sort_order, 1000000) as beer_order, p.sort_order
       from products p left join beers b on b.id = p.beer_id
