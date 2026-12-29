@@ -187,6 +187,11 @@ const es = {
       less: (label: string) => `Una ${label} menos`,
       soldOut: "Agotada",
       clear: "Empezar de nuevo",
+      even: (n: number) => `${n} de cada estilo`,
+      soon: "Pronto",
+      soonNote: "Los estilos marcados «Pronto» aún no salen: por DM te decimos cuándo.",
+      dm: "Pedirla por DM",
+      dmMessage: (name: string, detail: string) => `¡Hola! Quiero una ${name}: ${detail}. ¿Qué precio tiene, cuánto sale el envío y cuándo la podrían tener?`,
     },
     beerPage: {
       back: "Volver a la tienda",
@@ -225,7 +230,7 @@ const es = {
     minUnits: (min: number, missing: number) =>
       `A domicilio el mínimo son ${min} botellas: te ${missing === 1 ? "falta 1" : `faltan ${missing}`}. Un six cuenta como 6.`,
     barLabel: "Ver carrito",
-    taxesNote: "Precios en MXN. El costo de envío se confirma con tu pedido.",
+    taxesNote: "Precios en MXN, sin incluir el envío. El envío va por tu cuenta y te confirmamos el costo con tu pedido.",
     checkout: "Pagar",
     checkingOut: "Un momento…",
     remove: "Quitar",

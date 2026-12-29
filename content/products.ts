@@ -73,6 +73,8 @@ export interface MixOption {
   beerId?: string;
   /** Botellas libres de esa pieza. `null` = sin control. */
   available: number | null;
+  /** Su cerveza está "próximamente": se enseña, pero no entra al carrito. */
+  soon?: boolean;
 }
 
 export interface MixSpec {
@@ -141,6 +143,38 @@ export const products: Product[] = [
     sku: "DG-MS-355-12",
     beerId: "mezquite-stout",
   },
+  {
+    // Cliente, 2026-12-27: "el 12" se vende surtido, 2 o 3 botellas por estilo según lo que quiera probar la persona.
+    // Precio por confirmar (¿12 × $60 o con descuento?): mientras sea null se pide por DM y no se cobra en línea.
+    id: "caja-12-surtida",
+    slug: "caja-12-surtida",
+    name: "Caja de 12 surtida",
+    style: "Tú eliges los estilos",
+    shortDescription: "Doce botellas a tu gusto: dos o tres de cada estilo, o más de la que ya sabes que te gusta.",
+    translations: {
+      en: {
+        name: "Mixed 12-pack",
+        style: "You pick the styles",
+        shortDescription: "Twelve bottles your way: two or three of each style, or more of the one you already love.",
+        imageAlt: "Amber bottles with the golden goat label",
+      },
+    },
+    unitsPerPack: 12,
+    priceCents: null,
+    currency: "MXN",
+    status: "available",
+    image: { ...bottleImage, alt: "Botellas ámbar con la etiqueta dorada de la cabra" },
+    sku: "DG-SUR-355-12",
+    mix: {
+      size: 12,
+      options: [
+        { id: "mezquite-stout-355", label: "Mezquite Stout", beerId: "mezquite-stout", available: null },
+        { id: "goat-ipa-355", label: "GOAT IPA", beerId: "goat-ipa", available: null, soon: true },
+        { id: "tex-mex-lager-355", label: "Tex-Mex Lager", beerId: "tex-mex-lager", available: null, soon: true },
+        { id: "blonde-melon-355", label: "Blonde Ale de Melón", beerId: "blonde-melon", available: null, soon: true },
+      ],
+    },
+  },
 ];
 
 /**
@@ -156,9 +190,12 @@ export interface InventoryItemSeed {
 
 export const inventoryItems: InventoryItemSeed[] = [
   { id: "mezquite-stout-355", name: "Mezquite Stout 355 ml", unit: "botella" },
+  { id: "goat-ipa-355", name: "GOAT IPA 355 ml", unit: "botella" },
+  { id: "tex-mex-lager-355", name: "Tex-Mex Lager 355 ml", unit: "botella" },
+  { id: "blonde-melon-355", name: "Blonde Ale de Melón 355 ml", unit: "botella" },
 ];
 
-/** Receta de cada producto: piezas por unidad vendida. Producto sin receta = sin control de stock. */
+/** Receta de cada producto: piezas por unidad vendida. Producto sin receta = sin control de stock (los armables apartan cada botella elegida). */
 export const productComponents: Record<string, { itemId: string; quantity: number }[]> = {
   "mezquite-stout-1": [{ itemId: "mezquite-stout-355", quantity: 1 }],
   "mezquite-stout-6": [{ itemId: "mezquite-stout-355", quantity: 6 }],

@@ -141,7 +141,7 @@ export const salesTerms: LegalDoc = {
       id: "precios",
       title: "Precios y disponibilidad",
       blocks: [
-        "Los precios están en pesos mexicanos (MXN) e incluyen los impuestos aplicables. El costo de envío se muestra antes de pagar.",
+        "Los precios están en pesos mexicanos (MXN) e incluyen los impuestos aplicables. El envío no está incluido: lo paga quien compra y su costo se muestra antes de pagar.",
         "El precio que se cobra es el que calcula nuestro sistema al confirmar el pedido. Si algún producto se agota mientras compras, te avisamos antes de cobrar.",
         "Puede haber un monto mínimo de compra por zona; se indica en el paso de entrega.",
       ],

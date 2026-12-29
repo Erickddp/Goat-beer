@@ -4,7 +4,7 @@
  */
 import type { Product } from "../../content/products.ts";
 import type { CartLine, CartTotals } from "./types.ts";
-import { checkMix, lineKey, mixSummary, normalizeMix } from "./mix.ts";
+import { checkMix, lineKey, mixSummary, normalizeMix, sellableMix } from "./mix.ts";
 import { unitPriceFor } from "../catalog/tiers.ts";
 
 export const MAX_QTY = 48;
@@ -62,7 +62,7 @@ export function reconcileLines(lines: readonly CartLine[], catalog: readonly Pro
       continue;
     }
     // Paquete armable con una cerveza que ya no está (o mezcla rota): se quita.
-    const spec = product.mix ? { size: product.mix.size, options: product.mix.options.map((o) => o.id) } : null;
+    const spec = sellableMix(product.mix);
     if (checkMix(line.mix, spec)) {
       removed.push(product.name);
       continue;

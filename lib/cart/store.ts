@@ -5,7 +5,7 @@ import { create } from "zustand";
 import { persist, createJSONStorage, type StateStorage } from "zustand/middleware";
 import { findProduct, useCatalog } from "@/lib/catalog/store";
 import { clampQty, computeTotals, maxQtyForLine, reconcileLines } from "./logic";
-import { checkMix, lineKey, normalizeMix } from "./mix";
+import { checkMix, lineKey, normalizeMix, sellableMix } from "./mix";
 import { track } from "@/lib/analytics/client";
 import type { CartLine, CartProvider, CartTotals, CheckoutResult } from "./types";
 
@@ -107,7 +107,7 @@ export const useCart = create<CartStore>()(
         if (!product || product.status !== "available") return;
         const mix = rawMix ? normalizeMix(rawMix) : null;
         // Un paquete armable solo entra con una mezcla completa; uno normal, sin mezcla.
-        const spec = product.mix ? { size: product.mix.size, options: product.mix.options.map((o) => o.id) } : null;
+        const spec = sellableMix(product.mix);
         if (checkMix(mix ?? undefined, spec)) return;
         const line = { productId, ...(mix && { mix }) };
         const key = lineKey(line);

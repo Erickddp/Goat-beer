@@ -33,6 +33,10 @@ export function lineKey(line: Pick<CartLine, "productId" | "mix">): string {
   return `${line.productId}|${Object.entries(line.mix).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => `${k}:${v}`).join(",")}`;
 }
 
+/** Tamaño y opciones que sí se venden (las de cervezas "próximamente" solo se enseñan). `null` = no es armable. */
+export const sellableMix = (mix: { size: number; options: readonly { id: string; soon?: boolean }[] } | null | undefined) =>
+  mix ? { size: mix.size, options: mix.options.filter((o) => !o.soon).map((o) => o.id) } : null;
+
 export type MixProblem = "missing" | "not_mix" | "wrong_size" | "option_unavailable";
 
 /** ¿La mezcla vale para este paquete? `null` = sí. */

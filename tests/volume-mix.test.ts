@@ -7,7 +7,8 @@ import { parseLines } from "../lib/orders/validate.ts";
 import { computeTotals, lineLabel, maxQtyForLine, reconcileLines } from "../lib/cart/logic.ts";
 import { buildListing } from "../lib/catalog/listing.ts";
 import { parseProductPatch } from "../lib/catalog/admin-validate.ts";
-import type { Product } from "../content/products.ts";
+import { inventoryItems, products, type Product } from "../content/products.ts";
+import { beers } from "../content/beers.ts";
 import type { CartLine } from "../lib/cart/types.ts";
 
 const tiers = [
@@ -187,4 +188,32 @@ test("panel: precios por volumen y paquete armable en el PATCH de producto", () 
   ]) {
     assert.equal(parseProductPatch(bad).ok, false, JSON.stringify(bad));
   }
+});
+
+test("caja de 12 surtida: opciones al día con las cervezas y sus piezas", () => {
+  const box = products.find((p) => p.id === "caja-12-surtida")!;
+  assert.equal(box.mix!.size, 12);
+  assert.equal(box.unitsPerPack, 12);
+  assert.equal(box.priceCents, null, "precio por confirmar con el cliente");
+  for (const o of box.mix!.options) {
+    const beer = beers.find((b) => b.id === o.beerId);
+    assert.ok(beer, o.id);
+    assert.equal(o.soon ?? false, beer.status === "coming-soon", o.id);
+    assert.ok(inventoryItems.some((i) => i.id === o.id), o.id);
+  }
+});
+
+test("caja surtida con precio: un estilo próximamente se enseña pero no entra al carrito", () => {
+  const box: Product = { ...products.find((p) => p.id === "caja-12-surtida")!, priceCents: 72000 };
+  const withSoon = { productId: box.id, quantity: 1, mix: { "mezquite-stout-355": 9, "goat-ipa-355": 3 } };
+  const onlyReady = { productId: box.id, quantity: 1, mix: { "mezquite-stout-355": 12 } };
+  const r = reconcileLines([withSoon, onlyReady], [box]);
+  assert.deepEqual(r.lines, [onlyReady]);
+  assert.deepEqual(r.removed, [box.name]);
+
+  const [l] = buildListing(beers, [box]).filter((x) => x.kind === "mix");
+  assert.ok(l.kind === "mix" && l.status === "available");
+  assert.deepEqual(l.options.map((o) => o.soldOut), [false, false, false, false]);
+  const allSoon = { ...box, mix: { ...box.mix!, options: box.mix!.options.filter((o) => o.soon) } };
+  assert.equal(buildListing([], [allSoon])[0].status, "sold-out");
 });

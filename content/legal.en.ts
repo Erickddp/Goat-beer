@@ -124,7 +124,7 @@ export const salesTermsEn: LegalDoc = {
       id: "precios",
       title: "Prices and availability",
       blocks: [
-        "Prices are in Mexican pesos (MXN) and include applicable taxes. If you pay with a card issued outside Mexico, your bank applies its own exchange rate and fees. The delivery cost is shown before you pay.",
+        "Prices are in Mexican pesos (MXN) and include applicable taxes. If you pay with a card issued outside Mexico, your bank applies its own exchange rate and fees. Shipping is not included: the buyer pays it, and its cost is shown before you pay.",
         "The price charged is the one our system calculates when the order is confirmed. If a product sells out while you shop, we let you know before charging.",
         "There may be a minimum order amount per area; it is shown in the delivery step.",
       ],
